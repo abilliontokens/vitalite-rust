@@ -103,6 +103,10 @@ tasks.register("syncRuneliteApi") {
             // fetch directory listing as JSON
             val conn = URL(dirUrl).openConnection() as HttpURLConnection
             conn.setRequestProperty("Accept", "application/vnd.github.v3+json")
+            val ghToken = System.getenv("GITHUB_TOKEN")
+            if (!ghToken.isNullOrBlank()) {
+                conn.setRequestProperty("Authorization", "Bearer $ghToken")
+            }
             conn.connect()
             val entries = jsonSlurper.parse(conn.inputStream) as List<Map<String, Any>>
 

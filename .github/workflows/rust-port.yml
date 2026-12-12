@@ -20,10 +20,12 @@ jobs:
           distribution: temurin
           java-version: "11"
       - name: Build release shaded jar
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           sed -i 's/\r$//' gradlew
           chmod +x gradlew
-          ./gradlew shadowJarRelease --no-daemon
+          ./gradlew :base-api:syncRuneliteApi shadowJarRelease --no-daemon
           cp build/libs/VitaLite-*-release-shaded.jar build/libs/VitaLite.jar
       - uses: actions/upload-artifact@v7
         with:

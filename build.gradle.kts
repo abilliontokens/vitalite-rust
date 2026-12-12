@@ -311,12 +311,63 @@ tasks.register<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shad
     }
 }
 
+abstract class RunHostedTask : Exec() {
+    @get:org.gradle.api.tasks.options.Option(
+        option = "args",
+        description = "Space-separated arguments forwarded to the vitalite executable"
+    )
+    @get:org.gradle.api.tasks.Input
+    @get:org.gradle.api.tasks.Optional
+    abstract val hostedArgs: Property<String>
+}
+
+tasks.register<RunHostedTask>("runHosted") {
+    group = "application"
+    description = "Runs the local release vitalite native host with the shaded jar"
+    dependsOn("shadowJar")
+
+    val shadowJarTask = tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJar")
+    val isWindows = System.getProperty("os.name").lowercase().contains("win")
+    val exeFile = layout.projectDirectory.file(
+        if (isWindows) "rust/host/target/release/vitalite.exe" else "rust/host/target/release/vitalite"
+    ).asFile
+
+    doFirst {
+        if (!exeFile.isFile) {
+            throw GradleException("missing ${exeFile.path}: run cargo build --release --manifest-path rust/host/Cargo.toml")
+        }
+        val jarFile = shadowJarTask.get().archiveFile.get().asFile
+        environment("VITALITE_JAR", jarFile.absolutePath)
+        val cmd = mutableListOf(exeFile.absolutePath)
+        val extra = hostedArgs.orNull
+        if (!extra.isNullOrBlank()) {
+            cmd.addAll(org.apache.tools.ant.types.Commandline.translateCommandline(extra))
+        }
+        commandLine(cmd)
+    }
+}
+
 // Package release using the release shadow jar
 tasks.register<Zip>("packageRelease") {
     group = "release-pipeline"
     dependsOn("shadowJarRelease")
 
     val shadowJarTask = tasks.named<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shadowJarRelease")
+    val distExecutables = listOf(
+        Triple("windows-x64", "vitalite.exe", "vitalite-windows-x64.exe"),
+        Triple("linux-x64", "vitalite", "vitalite-linux-x64"),
+        Triple("macos-x64", "vitalite", "vitalite-macos-x64"),
+        Triple("macos-arm64", "vitalite", "vitalite-macos-arm64")
+    )
+
+    doFirst {
+        for ((platform, srcName, _) in distExecutables) {
+            val f = file("rust/dist/$platform/$srcName")
+            if (!f.isFile) {
+                throw GradleException("missing rust/dist/$platform/$srcName: run rust/tools/fetch-dist.py")
+            }
+        }
+    }
 
     archiveBaseName.set("VitaLite")
     archiveVersion.set(project.version.toString())
@@ -327,12 +378,26 @@ tasks.register<Zip>("packageRelease") {
         rename { "VitaLite.jar" }
     }
 
+    for ((platform, srcName, dstName) in distExecutables) {
+        from("rust/dist/$platform/$srcName") {
+            rename { dstName }
+            if (platform != "windows-x64") {
+                filePermissions {
+                    unix(0b111101101)
+                }
+            }
+        }
+    }
+
     // Unix shell scripts - convert to LF line endings for Linux/Mac compatibility
     from("scripts") {
         include("run-linux.sh")
         include("run-mac.sh")
         filter(mapOf("eol" to org.apache.tools.ant.filters.FixCrLfFilter.CrLf.newInstance("lf")),
             org.apache.tools.ant.filters.FixCrLfFilter::class.java)
+        filePermissions {
+            unix(0b111101101)
+        }
     }
 
     // Windows batch file - keep as-is (CRLF is fine for Windows)
@@ -340,7 +405,6 @@ tasks.register<Zip>("packageRelease") {
         include("run-windows.bat")
     }
 }
-
 // Build release: publish all + package release
 tasks.register("buildRelease") {
     group = "release-pipeline"

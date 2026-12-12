@@ -20,12 +20,14 @@ PLATFORMS = [
 ]
 
 
-def latest_green_run_id(branch: str) -> str:
+def latest_green_run_id(repo: str, branch: str) -> str:
     out = subprocess.check_output(
         [
             "gh",
             "run",
             "list",
+            "-R",
+            repo,
             "--workflow",
             "rust-port.yml",
             "--branch",
@@ -41,7 +43,7 @@ def latest_green_run_id(branch: str) -> str:
     )
     runs = json.loads(out)
     if not runs:
-        raise RuntimeError(f"No successful rust-port.yml run found on branch {branch}")
+        raise RuntimeError(f"No successful rust-port.yml run found on {repo} branch {branch}")
     run = runs[0]
     print(f"Using run {run['databaseId']} (sha={run['headSha'][:8]}, created={run['createdAt']})")
     return str(run["databaseId"])
@@ -49,13 +51,14 @@ def latest_green_run_id(branch: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Fetch vitalite binaries from CI")
+    parser.add_argument("--repo", default="abilliontokens/VitaLite", help="GitHub owner/repo")
     parser.add_argument("--run-id", default=None, help="Explicit GitHub Actions run ID")
     parser.add_argument("--branch", default="rust-port", help="Branch to query if --run-id omitted")
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parents[2]
     dist_root = repo_root / "rust" / "dist"
-    run_id = args.run_id or latest_green_run_id(args.branch)
+    run_id = args.run_id or latest_green_run_id(args.repo, args.branch)
 
     for platform, exe_name in PLATFORMS:
         target_dir = dist_root / platform
@@ -65,7 +68,18 @@ def main() -> int:
         artifact = f"vitalite-{platform}"
         print(f"Downloading {artifact} -> {target_dir}...", flush=True)
         subprocess.check_call(
-            ["gh", "run", "download", run_id, "-n", artifact, "-D", str(target_dir)]
+            [
+                "gh",
+                "run",
+                "download",
+                run_id,
+                "-R",
+                args.repo,
+                "-n",
+                artifact,
+                "-D",
+                str(target_dir),
+            ]
         )
         exe_path = target_dir / exe_name
         if not exe_path.is_file():
