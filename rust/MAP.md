@@ -36,4 +36,4 @@ Tracks every unit across Phases 0–7, its status, files, size allowances (`ADR-
 
 ## Active Claims
 
-- Phase 0 host, bridge, CI, packaging, `totp` — current session.
+- Phase 0 complete (Checkpoint 0 reached; awaiting user go-ahead for Phase 1).
