@@ -33,6 +33,21 @@ public class VitaLite {
         }
     }
 
+    public static void runHosted(String[] args) throws Exception {
+        if (isSafeLaunch(args)) {
+            Main.main(args);
+            return;
+        }
+        String currentVersion = getVitaLiteVersion();
+        if (Versioning.isRunningFromShadedJar() && isOutOfDate(currentVersion, args)) {
+            return;
+        }
+        String[] newArgs = new String[args.length + 1];
+        newArgs[0] = "-safeLaunch";
+        System.arraycopy(args, 0, newArgs, 1, args.length);
+        Main.main(newArgs);
+    }
+
     private static boolean isOutOfDate(String currentVersion, String[] args) throws Exception
     {
         String liveRlVersion;

@@ -1,0 +1,92 @@
+# Architecture Decision Records — VitaLite → Rust Port
+
+## ADR-001 — End state
+
+Maximum Rust behind a Java shell. RuneLite, the OSRS gamepack, VitaLite's mixins, and plugins are JVM bytecode; replacing HotSpot with a Rust JVM is rejected (`rust/research/research-rustjvmruntimeresearch.md`). The native `vitalite` executable embeds HotSpot (Temurin 11.0.19+7) and owns startup and every subsystem whose logic does not require JVM bytecode. Java remains a shell: mixins, class loaders, RuneLite `Plugin` subclasses, Swing UI, and binary-compatible `com.tonic.*` SDK façades whose logic delegates to Rust.
+
+## ADR-002 — Entry point
+
+`vitalite[.exe]` embeds the JVM in a single process. VitaLauncher and `scripts/run-*` launch `vitalite[.exe]` instead of spawning two JVMs via `java -jar VitaLite.jar`.
+
+## ADR-003 — Bridge
+
+Hand-written typed JNI using `jni = { version = "0.22.4", features = ["invocation"] }`, with native methods bound at startup via `RegisterNatives`. `rust-anything` unit crates prove each port (`port.rs`) on recorded cases; production calls `port.rs` directly through the typed JNI layer. JSON is used only for the one-time startup handoff. Rejected alternatives: `j4rs` (reflection and JSON arguments), `duchess`, `robusta`, `jnix` (stale or require JDK 17 at build time), `uniffi-bindgen-java` (requires Java 22).
+
+## ADR-004 — Platforms
+
+Supported platforms are `windows-x64`, `linux-x64`, `macos-x64`, and `macos-arm64`, built and tested in GitHub Actions. Windows is also verified locally.
+
+## ADR-005 — Checkpoints
+
+Work runs in phases (Phases 0–8). Execution stops after every phase with a checkpoint report and waits for the user's go-ahead before starting the next phase.
+
+## ADR-006 — Tiny helpers
+
+Per-call integer and double helpers are written in Rust and compiled to JVM bytecode with `rustc_codegen_jvm` (pinned nightly) only if the Phase 7 spike passes all acceptance criteria; if the spike fails, they remain Java.
+
+## ADR-007 — Wiring rule
+
+A gated unit is switched on in production only if it is not slower as its callers invoke it (native median must not exceed Java median by more than 2% twice in interleaved benchmarks on an idle machine). Otherwise its Java path stays active, its Rust port and gate stay, and the checkpoint report records it.
+
+## ADR-008 — Float bar
+
+Results must match Java bit-for-bit everywhere. `trajectory` is the sole unit whose original calls transcendental functions (`Math.sin/cos/tan/atan2/exp/log/pow`), recorded with `--float-tolerance 1e-12`. Any integer result that flips due to float last-bit differences is proposed to the user as a `known-diffs.jsonl` entry and is never written without approval. `Math.hypot` in the sailing units is pure Java (`StrictMath.hypot`) and must match exactly.
+
+## ADR-009 — Publishing
+
+Push branch `rust-port` to `origin` (`Tonic-Box/VitaLite`) and branch `rust-exe-entry` to `origin` (`Tonic-Box/VitaLauncher`). No pull requests, no releases, and no tags are created by this port workflow.
+
+## ADR-010 — Build system and dev injector
+
+Gradle remains the Java build system (`jrs` rejected: experimental, requires JDK 17 host, lacks shadow-jar excludes). The dev-only ASM injector (`src/main/java/com/tonic/injector/**`, `PatchGenerator`, `BytecodePatcher.createDiff`) stays Java because no Rust crate computes `StackMapTable` frames.
+
+## ADR-011 — UI
+
+Swing stays, including `SelfUpdate` dialogs; Rust decides and Java shows. No native dialog crate is introduced.
+
+## ADR-012 — CLI
+
+`vitalite` accepts every existing option with `OptionsParser` semantics. New `-J<jvm option>` tokens are stripped and passed to HotSpot in order. `-D...` tokens remain application arguments passed through to VitaLite/RuneLite. Help text is unchanged except the first line `Usage: vitalite [options]` and one additional line `  -J<option>: Pass <option> to the Java virtual machine`. Environment variables: `VITALITE_JAR` (jar path override for dev/CI) and `VITALITE_STARTUP=java` (pre-JVM fallback switch, ADR-016).
+
+## ADR-013 — Data formats
+
+User data formats stay byte-compatible (logs, `profiles.db`, config property files, `CachedRandomDat`, `CachedUUID`, `cache_master_index.dat`, `hub/*`, `pathfinder/*.bin`). Repository resource `graph.dat` moves to GWEB v2 (removing Java serialization). `data/trajectories.dat` is migrated once into Rust-owned `data/trajectories.vt2`, leaving the legacy file in place with its Java reader.
+
+## ADR-014 — JDK provisioning
+
+JDK provisioning moves into the `vitalite` executable: Temurin `11.0.19+7` downloaded from the Adoptium API URLs used by the legacy scripts, verified against pinned SHA-256 checksums before extraction.
+
+## ADR-015 — Release zip
+
+`VitaLite-<tag>.zip` ships one cross-platform archive containing: `VitaLite.jar`, `vitalite-windows-x64.exe`, `vitalite-linux-x64`, `vitalite-macos-x64`, `vitalite-macos-arm64`, `run-windows.bat`, `run-linux.sh`, and `run-mac.sh`.
+
+## ADR-016 — Kill switch and retirement
+
+Every wired call site retains its Java original behind `NativeBridge.use("<unit-id>")` until Phase 8; `-Dvitalite.unit.<unit-id>=java` forces the original. The pre-JVM startup block has `VITALITE_STARTUP=java`, causing the executable to skip Rust startup orchestration and let Java run the legacy sequence. Phase 8 converts every unit's recorded cases into tests and deletes the originals, seams, and switches of wired units; units kept on the Java path under ADR-007 keep their originals and switches.
+
+## ADR-017 — Size allowances
+
+`rust-anything gate` permits `3 * lines(bridged_file) + 50` lines of Rust. Units bridged through a thin seam file (~40–80 lines) receive a `[[size]]` row in `rust/obligations-decisions.toml` with `max` rounded up to `0.1` from `(3 * original_code_lines + 50) / seam_code_lines` (non-blank, non-comment code lines) whenever that ratio exceeds `3.0`. Every row is quoted in `rust/MAP.md` and in the phase checkpoint report.
+
+Approved seam units:
+- `plugins/src/main/java/com/tonic/seams/TotpSeam.java` (max `35.0`: `TOTP.java` + `aerogear-otp-java` `Totp`, `Clock`, `Base32`, `Hmac`, plus HMAC-SHA1).
+
+## ADR-018 — Seam contract
+
+Every gated unit seam (`com.tonic.seams.<Name>Seam`) follows the nine seam rules: primitive/String/1D-array JNI-bridgeable types only; compact ASCII insertion-order JSON via `SeamJson` with raw `double` bit keys (`*Bits`) and `error` objects; captured `stdout`/`stderr` returned in JSON; deterministic time/seeds/loopback HTTP servers passed as arguments; binary inputs as Base64 strings in batched cases; original invoked only through production entry points and constructors; no `~/.runelite` user data committed; `port.rs` exposes production typed entry points exercised by the seam exports; inter-unit crate dependencies only as declared in the plan with `default-features = false`.
+
+## ADR-019 — Three verification layers per unit
+
+Each unit passes L1 (`rust-anything record`, `diff`, `gate`), L2 (`FacadeReplay.java` replaying `cases.jsonl` through the wired Java façade and typed JNI binding, plus control and planted-bug checks), and L3 (corpus parity on real data where specified). At Phase 8 cut-over, L1 becomes `cargo test` (`tests/replay.rs`), L2 becomes JUnit tests in the module's test source set (or Rust replayer + smoke for executable-only units), and L3 remains.
+
+## ADR-020 — CI posture
+
+Linux `client` launch smoke under `xvfb` runs on every push to `rust-port`. All four platforms (`windows-x64`, `linux-x64`, `macos-x64`, `macos-arm64`) run `client` smoke on `workflow_dispatch` and at each phase checkpoint. Local Windows client smoke runs at checkpoints only and is announced beforehand.
+
+## ADR-021 — Map resource lookup stays Java
+
+`SharedMapFile`'s classpath resource lookup and key computation stay Java because they inspect jar-entry metadata from the class loader holding `api.jarData`. Building, opening, sweeping, and querying the shared files happen in Rust at first touch.
+
+## ADR-022 — Config stays Java
+
+`ConfigManager` and `RandomDat` are not ported because each read is a single key lookup where a JNI crossing costs more than the work (ADR-007). `DeviceID`'s hardware probe is ported only because `profiles-store` needs it to derive its encryption key.

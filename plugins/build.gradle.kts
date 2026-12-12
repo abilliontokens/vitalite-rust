@@ -33,3 +33,7 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
+
+tasks.jar {
+    exclude("com/tonic/seams/**")
+}

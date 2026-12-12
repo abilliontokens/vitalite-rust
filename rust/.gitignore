@@ -1,0 +1,8 @@
+target/
+.rust-anything/
+dist/
+inputs/*.jsonl
+inputs/*/*.jsonl
+!inputs/hand/
+!inputs/hand/*.jsonl
+*/java/

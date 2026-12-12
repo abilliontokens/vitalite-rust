@@ -1,0 +1,6 @@
+[[size]]
+adr = "ADR-017"
+unit = "plugins/src/main/java/com/tonic/seams/TotpSeam.java"
+max = 35.0
+date = "2026-12-12"
+reason = "port of TOTP.java + aerogear-otp-java (Totp, Clock, Base32, Hmac; ~182 code lines) plus RFC 3174/2104 HMAC-SHA1; the bridged file is a 17-line seam"

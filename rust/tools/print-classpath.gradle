@@ -1,0 +1,47 @@
+// Gradle init script: prints all external dependency jars from every project's
+// compileClasspath and runtimeClasspath, followed by every project's main classes
+// and resources directories, on one line separated by File.pathSeparator.
+gradle.projectsEvaluated {
+    rootProject.tasks.register("printAllDepCp") {
+        doLast {
+            def rootPath = rootProject.projectDir.toPath().toAbsolutePath().normalize()
+            def jarEntries = new LinkedHashSet<String>()
+            def localEntries = new LinkedHashSet<String>()
+
+            rootProject.allprojects.each { p ->
+                ["compileClasspath", "runtimeClasspath"].each { cfgName ->
+                    def cfg = p.configurations.findByName(cfgName)
+                    if (cfg != null && cfg.canBeResolved) {
+                        cfg.resolve().each { f ->
+                            def pth = f.toPath().toAbsolutePath().normalize()
+                            if (f.exists() && !pth.startsWith(rootPath)) {
+                                jarEntries.add(pth.toString())
+                            }
+                        }
+                    }
+                }
+            }
+
+            rootProject.allprojects.each { p ->
+                def ss = p.extensions.findByName("sourceSets")
+                if (ss != null) {
+                    def mainSs = ss.findByName("main")
+                    if (mainSs != null) {
+                        mainSs.output.classesDirs.files.each { d ->
+                            localEntries.add(d.toPath().toAbsolutePath().normalize().toString())
+                        }
+                        def resDir = mainSs.output.resourcesDir
+                        if (resDir != null) {
+                            localEntries.add(resDir.toPath().toAbsolutePath().normalize().toString())
+                        }
+                    }
+                }
+            }
+
+            def all = new ArrayList<String>(jarEntries.size() + localEntries.size())
+            all.addAll(jarEntries)
+            all.addAll(localEntries)
+            println(all.join(File.pathSeparator))
+        }
+    }
+}

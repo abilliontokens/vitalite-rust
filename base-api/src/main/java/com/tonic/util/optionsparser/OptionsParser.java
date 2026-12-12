@@ -95,7 +95,7 @@ public class OptionsParser {
 
     public void help()
     {
-        System.out.println("Usage: java -jar VitaLite.jar [options]");
+        System.out.println("Usage: vitalite [options]");
         System.out.println("Options:");
         for (Field field : this.getClass().getDeclaredFields())
         {
@@ -106,6 +106,7 @@ public class OptionsParser {
                 System.out.println("  " + (isBooleanField ? "-" : "--") + annotation.name() + ": " + annotation.description());
             }
         }
+        System.out.println("  -J<option>: Pass <option> to the Java virtual machine");
     }
 
     /**

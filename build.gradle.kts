@@ -134,6 +134,7 @@ tasks {
         exclude("META-INF/*.DSA")
         exclude("META-INF/*.RSA")
         exclude("module-info.class")
+        exclude("com/tonic/seams/**")
 
         // Dynamically exclude all constant classes in net/runelite/api and subpackages
         // These are compile-time constants that get inlined, so runtime doesn't need them
@@ -279,6 +280,7 @@ tasks.register<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shad
     exclude("META-INF/*.DSA")
     exclude("META-INF/*.RSA")
     exclude("module-info.class")
+    exclude("com/tonic/seams/**")
 
     // Existing API package exclusions
     exclude {
