@@ -13,6 +13,134 @@ public final class SeamJson {
     private SeamJson() {
     }
 
+    public static boolean isStrictJson(String s) {
+        if (s == null || s.isEmpty()) {
+            return false;
+        }
+        int[] pos = new int[]{0};
+        if (!skipWsAndParse(s, pos)) {
+            return false;
+        }
+        skipWs(s, pos);
+        return pos[0] == s.length();
+    }
+
+    private static void skipWs(String s, int[] p) {
+        while (p[0] < s.length()) {
+            char c = s.charAt(p[0]);
+            if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+                p[0]++;
+            } else {
+                break;
+            }
+        }
+    }
+
+    private static boolean skipWsAndParse(String s, int[] p) {
+        skipWs(s, p);
+        if (p[0] >= s.length()) return false;
+        char c = s.charAt(p[0]);
+        if (c == '{') return parseObj(s, p);
+        if (c == '[') return parseArr(s, p);
+        if (c == '"') return parseStr(s, p);
+        if (c == 't') return matchLit(s, p, "true");
+        if (c == 'f') return matchLit(s, p, "false");
+        if (c == 'n') return matchLit(s, p, "null");
+        if (c == '-' || (c >= '0' && c <= '9')) return parseNum(s, p);
+        return false;
+    }
+
+    private static boolean matchLit(String s, int[] p, String lit) {
+        if (!s.startsWith(lit, p[0])) return false;
+        p[0] += lit.length();
+        return true;
+    }
+
+    private static boolean parseObj(String s, int[] p) {
+        p[0]++;
+        skipWs(s, p);
+        if (p[0] < s.length() && s.charAt(p[0]) == '}') { p[0]++; return true; }
+        while (true) {
+            skipWs(s, p);
+            if (p[0] >= s.length() || s.charAt(p[0]) != '"' || !parseStr(s, p)) return false;
+            skipWs(s, p);
+            if (p[0] >= s.length() || s.charAt(p[0]) != ':') return false;
+            p[0]++;
+            if (!skipWsAndParse(s, p)) return false;
+            skipWs(s, p);
+            if (p[0] >= s.length()) return false;
+            char ch = s.charAt(p[0]++);
+            if (ch == '}') return true;
+            if (ch != ',') return false;
+        }
+    }
+
+    private static boolean parseArr(String s, int[] p) {
+        p[0]++;
+        skipWs(s, p);
+        if (p[0] < s.length() && s.charAt(p[0]) == ']') { p[0]++; return true; }
+        while (true) {
+            if (!skipWsAndParse(s, p)) return false;
+            skipWs(s, p);
+            if (p[0] >= s.length()) return false;
+            char ch = s.charAt(p[0]++);
+            if (ch == ']') return true;
+            if (ch != ',') return false;
+        }
+    }
+
+    private static boolean parseStr(String s, int[] p) {
+        p[0]++;
+        while (p[0] < s.length()) {
+            char c = s.charAt(p[0]++);
+            if (c == '"') return true;
+            if (c < 0x20) return false;
+            if (c == '\\') {
+                if (p[0] >= s.length()) return false;
+                char e = s.charAt(p[0]++);
+                if ("\"\\/bfnrt".indexOf(e) >= 0) continue;
+                if (e == 'u') {
+                    if (p[0] + 4 > s.length()) return false;
+                    for (int i = 0; i < 4; i++) {
+                        char h = s.charAt(p[0]++);
+                        boolean hex = (h >= '0' && h <= '9') || (h >= 'a' && h <= 'f') || (h >= 'A' && h <= 'F');
+                        if (!hex) return false;
+                    }
+                    continue;
+                }
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private static boolean parseNum(String s, int[] p) {
+        if (p[0] < s.length() && s.charAt(p[0]) == '-') p[0]++;
+        if (p[0] >= s.length()) return false;
+        char c = s.charAt(p[0]);
+        if (c == '0') {
+            p[0]++;
+        } else if (c >= '1' && c <= '9') {
+            while (p[0] < s.length() && s.charAt(p[0]) >= '0' && s.charAt(p[0]) <= '9') p[0]++;
+        } else {
+            return false;
+        }
+        if (p[0] < s.length() && s.charAt(p[0]) == '.') {
+            p[0]++;
+            int start = p[0];
+            while (p[0] < s.length() && s.charAt(p[0]) >= '0' && s.charAt(p[0]) <= '9') p[0]++;
+            if (p[0] == start) return false;
+        }
+        if (p[0] < s.length() && (s.charAt(p[0]) == 'e' || s.charAt(p[0]) == 'E')) {
+            p[0]++;
+            if (p[0] < s.length() && (s.charAt(p[0]) == '+' || s.charAt(p[0]) == '-')) p[0]++;
+            int start = p[0];
+            while (p[0] < s.length() && s.charAt(p[0]) >= '0' && s.charAt(p[0]) <= '9') p[0]++;
+            if (p[0] == start) return false;
+        }
+        return true;
+    }
+
     public static String escapeString(String s) {
         if (s == null) {
             return "null";

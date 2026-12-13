@@ -1,0 +1,15 @@
+[package]
+name = "patch-applier-corpus"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Compares patch-applier-rs's apply_patches_in_place with what PatchCorpus.java recorded from the production PatchApplier.applyPatches over the real repository2 jars and patches.zip"
+
+[dependencies]
+patch-applier-rs = { path = "../../../patch-applier-rs", default-features = false }
+sha2 = "0.11.3"
+
+[profile.release]
+lto = true
+
+[workspace]

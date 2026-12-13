@@ -74,6 +74,10 @@ Approved seam units:
 - `src/main/java/com/tonic/seams/VersioningSeam.java` (max `5.6`: `Versioning.java`, `SelfUpdate.java`, `RuneliteConfigUtil.java`, `LauncherVersionUtil.java`).
 - `base-api/src/main/java/com/tonic/seams/OptionsParserSeam.java` (max `6.3`: `OptionsParser.java`, `VitaLiteOptions.java`).
 - `src/main/java/com/tonic/seams/SignerMapperSeam.java` (max `11.9`: `SignerMapper.java`, `ClassNodeUtil.java`).
+- `base-api/src/main/java/com/tonic/seams/CacheClientSeam.java` (max `3.7`: `CacheClient.java`).
+- `src/main/java/com/tonic/seams/PatchApplierSeam.java` (max `6.6`: `PatchApplier.java`, `BytecodePatcher.java`).
+- `src/main/java/com/tonic/seams/RLUpdaterSeam.java` (max `5.7`: `RLUpdater.java`, `bootstrap/beans/*`, `HashUtil.java`).
+- `src/main/java/com/tonic/seams/ArtifactLoaderSeam.java` (max `7.5`: `ArtifactReader.java`, `Main.java`, `Libs.java`, `Artifact.java`).
 
 ## ADR-018 — Seam contract
 

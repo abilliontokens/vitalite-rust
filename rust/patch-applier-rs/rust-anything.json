@@ -1,0 +1,56 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/main/java/com/tonic/seams/PatchApplierSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "patch-applier-rs",
+  "exports": [
+    {
+      "name": "applyScenario",
+      "file": "src/main/java/com/tonic/seams/PatchApplierSeam.java",
+      "line": 16,
+      "params": [
+        {
+          "name": "patchesZipBase64",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "repoClientJarsCsv",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "names",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "String[]"
+        },
+        {
+          "name": "originalsBase64",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "String[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.PatchApplierSeam.applyScenario(String patchesZipBase64, String repoClientJarsCsv, String[] names, String[] originalsBase64)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
