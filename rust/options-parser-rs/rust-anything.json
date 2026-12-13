@@ -1,0 +1,35 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "base-api/src/main/java/com/tonic/seams/OptionsParserSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "options-parser-rs",
+  "exports": [
+    {
+      "name": "parse",
+      "file": "base-api/src/main/java/com/tonic/seams/OptionsParserSeam.java",
+      "line": 21,
+      "params": [
+        {
+          "name": "argsJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.OptionsParserSeam.parse(String argsJson)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

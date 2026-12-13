@@ -9,10 +9,33 @@ import java.util.List;
 import java.util.Map;
 
 public class OptionsParser {
+    private static final ThreadLocal<Boolean> CAPTURE_EXIT = new ThreadLocal<>();
+
+    public static final class ExitCapturedException extends RuntimeException {
+        public final int code;
+        public ExitCapturedException(int code) {
+            super("exit(" + code + ")");
+            this.code = code;
+        }
+    }
+
+    public static void setCaptureExit(boolean enabled) {
+        if (enabled) {
+            CAPTURE_EXIT.set(Boolean.TRUE);
+        } else {
+            CAPTURE_EXIT.remove();
+        }
+    }
+
+    private static void exitProcess(int code) {
+        if (Boolean.TRUE.equals(CAPTURE_EXIT.get())) {
+            throw new ExitCapturedException(code);
+        }
+        System.exit(code);
+    }
 
     /**
      * Parses the command line arguments and sets the fields of this class accordingly.
-     * @param args
      * the command line arguments
      */
     public String[] parse(String[] args) {
@@ -36,9 +59,8 @@ public class OptionsParser {
             if (arg.equals("-help") || arg.equals("--help"))
             {
                 help();
-                System.exit(0);
+                exitProcess(0);
             }
-
             if (!arg.startsWith("-"))
             {
                 continue;
@@ -133,7 +155,7 @@ public class OptionsParser {
         catch (NumberFormatException e)
         {
             System.err.println("Option --" + field.getAnnotation(CLIArgument.class).name() + " needs a whole number, not '" + value + "'.");
-            System.exit(1);
+            exitProcess(1);
         }
         catch (IllegalAccessException e)
         {
