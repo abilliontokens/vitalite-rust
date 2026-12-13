@@ -2,9 +2,9 @@
 
 ## Current Status
 
-- Branch: `rust-port` on `fork` (`https://github.com/abilliontokens/VitaLite`, off `main` at `8776ddc`; `origin` `Tonic-Box/VitaLite` returned HTTP 403 for `abilliontokens`)
+- Branch: `vitalite-rust/rust-port` (`https://github.com/abilliontokens/vitalite-rust`, off `main` at `8776ddc`; `origin` `Tonic-Box/VitaLite` returned HTTP 403 for `abilliontokens`)
 - VitaLauncher branch: `rust-exe-entry` on `fork` (`https://github.com/abilliontokens/VitaLauncher`, commit `95d696e95b`)
-- Current phase: **Phase 0 — Host, bridge, CI, packaging** — **COMPLETE (Checkpoint 0)**; waiting for user go-ahead before Phase 1.
+- Current phase: **Phase 1 — Startup in Rust** — **IN PROGRESS** (Phase 0 complete; Amendment A applied).
 
 ## Phase 0 Summary
 
@@ -29,4 +29,4 @@
 
 ## Next Phase
 
-**Phase 1 — Startup in Rust**: `HostedMain.begin`/`launch`, `VITALITE_STARTUP=java`, and units `versioning`, `options-parser`, `log-tee`, `bootstrap-updater`, `artifact-loader`, `signer-mapper`, `patch-applier`.
+**Phase 1 — Startup in Rust**: `HostedMain.begin`/`prepare`/`start`, host `ready_signal`, `VITALITE_STARTUP=java`, and units `versioning`, `options-parser`, `log-tee`, `bootstrap-updater`, `artifact-loader`, `signer-mapper`, `patch-applier`, `cache-client` (JNI-wired).

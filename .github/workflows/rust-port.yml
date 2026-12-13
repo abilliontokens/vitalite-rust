@@ -15,6 +15,8 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
+      - name: Check JNI transfer rules (ADR-023)
+        run: python3 rust/tools/check-jni-rules.py
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

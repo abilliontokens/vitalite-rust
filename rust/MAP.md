@@ -13,10 +13,12 @@ Tracks every unit across Phases 0–7, its status, files, size allowances (`ADR-
 | 1 | `artifact-loader` | `rust/artifact-loader-rs` | pending | `ArtifactLoaderSeam` / `ArtifactReader.java`, `Main.loadArtifacts` | — | — | — | — | — |
 | 1 | `signer-mapper` | `rust/signer-mapper-rs` | pending | `SignerMapperSeam` / `SignerMapper.java` | — | — | — | — | — |
 | 1 | `patch-applier` | `rust/patch-applier-rs` | pending | `PatchApplierSeam` / `PatchApplier.java`, `BytecodePatcher.java` (apply) | — | — | — | — | — |
+| 1 | `cache-client` | `rust/cache-client-rs` | planned | `CacheClientSeam` / `CacheClient.fetchMasterIndex`, `UpdateCheckHandler`, `JS5Decoder` (JNI-wired) | — | — | — | — | — |
 | 2 | `shared-map-file` | `rust/shared-map-file-rs` | pending | `SharedMapFileSeam` / `SharedMapFile.java` | — | — | — | — | — |
 | 2 | `collision-map` | `rust/collision-map-rs` | pending | `CollisionMapSeam` / `VcolCodec.java`, `GlobalCollisionMap.java`, `SparseBitSet.java` | — | — | — | — | — |
 | 2 | `object-map` | `rust/object-map-rs` | pending | `ObjectMapSeam` / `ObjectMap.java` | — | — | — | — | — |
 | 2 | `pathfinder` | `rust/pathfinder-rs` | pending | `PathfinderSeam` / `Pathfinder.java`, `BFSCache`, `HybridIntQueue`, `TileBitSet`, `SearchWorkspace(s)`, `BoundedReach` | — | — | — | — | — |
+| 2 | `scene-reach` | `rust/scene-reach-rs` | planned | `SceneReachSeam` / `SceneFlood.flood`, `WalkDistances.search`, `StrategicPathing.pathToGoalSet`, `LocalCollisionMap` | — | — | — | — | — |
 | 3 | `sea-map` | `rust/sea-map-rs` | pending | `SeaMapSeam` / `SeaMap.java`, `SeaCodec.java`, `Sailing.sea()` | — | — | — | — | — |
 | 3 | `sea-graph` | `rust/sea-graph-rs` | pending | `SeaGraphSeam` / `SeaGraph.java` (GWEB v2) | — | — | — | — | — |
 | 3 | `rapids` | `rust/rapids-rs` | pending | `RapidsSeam` / `SeaRapids.java`, `Rapids.java`, `RapidsBoost.java` | — | — | — | — | — |
@@ -32,8 +34,10 @@ Tracks every unit across Phases 0–7, its status, files, size allowances (`ADR-
 | 6 | `heap-diff` | `rust/heap-diff-rs` | pending | `HeapSeam` / profiler heap parser & diff | — | — | — | — | — |
 | 6 | `gc-pause-stats` | `rust/gc-pause-stats-rs` | pending | `GcStatsSeam` / profiler GC pause stats | — | — | — | — | — |
 | 6 | `profiler-json` | `rust/profiler-json-rs` | pending | `ProfilerJsonSeam` / profiler JSON renderers | — | — | — | — | — |
+| 6 | `frame-stats` | `rust/frame-stats-rs` | planned | `FrameStatsSeam` / `FrameProfiler` frame-time kernel (`FrameStats`) | — | — | — | — | — |
+| 6 | `dcmd-parsers` | `rust/dcmd-parsers-rs` | planned | `DcmdParsersSeam` / `CodeList.parse`, `CodeCache.parse`, `VmFlags.parse` | — | — | — | — | — |
 | 7 | `bytecode` (spike) | `rust/bytecode/` | pending | `Distance` int overloads (`rustc_codegen_jvm` spike) | — | — | — | — | — |
 
 ## Active Claims
 
-- Phase 0 complete (Checkpoint 0 reached; awaiting user go-ahead for Phase 1).
+- Phase 1 — Startup in Rust (in progress).

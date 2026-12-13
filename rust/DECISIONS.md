@@ -30,11 +30,11 @@ A gated unit is switched on in production only if it is not slower as its caller
 
 ## ADR-008 — Float bar
 
-Results must match Java bit-for-bit everywhere. `trajectory` is the sole unit whose original calls transcendental functions (`Math.sin/cos/tan/atan2/exp/log/pow`), recorded with `--float-tolerance 1e-12`. Any integer result that flips due to float last-bit differences is proposed to the user as a `known-diffs.jsonl` entry and is never written without approval. `Math.hypot` in the sailing units is pure Java (`StrictMath.hypot`) and must match exactly.
+Results must match Java bit-for-bit everywhere. `trajectory` is the sole unit whose original calls transcendental functions (`Math.sin/cos/tan/atan2/exp/log/pow`), recorded with `--float-tolerance 1e-12`. Any integer result that flips due to float last-bit differences is proposed to the user as a `known-diffs.jsonl` entry and is never written without approval. `Math.hypot` in the sailing units is pure Java (`StrictMath.hypot`) and must match exactly. Phase 7's `Heading.getOptimalHeading` and `Compass.bearing` call `Math.atan2`: they move only if the bytecode spike shows `f64::atan2` equal to `Math.atan2` bit for bit (no tolerance).
 
 ## ADR-009 — Publishing
 
-Push branch `rust-port` to `origin` (`Tonic-Box/VitaLite`) and branch `rust-exe-entry` to `origin` (`Tonic-Box/VitaLauncher`). No pull requests, no releases, and no tags are created by this port workflow.
+Amended 2026-12-12: push branch `rust-port` to remote `vitalite-rust` (`https://github.com/abilliontokens/vitalite-rust`); CI and every checkpoint run there (`gh workflow run rust-port.yml -R abilliontokens/vitalite-rust --ref rust-port`), and `rust/tools/fetch-dist.py` downloads from there by default. VitaLauncher's branch `rust-exe-entry` stays on `abilliontokens/VitaLauncher`. Nothing more goes to `abilliontokens/VitaLite` or `Tonic-Box/*` (`origin` answered 403). No pull requests, no releases, and no tags are created by this port workflow.
 
 ## ADR-010 — Build system and dev injector
 
@@ -90,3 +90,19 @@ Linux `client` launch smoke under `xvfb` runs on every push to `rust-port`. All 
 ## ADR-022 — Config stays Java
 
 `ConfigManager` and `RandomDat` are not ported because each read is a single key lookup where a JNI crossing costs more than the work (ADR-007). `DeviceID`'s hardware probe is ported only because `profiles-store` needs it to derive its encryption key.
+
+## ADR-023 — JNI transfer rules
+
+Every native method follows six transfer rules (Amendment A, informed by Apache Comet, Gluten, DuckDB-Java, RocksDB-Java, and HotSpot `GCLocker`):
+1. **Batch**: one crossing per load, user action, HTTP request, game tick, or search; never one per tile, row, item, or frame. Per-frame paths stay Java.
+2. **No critical regions**: nothing calls `GetPrimitiveArrayCritical`, `GetStringCritical`, or any `jni` `*_critical` helper. Arrays cross via `Get<Type>ArrayRegion` into Rust memory; results are allocated with `New<Type>Array` and filled by one `Set<Type>ArrayRegion`.
+3. **Reuse**: per-tick natives copy into, and work in, thread-local scratch buffers from `rust/host/jni/src/transfer.rs` that retain capacity between calls; the returned Java array is their only per-call allocation.
+4. **No callbacks, no foreign threads**: a native's success path calls no Java method and reads no Java field; `rust/host/jni` spawns no thread and attaches none (`JNI_OnLoad` runs on the loading Java thread); the host attaches only `java-main`, so `DestroyJavaVM` never waits on Rust.
+5. **Text**: per-tick natives take and return no `String`; text crosses only at load, per user action, and per request.
+6. **Errors**: failures the Java caller handles as values return in-band (`null`, or a status element of an `Object[]`); a native throws only where its original throws.
+
+`rust/tools/check-jni-rules.py` enforces the mechanical rules in CI and in the unit procedure, and the unit's reviewer checks the rest.
+
+## ADR-024 — Platform stays Temurin 11 and JNI
+
+The embedded and build JDK stay Temurin `11.0.19+7` (ADR-014) and the bridge stays JNI (ADR-003). Rejected for this port: Temurin 21 or 25, Panama FFM (final in JDK 22), and the Netty `5.0.0.Alpha2` to 4.1 migration a newer JDK would require. Moving the JDK is a separate decision after Phase 8.

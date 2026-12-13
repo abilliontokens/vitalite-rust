@@ -1,4 +1,5 @@
 pub mod registry;
+pub mod transfer;
 mod totp;
 
 use std::ffi::c_void;

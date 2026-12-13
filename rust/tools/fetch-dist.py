@@ -51,7 +51,7 @@ def latest_green_run_id(repo: str, branch: str) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Fetch vitalite binaries from CI")
-    parser.add_argument("--repo", default="abilliontokens/VitaLite", help="GitHub owner/repo")
+    parser.add_argument("--repo", default="abilliontokens/vitalite-rust", help="GitHub owner/repo")
     parser.add_argument("--run-id", default=None, help="Explicit GitHub Actions run ID")
     parser.add_argument("--branch", default="rust-port", help="Branch to query if --run-id omitted")
     args = parser.parse_args()
