@@ -2,18 +2,64 @@
 
 ## Current Status
 
-- Branch: `vitalite-rust/rust-port` (`https://github.com/abilliontokens/vitalite-rust`, off `main` at `8776ddc`; `origin` `Tonic-Box/VitaLite` returned HTTP 403 for `abilliontokens`)
-- VitaLauncher branch: `rust-exe-entry` on `fork` (`https://github.com/abilliontokens/VitaLauncher`, commit `95d696e95b`)
-- Current phase: **Phase 1 — Startup in Rust** — **IN PROGRESS** (Phase 0 complete; Amendment A applied).
+- Branch: `rust-port` on `vitalite-rust` (`https://github.com/abilliontokens/vitalite-rust`, off `main` at `8776ddc`; `origin` `Tonic-Box/VitaLite` returned HTTP 403 for `abilliontokens`)
+- VitaLauncher branch: `rust-exe-entry` on `fork` (`https://github.com/abilliontokens/VitaLauncher`, commit `95d696e95b`); it already extracts the four executables and launches `vitalite[.exe]` with `-J<jvm arg> -safeLaunch <args> --launcherCom <port>`, so it needs no change for Phase 1 — it receives `Done` from the Rust host (process model step 12).
+- Current phase: **Phase 1 — Startup in Rust** — **COMPLETE (Checkpoint 1)**; waiting for user go-ahead before Phase 2.
 
-## Phase 0 Summary
+## Phase 1 Summary
 
-- Embedded-JVM native host (`rust/host/app` → `vitalite[.exe]`) and JNI bridge (`rust/host/jni` → `vitalite-jni`) built and tested (`cargo test --workspace`: 9 passed).
-- Temurin `11.0.19+7` archives verified across all 4 platforms (`rust/research/jdk-release-arch.md`).
-- Unit `totp` (`rust/totp-rs`) ported end-to-end: L1 `Gate passed.` (721/721 exact, `--messages`, ADR-017 `max = 35.0`, actual `11.4x`), L2 `FacadeReplay` 721/721 (`control`, `java`, `native`, planted-bug negative control 186/721 caught), ADR-007 bench 1.21x faster (-17.48%, kept wired).
-- CI `.github/workflows/rust-port.yml` green on all 4 platforms (`windows-x64`, `linux-x64`, `macos-x64`, `macos-arm64`) including `smoke-all` client boot (`https://github.com/abilliontokens/VitaLite/actions/runs/49034426480`), without committed `*/java/` folders.
-- Release zip `VitaLite-1.13.10_4.zip` verified (8 exact entries, Unix `0o755` modes, extracted Windows `help` & `badint` smoke pass).
-- VitaLauncher `rust-exe-entry` built and verified against the release zip (`UpdateProcessor.extractReleaseZip`, `JVMLauncher.buildLaunchCommand`, `JDKManager.getDownloadURL`).
+All eight Phase 1 units are gated (`rust-anything gate` → `Gate passed.`), independently reviewed, and wired. Seven are called from the Rust host without JNI; `cache-client` is the one JNI-wired unit.
+
+| Unit | Crate | Gate | Size (ADR-017) | Review |
+|---|---|---|---|---|
+| `versioning` | `rust/versioning-rs` | 2922/2922 exact, 6 tests | 1442 lines, 5.7x (row 5.6) | 5 production findings fixed (TLS error class, proxy plumbing, initial `URI.create` check, HTTPS-only client redirects, `forced.runelite.version` plumbing) |
+| `options-parser` | `rust/options-parser-rs` | 864/864 exact, 11 tests | 582 lines, 4.7x (row 6.3) | NO FINDINGS |
+| `log-tee` | `rust/log-tee-rs` | 1404/1404 exact, 12 tests | 331 lines, 19.5x (row 43.6) | NO FINDINGS |
+| `bootstrap-updater` | `rust/bootstrap-updater-rs` | 1648/1648 exact, 7 tests | 1075 lines, 5.5x (row 5.7) | NO FINDINGS |
+| `artifact-loader` | `rust/artifact-loader-rs` | 682/682 exact | 1336 lines, 7.3x (row 7.5) | NO FINDINGS |
+| `signer-mapper` | `rust/signer-mapper-rs` | 293/293 exact, 2 tests | 710 lines, 12.0x (row 11.9) | P1 fixed (Code-level `RuntimeVisible/InvisibleTypeAnnotations` `0x40`/`0x41` `LabelNode`s) and recorded |
+| `patch-applier` | `rust/patch-applier-rs` | 2520/2520 exact, 4 tests | 792 lines, 5.9x (row 6.6) | NO FINDINGS |
+| `cache-client` | `rust/cache-client-rs` | 584/584 exact, 6 tests | 387 lines, 1.9x | NO FINDINGS (port and ADR-023 binding) |
+
+Corpus parity (L3) on real data, Rust against Java:
+
+- `signer-mapper`: 9,525/9,525 real `repository2` classes, 0 mismatches.
+- `patch-applier`: 2,770/2,770 real `patches.zip` diffs (756 gamepack + 2,014 runelite), SHA-256 identical. Rust 272.6 ms against Java 683 ms. (`patches.zip` holds 2,770 diffs; the plan's "1981" is stale.)
+- `artifact-loader`: 25 real `repository2` jars (6,727 classes, 756 gamepack, 1,737 signed), 0 mismatches. Rust 211 ms against Java 605 ms. A tampered signed `client-1.13.10.jar` throws the identical `SecurityException`.
+- `bootstrap-updater`: live `bootstrap.json`, 31/31 artifacts with equal SHA-256 and the Java `HashMap` download order.
+
+Benchmarks (ADR-007):
+
+- `totp` (Phase 0): native 17.48% faster.
+- `cache-client`: a real loopback fetch is 8.47x faster in Rust (Java 1.44 ms/call, native 0.17 ms/call), so it stays wired.
+
+No unit is on the Java path.
+
+### Known deviations (documented in each crate's `port.rs` header)
+
+- `versioning`: 30 s timeouts where the JDK clients had none; UTF-8 response decoding; `url::Url` folds `.`/`..`.
+- `cache-client`: end of stream returns at once where Netty waits for the deadline; the severe record carries the Rust error text.
+- `artifact-loader`: DSA, RSASSA-PSS, non-NIST curves, SHA-224/SHA-3, BER PKCS#7 and timestamp tokens load as unsigned. No real RuneLite jar uses them.
+- `patch-applier`: a lone surrogate becomes U+FFFD; a gzip diff cut inside its trailer after the last needed byte.
+- `bootstrap-updater`: `reqwest` error texts; `url` crate URI handling; `HashMap` treeification (9+ collisions) not simulated.
+
+### Process changes learned in Phase 1 (binding for Phases 2–7)
+
+1. **No path dependencies between unit crates.** `rust-anything gate`'s `size` check counts every generated file (`lib.rs`, `wire.rs`) of a path dependency, so a path dep can never fit its row. `apply-diff-rs` was retired and its `apply_diff` inlined into `patch-applier-rs`. The Phase 2–5 rows that name path dependencies (`collision-map`/`object-map` → `shared-map-file`, `pathfinder` → `collision-map`, `sea-planner` → three sailing crates, `profiles-store` → `device-id`) must inline instead, or the plan must be amended to let the `rust/host` crates compose them.
+2. **Seam exports must be primitive/`String`-only at every call depth.** `rust-anything bridge` refuses an export whose transitive callees take or return project types (`LocalDate`, `Path`, `Libs`), so each seam ends with a private string-primitive adapter in the original class (`formatLogFileNameAt`, `readRepoAndGamepackFlat`, `runFor`, `applyPatchesScenario`).
+3. **Static state blocks bridging.** An export whose callee reads a static field (`RLUpdater.properties`, `httpClient`) or an environment read (`System.getProperty`) stays in Java; the refactor moves the state into locals and parameters.
+4. **`SeamHttpServer` is lenient, not strict.** Gson 2.8.9's `JsonParser.parseReader` switches to lenient mode. Ports that read a seam's JSON must use a lenient parser (`versioning-rs` carries one) or `SeamJson.isStrictJson` must gate the input first.
+5. **`FacadeReplay bench` needs a real-call probe.** Its aggregate over all recorded cases is skewed by failure-path cases (for `cache-client`, by Windows loopback-refuse SYN retries). Decide ADR-007 on a probe that measures the call production makes.
+6. **`FacadeReplay shadow` is unimplemented.** The harness has the `shadow` mode but its runner is not written; Phase 2 units that require a shadow run need it first.
+7. **Windows PATH.** `rust-anything` needs `PATH` to start with `C:\Users\james\.gradle\jdks\jdk-11.0.32.1+1\bin;` (backslashes, `;`), or JDK 21's `javac` crashes Lombok.
+
+## Checkpoint 1 verification
+
+- **All-platform CI:** https://github.com/abilliontokens/vitalite-rust/actions/runs/49075826151 (`workflow_dispatch`). `jar` (incl. `check-jni-rules`), all four `build` jobs (`cargo test --workspace`, `help`, `badint`), `smoke-linux` (`client`), and all four `smoke-all` jobs (`client` + `badport`) are green.
+- **Local Windows:** `help`, `badint`, `badport` (Rust startup and `VITALITE_STARTUP=java`), `client` (Rust startup and `VITALITE_STARTUP=java`) pass. The log-tee integration proof passed: one log file holds timestamped Rust lines (`[PatchApplier] …`) and Java lines (`NumberFormatException` stack from `HostedMain.prepare`).
+- **Negative controls:** `badport` on a jar without `HostedMain` and `client --expect-log` on a never-matching regex both fail cleanly; `cache-client` L2 with one planted byte drops to 378/584.
+- **`cache-client` L3 (live JS5):** both the native path and `-J-Dvitalite.unit.cache-client=java` logged the same two lines 10 s after login, `WARNING: Failed to fetch master index from server` and `WARNING: No fetched index available to cache`, and neither wrote `cache_master_index.dat`. This is the contingency the plan names: the JS5 server answered `oldschool1.runescape.com:43594` with a non-zero status for revision 233 on both paths, identically. The SHA-256 file comparison is therefore **not proven**; the log-line comparison is the verdict.
+- **`cargo test --workspace` in `rust/host`:** 22 passed (18 `vitalite`, 4 `vitalite-jni`). `check-jni-rules.py`: OK (2 descriptors).
 
 ## Development Environment (Windows)
 
@@ -24,9 +70,15 @@
   - `CLASSPATH` = output of `cmd.exe /c "gradlew.bat -q -I rust\tools\print-classpath.gradle printAllDepCp --no-daemon"`.
 - **Host build**: `cargo build --release --manifest-path rust/host/Cargo.toml` → `rust/host/target/release/vitalite.exe` and `vitalite_jni.dll`.
 - **Run from tree**: `cmd.exe /c "gradlew.bat runHosted --args=-help --no-daemon"`.
-- **Fetch CI binaries & package**: `python rust/tools/fetch-dist.py` then `cmd.exe /c "gradlew.bat packageRelease --no-daemon"`.
-- **Smoke tests**: `python rust/tools/smoke.py help|badint|client --exe rust/host/target/release/vitalite.exe --jar build/libs/VitaLite-1.13.10_4-shaded.jar`.
+- **Fetch CI binaries & package**: `python rust/tools/fetch-dist.py` (defaults to `abilliontokens/vitalite-rust`) then `cmd.exe /c "gradlew.bat packageRelease --no-daemon"`.
+- **Smoke tests**: `python rust/tools/smoke.py help|badint|badport|client --exe rust/host/target/release/vitalite.exe --jar build/libs/VitaLite-1.13.10_4-shaded.jar [--app-args "..."] [--expect-log <regex>]`.
 
 ## Next Phase
 
-**Phase 1 — Startup in Rust**: `HostedMain.begin`/`prepare`/`start`, host `ready_signal`, `VITALITE_STARTUP=java`, and units `versioning`, `options-parser`, `log-tee`, `bootstrap-updater`, `artifact-loader`, `signer-mapper`, `patch-applier`, `cache-client` (JNI-wired).
+**Phase 2 — Pathfinding**: units `shared-map-file`, `collision-map`, `object-map`, `pathfinder`, `scene-reach`. Before the first unit, decide the path-dependency question (process change 1 above) and write the `FacadeReplay shadow` runner (process change 6).
+
+## What the user must test live (Checkpoint 1)
+
+1. Start the release-style exe normally (version gate, updater, artifacts, patches all in Rust).
+2. Start it once with the repository folder emptied (download path).
+3. Start it once through the VitaLauncher `rust-exe-entry` build; the launcher must show the client as started (it receives `Done` from the host).
