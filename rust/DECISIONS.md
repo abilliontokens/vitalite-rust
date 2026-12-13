@@ -70,6 +70,10 @@ Every wired call site retains its Java original behind `NativeBridge.use("<unit-
 
 Approved seam units:
 - `plugins/src/main/java/com/tonic/seams/TotpSeam.java` (max `35.0`: `TOTP.java` + `aerogear-otp-java` `Totp`, `Clock`, `Base32`, `Hmac`, plus HMAC-SHA1).
+- `base-api/src/main/java/com/tonic/seams/LogTeeSeam.java` (max `43.6`: `LogFileManager.java`, `TimestampedOutputStream.java`, `TeeOutputStream.java`).
+- `src/main/java/com/tonic/seams/VersioningSeam.java` (max `5.6`: `Versioning.java`, `SelfUpdate.java`, `RuneliteConfigUtil.java`, `LauncherVersionUtil.java`).
+- `base-api/src/main/java/com/tonic/seams/OptionsParserSeam.java` (max `6.3`: `OptionsParser.java`, `VitaLiteOptions.java`).
+- `src/main/java/com/tonic/seams/SignerMapperSeam.java` (max `11.9`: `SignerMapper.java`, `ClassNodeUtil.java`).
 
 ## ADR-018 — Seam contract
 

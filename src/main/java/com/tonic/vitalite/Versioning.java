@@ -6,6 +6,7 @@ import com.tonic.VitaLite;
 import com.tonic.util.RuneliteConfigUtil;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -38,6 +39,24 @@ public final class Versioning
         }
     }
 
+    public static String getVitaLiteVersionFromBytes(boolean hasManifest, byte[] manifestBytes, String bootstrapUrl)
+    {
+        try {
+            final InputStream stream = hasManifest ? new java.io.ByteArrayInputStream(manifestBytes) : null;
+            final Manifest manifest = new Manifest(stream);
+            final Attributes attrs = manifest.getMainAttributes();
+            final String version = attrs.getValue("Implementation-Version");
+            if (version == null)
+            {
+                System.out.println("Could not find manifest, assuming dev environment");
+                return RuneliteConfigUtil.getRuneLiteVersion(null, bootstrapUrl);
+            }
+            return version;
+        } catch (final IOException e) {
+            return "UNKNOWN";
+        }
+    }
+
     public static String getLiveRuneliteVersion()
     {
         return RuneliteConfigUtil.getRuneLiteVersion();
@@ -46,11 +65,18 @@ public final class Versioning
     public static boolean isRunningFromShadedJar() {
         final String jarPath = VitaLite.class.getProtectionDomain()
                 .getCodeSource().getLocation().getPath();
-        return (jarPath.contains("shaded") || jarPath.endsWith(".jar")) && !isLaunchedFromIde();
+        return isRunningFromShadedJar(jarPath, System.getProperty("java.class.path"));
+    }
+
+    public static boolean isRunningFromShadedJar(String jarPath, String classpath) {
+        return (jarPath.contains("shaded") || jarPath.endsWith(".jar")) && !isLaunchedFromIde(classpath);
     }
 
     public static boolean isLaunchedFromIde() {
-        String classpath = System.getProperty("java.class.path");
+        return isLaunchedFromIde(System.getProperty("java.class.path"));
+    }
+
+    public static boolean isLaunchedFromIde(String classpath) {
         return classpath.contains("IntelliJ IDEA") || classpath.contains("idea_rt.jar") || classpath.contains("eclipse");
     }
 
@@ -60,7 +86,10 @@ public final class Versioning
      * @throws IOException if the API request fails
      */
     public static String getLatestVitaLiteReleaseTag() throws IOException {
-        final String apiUrl = "https://api.github.com/repos/Tonic-Box/VitaLite/releases/latest";
+        return getLatestVitaLiteReleaseTag("https://api.github.com/repos/Tonic-Box/VitaLite/releases/latest");
+    }
+
+    public static String getLatestVitaLiteReleaseTag(String apiUrl) throws IOException {
         final HttpClient client = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(30))
                 .followRedirects(HttpClient.Redirect.NORMAL)

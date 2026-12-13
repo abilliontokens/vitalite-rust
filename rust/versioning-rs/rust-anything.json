@@ -1,0 +1,196 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/main/java/com/tonic/seams/VersioningSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "versioning-rs",
+  "exports": [
+    {
+      "name": "manifestVersion",
+      "file": "src/main/java/com/tonic/seams/VersioningSeam.java",
+      "line": 19,
+      "params": [
+        {
+          "name": "manifestHex",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "serverScriptJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.VersioningSeam.manifestVersion(String manifestHex, String serverScriptJson)"
+    },
+    {
+      "name": "liveVersion",
+      "file": "src/main/java/com/tonic/seams/VersioningSeam.java",
+      "line": 67,
+      "params": [
+        {
+          "name": "forcedOrMode",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "serverScriptJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.VersioningSeam.liveVersion(String forcedOrMode, String serverScriptJson)"
+    },
+    {
+      "name": "latestTag",
+      "file": "src/main/java/com/tonic/seams/VersioningSeam.java",
+      "line": 96,
+      "params": [
+        {
+          "name": "serverScriptJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.VersioningSeam.latestTag(String serverScriptJson)"
+    },
+    {
+      "name": "releaseExists",
+      "file": "src/main/java/com/tonic/seams/VersioningSeam.java",
+      "line": 124,
+      "params": [
+        {
+          "name": "tag",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "serverScriptJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.VersioningSeam.releaseExists(String tag, String serverScriptJson)"
+    },
+    {
+      "name": "launcherVersion",
+      "file": "src/main/java/com/tonic/seams/VersioningSeam.java",
+      "line": 146,
+      "params": [
+        {
+          "name": "osName",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "localAppData",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "appData",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "jarBase64OrMode",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "serverScriptJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.VersioningSeam.launcherVersion(String osName, String localAppData, String appData, String jarBase64OrMode, String serverScriptJson)"
+    },
+    {
+      "name": "isShadedJar",
+      "file": "src/main/java/com/tonic/seams/VersioningSeam.java",
+      "line": 201,
+      "params": [
+        {
+          "name": "jarPath",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "classpath",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "boolean",
+      "prototype": "com.tonic.seams.VersioningSeam.isShadedJar(String jarPath, String classpath)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

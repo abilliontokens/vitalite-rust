@@ -6,3 +6,5 @@ inputs/*/*.jsonl
 !inputs/hand/
 !inputs/hand/*.jsonl
 */java/
+__pycache__/
+*.pyc

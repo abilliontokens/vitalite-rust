@@ -12,7 +12,9 @@ import java.util.jar.JarFile;
 
 public class LauncherVersionUtil {
 
-    private static final String DEFAULT_VERSION = RuneliteConfigUtil.getRuneLiteVersion();
+    private static final class DefaultVersionHolder {
+        static final String VALUE = RuneliteConfigUtil.getRuneLiteVersion();
+    }
     private static final String PROPERTIES_PATH = "net/runelite/launcher/launcher.properties";
     private static final String VERSION_KEY = "runelite.launcher.version=";
 
@@ -22,68 +24,68 @@ public class LauncherVersionUtil {
      * @return The version string (e.g., "2.7.1") or "0.0.0" if not found
      */
     public static String getLauncherVersion() {
-        Path jarPath = getRuneLiteJarPath();
-
-        if (!Files.exists(jarPath)) {
+        String defaultVersion = DefaultVersionHolder.VALUE;
+        String jarPath = resolveRuneLiteJarPathString(
+                System.getProperty("os.name"),
+                System.getenv("LOCALAPPDATA"),
+                System.getenv("APPDATA"));
+        Path p = Paths.get(jarPath);
+        if (!Files.exists(p)) {
             return RuneliteConfigUtil.getLauncherVersion();
         }
-
-        return extractVersionFromJar(jarPath);
+        return extractVersionFromJarPath(jarPath, defaultVersion);
     }
 
-    /**
-     * Constructs the path to the RuneLite JAR file based on the operating system.
-     *
-     * @return Path to the RuneLite.jar file
-     */
-    private static Path getRuneLiteJarPath() {
-        String osName = System.getProperty("os.name").toLowerCase();
+    public static String getLauncherVersionFor(
+            String osName,
+            String localAppData,
+            String appData,
+            String bootstrapUrl,
+            String homepageUrl,
+            String jarOverridePath) {
+        String defaultVersion = RuneliteConfigUtil.getRuneLiteVersion(null, bootstrapUrl);
+        String jarPath = (jarOverridePath != null && !jarOverridePath.isEmpty())
+                ? jarOverridePath
+                : resolveRuneLiteJarPathString(osName, localAppData, appData);
 
-        if (osName.contains("mac")) {
-            return Paths.get("/Applications/RuneLite.app/Contents/Resources/RuneLite.jar");
-        } else if (osName.contains("win")) {
-            return getWindowsRuneLitePath();
-        } else {
-            return Paths.get("");
+        if (!Files.exists(Paths.get(jarPath))) {
+            return RuneliteConfigUtil.getLauncherVersion(homepageUrl);
         }
+
+        return extractVersionFromJarPath(jarPath, defaultVersion);
     }
 
-    /**
-     * Gets the RuneLite path for Windows systems.
-     *
-     * @return Path to the RuneLite.jar file on Windows
-     */
-    private static Path getWindowsRuneLitePath() {
-        String appData = System.getenv("LOCALAPPDATA");
-        if (appData == null) {
-            appData = System.getenv("APPDATA");
-            if (appData != null) {
-                Path appDataPath = Paths.get(appData).getParent();
-                if (appDataPath != null) {
-                    appData = appDataPath.resolve("Local").toString();
+    public static String resolveRuneLiteJarPathString(String osName, String localAppData, String appData) {
+        String lower = osName.toLowerCase();
+
+        if (lower.contains("mac")) {
+            return "/Applications/RuneLite.app/Contents/Resources/RuneLite.jar";
+        } else if (lower.contains("win")) {
+            String resolved = localAppData;
+            if (resolved == null) {
+                resolved = appData;
+                if (resolved != null) {
+                    Path appDataPath = Paths.get(resolved).getParent();
+                    if (appDataPath != null) {
+                        resolved = appDataPath.resolve("Local").toString();
+                    }
                 }
             }
+            if (resolved == null) {
+                return "";
+            }
+            return Paths.get(resolved, "RuneLite", "RuneLite.jar").toString();
+        } else {
+            return "";
         }
-
-        if (appData == null) {
-            return Paths.get("");
-        }
-
-        return Paths.get(appData, "RuneLite", "RuneLite.jar");
     }
 
-    /**
-     * Extracts the version string from the RuneLite JAR file.
-     *
-     * @param jarPath Path to the JAR file
-     * @return The version string or "0.0.0" if extraction fails
-     */
-    private static String extractVersionFromJar(Path jarPath) {
-        try (JarFile jarFile = new JarFile(jarPath.toFile())) {
+    public static String extractVersionFromJarPath(String jarPath, String defaultVersion) {
+        try (JarFile jarFile = new JarFile(Paths.get(jarPath).toFile())) {
             JarEntry entry = jarFile.getJarEntry(PROPERTIES_PATH);
 
             if (entry == null) {
-                return DEFAULT_VERSION;
+                return defaultVersion;
             }
 
             try (InputStream is = jarFile.getInputStream(entry);
@@ -98,11 +100,10 @@ public class LauncherVersionUtil {
                 }
             }
         } catch (IOException e) {
-            // Log error if needed, but return default version
             System.err.println("Failed to read RuneLite version: " + e.getMessage());
         }
 
-        return DEFAULT_VERSION;
+        return defaultVersion;
     }
 
     /**

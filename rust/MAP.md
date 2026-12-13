@@ -6,12 +6,12 @@ Tracks every unit across Phases 0–7, its status, files, size allowances (`ADR-
 |---|---|---|---|---|---|---|---|---|---|
 | Pre | `apply-diff` | `rust/apply-diff-rs` | gated (library for `patch-applier`; not JNI-wired) | `src/main/java/com/tonic/patch/BytecodePatcher.java` | none | 112/112 passed (`--messages`) | n/a | 1981/1981 real patches byte-identical | n/a (used directly in Rust by `patch-applier`) |
 | 0 | `totp` | `rust/totp-rs` | done | `TotpSeam` / `TOTP.java` + `aerogear-otp-java` | `ADR-017` `max = 35.0` (actual `11.4x`, 193 Rust / 17 seam lines) | `Gate passed.` (721/721 exact, `--messages`) | control 721/721, java 721/721, native 721/721 (planted-bug 186/721 caught) | n/a | java 3159.4 ns vs native 2607.2 ns (-17.48%, 1.21x — wired) |
-| 1 | `versioning` | `rust/versioning-rs` | pending | `VersioningSeam` / `Versioning.java`, `SelfUpdate.java` (HTTP), `RuneliteConfigUtil.java`, `LauncherVersionUtil.java` | — | — | — | — | — |
-| 1 | `options-parser` | `rust/options-parser-rs` | pending | `OptionsParserSeam` / `OptionsParser.java` | — | — | — | — | — |
-| 1 | `log-tee` | `rust/log-tee-rs` | pending | `LogTeeSeam` / `LogFileManager.java` | — | — | — | — | — |
+| 1 | `versioning` | `rust/versioning-rs` | gated (reviewed; 5 prod findings fixed) | `VersioningSeam` / `Versioning.java`, `SelfUpdate.java` (HTTP), `RuneliteConfigUtil.java`, `LauncherVersionUtil.java` | `ADR-017` `max = 5.6` (actual `5.7x` / 1442 Rust / 251 seam lines, within `5.6x+50`) | `Gate passed.` (2922/2922 exact, `--messages`, 6 tests; 5 reviewer findings fixed) | host smoke `help` + version gate (Phase 1) | n/a | n/a (called from Rust host) |
+| 1 | `options-parser` | `rust/options-parser-rs` | gated (reviewed: NO FINDINGS) | `OptionsParserSeam` / `OptionsParser.java`, `VitaLiteOptions.java` | `ADR-017` `max = 6.3` (actual `4.7x`, 582 Rust / 123 seam lines) | `Gate passed.` (864/864 exact, `--messages`, 11 tests; reviewer: NO FINDINGS) | smoke `help` & `badint` (Phase 1) | n/a | n/a (called from Rust host) |
+| 1 | `log-tee` | `rust/log-tee-rs` | gated (host fd tee in Integration) | `LogTeeSeam` / `LogFileManager.java`, `TimestampedOutputStream.java`, `TeeOutputStream.java` | `ADR-017` `max = 43.6` (actual `19.5x`, 331 Rust / 17 seam lines) | `Gate passed.` (1404/1404 exact, `--messages`, 12 tests; reviewer: NO FINDINGS) | host integration test (Phase 1) | n/a | n/a (called from Rust host) |
 | 1 | `bootstrap-updater` | `rust/bootstrap-updater-rs` | pending | `RLUpdaterSeam` / `RLUpdater.java`, `bootstrap/beans/*`, `HashUtil.java` | — | — | — | — | — |
 | 1 | `artifact-loader` | `rust/artifact-loader-rs` | pending | `ArtifactLoaderSeam` / `ArtifactReader.java`, `Main.loadArtifacts` | — | — | — | — | — |
-| 1 | `signer-mapper` | `rust/signer-mapper-rs` | pending | `SignerMapperSeam` / `SignerMapper.java` | — | — | — | — | — |
+| 1 | `signer-mapper` | `rust/signer-mapper-rs` | gated (in review) | `SignerMapperSeam` / `SignerMapper.java`, `ClassNodeUtil.java` | `ADR-017` `max = 11.9` (actual `11.7x`, 689 Rust / 59 seam lines) | `Gate passed.` (290/290 exact, `--messages`, 2 tests) | host startup (Phase 1) | 9,525/9,525 real `repository2` classes exact (0 mismatches) | n/a (called from Rust host) |
 | 1 | `patch-applier` | `rust/patch-applier-rs` | pending | `PatchApplierSeam` / `PatchApplier.java`, `BytecodePatcher.java` (apply) | — | — | — | — | — |
 | 1 | `cache-client` | `rust/cache-client-rs` | planned | `CacheClientSeam` / `CacheClient.fetchMasterIndex`, `UpdateCheckHandler`, `JS5Decoder` (JNI-wired) | — | — | — | — | — |
 | 2 | `shared-map-file` | `rust/shared-map-file-rs` | pending | `SharedMapFileSeam` / `SharedMapFile.java` | — | — | — | — | — |
@@ -40,4 +40,4 @@ Tracks every unit across Phases 0–7, its status, files, size allowances (`ADR-
 
 ## Active Claims
 
-- Phase 1 — Startup in Rust (in progress).
+- Reviewing `signer-mapper`; preparing Wave 3 (`cache-client`, `patch-applier`) and Wave 4 (`bootstrap-updater`, `artifact-loader`).

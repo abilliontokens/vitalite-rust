@@ -13,6 +13,9 @@ import java.util.regex.Pattern;
 
 public class RuneliteConfigUtil
 {
+    public static final String BOOTSTRAP_URL = "https://static.runelite.net/bootstrap.json";
+    public static final String HOMEPAGE_URL = "https://runelite.net";
+
     public static String fetchUrl()
     {
         String injectedVersion   = getRuneLiteVersion();
@@ -27,12 +30,15 @@ public class RuneliteConfigUtil
     }
 
     public static String getRuneLiteVersion() {
-        String forcedVersion = System.getProperty("forced.runelite.version");
+        return getRuneLiteVersion(System.getProperty("forced.runelite.version"), BOOTSTRAP_URL);
+    }
+
+    public static String getRuneLiteVersion(String forcedVersion, String bootstrapUrl) {
         if(forcedVersion != null && !forcedVersion.isEmpty()) {
             return forcedVersion;
         }
         try {
-            URL url = new URL("https://static.runelite.net/bootstrap.json");
+            URL url = new URL(bootstrapUrl);
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(url.openStream()))) {
                 StringBuilder json = new StringBuilder();
                 String line;
@@ -73,9 +79,13 @@ public class RuneliteConfigUtil
     }
 
     public static String getLauncherVersion() {
+        return getLauncherVersion(HOMEPAGE_URL);
+    }
+
+    public static String getLauncherVersion(String homepageUrl) {
         try
         {
-            HttpURLConnection conn = (HttpURLConnection) new URL("https://runelite.net").openConnection();
+            HttpURLConnection conn = (HttpURLConnection) new URL(homepageUrl).openConnection();
             conn.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
             conn.setInstanceFollowRedirects(true);
 

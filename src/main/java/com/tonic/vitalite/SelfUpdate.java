@@ -76,8 +76,12 @@ public final class SelfUpdate {
      * @throws IOException if API request fails
      */
     private boolean checkIfReleaseExistsForRLVersion(final String rlVersion) throws IOException {
+        return checkIfReleaseExistsForRLVersion(GITHUB_RELEASES_BASE_URL, rlVersion);
+    }
+
+    public boolean checkIfReleaseExistsForRLVersion(final String baseUrl, final String rlVersion) throws IOException {
         try {
-            final String releaseUrl = GITHUB_RELEASES_BASE_URL + "/" + rlVersion;
+            final String releaseUrl = baseUrl + "/" + rlVersion;
             final HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(releaseUrl))
                     .header("User-Agent", USER_AGENT)

@@ -4,3 +4,31 @@ unit = "plugins/src/main/java/com/tonic/seams/TotpSeam.java"
 max = 35.0
 date = "2026-12-12"
 reason = "port of TOTP.java + aerogear-otp-java (Totp, Clock, Base32, Hmac; ~182 code lines) plus RFC 3174/2104 HMAC-SHA1; the bridged file is a 17-line seam"
+
+[[size]]
+adr = "ADR-017"
+unit = "base-api/src/main/java/com/tonic/seams/LogTeeSeam.java"
+max = 43.6
+date = "2026-12-12"
+reason = "port of LogFileManager.java, TimestampedOutputStream.java, TeeOutputStream.java (230 code lines); the bridged file is a 17-line seam"
+
+[[size]]
+adr = "ADR-017"
+unit = "src/main/java/com/tonic/seams/VersioningSeam.java"
+max = 5.6
+date = "2026-12-12"
+reason = "port of Versioning.java, SelfUpdate.java, RuneliteConfigUtil.java, LauncherVersionUtil.java (445 code lines); the bridged file is a 251-line seam"
+
+[[size]]
+adr = "ADR-017"
+unit = "base-api/src/main/java/com/tonic/seams/OptionsParserSeam.java"
+max = 6.3
+date = "2026-12-12"
+reason = "port of OptionsParser.java, VitaLiteOptions.java (238 code lines); the bridged file is a 123-line seam"
+
+[[size]]
+adr = "ADR-017"
+unit = "src/main/java/com/tonic/seams/SignerMapperSeam.java"
+max = 11.9
+date = "2026-12-12"
+reason = "port of SignerMapper.java, ClassNodeUtil.java (217 code lines); the bridged file is a 59-line seam"
