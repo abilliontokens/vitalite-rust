@@ -294,6 +294,7 @@ public class StrategicPathing {
             int startX, int startY, long[] goals, long[] dangerous, long[] impassible) {
         if (NativeBridge.use("scene-reach")
                 && sceneSize > 0 && sceneSize <= 46340
+                && goals != null && dangerous != null && impassible != null
                 && (localW < 0 || (localFlags != null && localW <= 46340 && localH >= 0 && (long) localW * localH == localFlags.length))) {
             return NativeReach.strategicPath(
                     sceneSize, baseX, baseY, plane,
