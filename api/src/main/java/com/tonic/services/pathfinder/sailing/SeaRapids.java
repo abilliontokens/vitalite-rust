@@ -1,5 +1,7 @@
 package com.tonic.services.pathfinder.sailing;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeRapids;
 import com.tonic.services.pathfinder.sailing.sea.Rapids;
 import com.tonic.services.pathfinder.sailing.sea.SeaMap;
 import net.runelite.api.coords.WorldPoint;
@@ -194,6 +196,25 @@ final class SeaRapids
      */
     static List<Placed> parse(InputStream stream, String resource)
     {
+        if (NativeBridge.use("rapids"))
+        {
+            byte[] bytes;
+            try (stream)
+            {
+                bytes = stream.readAllBytes();
+            }
+            catch (IOException e)
+            {
+                throw new UncheckedIOException(resource + " could not be read", e);
+            }
+            int[] flat = NativeRapids.loadRapidsTsv(bytes);
+            List<Placed> placed = new ArrayList<>(flat.length / 5);
+            for (int i = 0; i < flat.length; i += 5)
+            {
+                placed.add(new Placed(flat[i], flat[i + 1], flat[i + 2], flat[i + 3], flat[i + 4]));
+            }
+            return List.copyOf(placed);
+        }
         List<Placed> placed = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8)))
         {

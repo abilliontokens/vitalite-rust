@@ -6,16 +6,11 @@ import net.runelite.api.coords.WorldPoint;
 
 import java.io.DataInput;
 import java.io.DataInputStream;
-import java.io.DataOutput;
-import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.zip.GZIPInputStream;
-import java.util.zip.GZIPOutputStream;
 
 /**
  * The sea map's file form, VSEA
@@ -29,43 +24,6 @@ final class SeaCodec
 
     private SeaCodec()
     {
-    }
-
-    static void write(OutputStream stream, Int2ObjectOpenHashMap<byte[]> info, Int2ObjectOpenHashMap<Short2ShortOpenHashMap> masks, List<SeaMap.Dock> docks) throws IOException
-    {
-        try (DataOutputStream out = new DataOutputStream(new GZIPOutputStream(stream)))
-        {
-            out.writeInt(MAGIC);
-            out.writeByte(VERSION);
-            int[] regions = info.keySet().toIntArray();
-            Arrays.sort(regions);
-            out.writeInt(regions.length);
-            for (int region : regions)
-            {
-                out.writeInt(region);
-                out.write(info.get(region));
-                Short2ShortOpenHashMap partial = masks.get(region);
-                out.writeInt(partial == null ? 0 : partial.size());
-                if (partial != null)
-                {
-                    short[] indices = partial.keySet().toShortArray();
-                    Arrays.sort(indices);
-                    for (short index : indices)
-                    {
-                        out.writeShort(index);
-                        out.writeShort(partial.get(index));
-                    }
-                }
-            }
-            out.writeInt(docks.size());
-            for (SeaMap.Dock dock : docks)
-            {
-                out.writeByte(dock.dockId());
-                out.writeInt(dock.locId());
-                writeTile(out, dock.land());
-                writeTile(out, dock.approach());
-            }
-        }
     }
 
     static SeaMap read(InputStream stream) throws IOException
@@ -112,13 +70,6 @@ final class SeaCodec
             }
             return new SeaMap(info, masks, docks);
         }
-    }
-
-    private static void writeTile(DataOutput out, WorldPoint tile) throws IOException
-    {
-        out.writeShort(tile == null ? NO_TILE : tile.getX());
-        out.writeShort(tile == null ? NO_TILE : tile.getY());
-        out.writeByte(tile == null ? 0 : tile.getPlane());
     }
 
     private static WorldPoint readTile(DataInput in) throws IOException

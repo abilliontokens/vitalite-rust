@@ -1,0 +1,168 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "api/src/main/java/com/tonic/seams/RapidsSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "rapids-rs",
+  "exports": [
+    {
+      "name": "parseTsv",
+      "file": "api/src/main/java/com/tonic/seams/RapidsSeam.java",
+      "line": 64,
+      "params": [
+        {
+          "name": "content",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.RapidsSeam.parseTsv(String content)"
+    },
+    {
+      "name": "parseTsvUtf8",
+      "file": "api/src/main/java/com/tonic/seams/RapidsSeam.java",
+      "line": 74,
+      "params": [
+        {
+          "name": "tsv",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "byte[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.RapidsSeam.parseTsvUtf8(byte[] tsv)"
+    },
+    {
+      "name": "lookup",
+      "file": "api/src/main/java/com/tonic/seams/RapidsSeam.java",
+      "line": 87,
+      "params": [
+        {
+          "name": "flatPatches",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "queryXY",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.RapidsSeam.lookup(int[] flatPatches, int[] queryXY)"
+    },
+    {
+      "name": "entered",
+      "file": "api/src/main/java/com/tonic/seams/RapidsSeam.java",
+      "line": 121,
+      "params": [
+        {
+          "name": "flatPatches",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "queryPairsXY",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.RapidsSeam.entered(int[] flatPatches, int[] queryPairsXY)"
+    },
+    {
+      "name": "enteredPacked",
+      "file": "api/src/main/java/com/tonic/seams/RapidsSeam.java",
+      "line": 153,
+      "params": [
+        {
+          "name": "hereBefore",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.RapidsSeam.enteredPacked(int[] hereBefore)"
+    },
+    {
+      "name": "boostNext",
+      "file": "api/src/main/java/com/tonic/seams/RapidsSeam.java",
+      "line": 183,
+      "params": [
+        {
+          "name": "stacks",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "clock",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "entered",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.RapidsSeam.boostNext(int stacks, int clock, int entered)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

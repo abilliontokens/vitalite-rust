@@ -1,0 +1,70 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "api/src/main/java/com/tonic/seams/SeaMapSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "sea-map-rs",
+  "exports": [
+    {
+      "name": "probe",
+      "file": "api/src/main/java/com/tonic/seams/SeaMapSeam.java",
+      "line": 67,
+      "params": [
+        {
+          "name": "vseaBase64",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "xyzFlat",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "blockRects",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SeaMapSeam.probe(String vseaBase64, int[] xyzFlat, int[] blockRects)"
+    },
+    {
+      "name": "loadErrors",
+      "file": "api/src/main/java/com/tonic/seams/SeaMapSeam.java",
+      "line": 104,
+      "params": [
+        {
+          "name": "badBase64",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SeaMapSeam.loadErrors(String badBase64)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

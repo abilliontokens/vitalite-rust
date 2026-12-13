@@ -222,24 +222,47 @@ public class SailingRenderUtil
             return;
         }
         SeaMap sea = sailing.sea();
-        for (int x = pose.tileX() - radius; x <= pose.tileX() + radius; x++)
+        if (radius < 0)
         {
-            for (int y = pose.tileY() - radius; y <= pose.tileY() + radius; y++)
+            return;
+        }
+        int minX = pose.tileX() - radius;
+        int maxX = pose.tileX() + radius;
+        int minY = pose.tileY() - radius;
+        int maxY = pose.tileY() + radius;
+        for (long blockX = minX; blockX <= maxX; blockX += SeaMap.BLOCK_SIDE)
+        {
+            int fromX = (int) blockX;
+            int toX = (int) Math.min(blockX + SeaMap.BLOCK_SIDE - 1, maxX);
+            for (long blockY = minY; blockY <= maxY; blockY += SeaMap.BLOCK_SIDE)
             {
-                if (!sea.isWater(x, y))
+                int fromY = (int) blockY;
+                int toY = (int) Math.min(blockY + SeaMap.BLOCK_SIDE - 1, maxY);
+                fillSeaBlock(graphics, sea.queryBlock(fromX, fromY, toX, toY), fromX, fromY, toX, toY);
+            }
+        }
+    }
+
+    private static void fillSeaBlock(Graphics2D graphics, SeaMap.Block block, int fromX, int fromY, int toX, int toY)
+    {
+        for (int x = fromX; x <= toX; x++)
+        {
+            for (int y = fromY; y <= toY; y++)
+            {
+                if (!block.isWater(x, y))
                 {
                     continue;
                 }
-                int cells = sea.cells(x, y);
+                int cells = block.cells(x, y);
                 if (cells != SeaMap.ALL_CELLS)
                 {
                     fillLandCells(graphics, x, y, cells);
                 }
-                if (sea.walkBlocked(x, y))
+                if (block.walkBlocked(x, y))
                 {
                     fillTile(graphics, x, y, WALK_BLOCKED_FILL);
                 }
-                int clearance = sea.clearance(x, y);
+                int clearance = block.clearance(x, y);
                 if (clearance < CLEARANCE_COLORS.length)
                 {
                     fillTile(graphics, x, y, CLEARANCE_COLORS[clearance]);

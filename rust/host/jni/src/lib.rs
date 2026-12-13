@@ -2,8 +2,10 @@ mod cache_client;
 mod collision_map;
 mod object_map;
 mod pathfinder;
+mod rapids;
 pub mod registry;
 mod scene_reach;
+mod sea_map;
 mod shared_map;
 mod totp;
 pub mod transfer;
@@ -53,6 +55,8 @@ pub fn register_all(env: &mut jni::Env<'_>) -> Result<(), RegistrationError> {
     collision_map::register(env)?;
     pathfinder::register(env)?;
     object_map::register(env)?;
+    sea_map::register(env)?;
+    rapids::register(env)?;
     Ok(())
 }
 /// Entry point when loaded via `System.load` (`-Dvitalite.native.lib=...`).

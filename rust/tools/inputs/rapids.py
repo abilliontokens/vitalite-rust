@@ -371,6 +371,10 @@ def utf8_cases(rng: random.Random, texts: list[str]) -> list[bytes]:
         out.append(shown(seq, b"\t1\t1\t1\t1\n"))
         out.append(b"#" + seq + b"\n1\t1\t1\t1\t1\n")
         out.append(b"1\t1\t1\t1\t" + b"5" + seq + b"\n")
+    # a sequence that straddles the 8,192 bytes that InputStreamReader reads at a time (valid, refused, and cut by an ASCII byte)
+    for seq in [b"\xc3\xa9", b"\xe2\x82\xac", b"\xf0\x9f\x98\x80", b"\xed\xa0\x80", b"\xe2\x82\x41", b"\xf0\x9f\x98\x41"]:
+        for pad in range(8192 - len(seq), 8193):
+            out.append(b"x" * pad + seq + b"y")
     # seeded random bytes, weighted to the structure of UTF-8
     alphabet = [list(range(0x20, 0x7F)), list(range(0x80, 0xC0)), list(range(0xC2, 0xE0)), list(range(0xE0, 0xF0)),
                 list(range(0xF0, 0xF5)), list(range(0xC0, 0xC2)) + list(range(0xF5, 0x100)), [0x00, 0x09, 0x20, 0x23, 0x7F]]

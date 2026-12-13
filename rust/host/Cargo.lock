@@ -1432,6 +1432,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "rapids-rs"
+version = "0.1.0"
+dependencies = [
+ "jni 0.21.1",
+ "mimalloc",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "regex"
 version = "1.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1656,6 +1666,18 @@ name = "schannel"
 version = "0.1.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9d6a5ee0111f29595ffb95fc780133e0761a4482075b081b45b35a75aa526078"
+
+[[package]]
+name = "sea-map-rs"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "jni 0.21.1",
+ "mimalloc",
+ "serde",
+ "serde_json",
+ "sha2",
+]
 
 [[package]]
 name = "sec1"
@@ -2229,7 +2251,9 @@ dependencies = [
  "memmap2",
  "object-map-rs",
  "pathfinder-rs",
+ "rapids-rs",
  "scene-reach-rs",
+ "sea-map-rs",
  "shared-map-file-rs",
  "slab",
  "totp-rs",

@@ -95,3 +95,10 @@ unit = "api/src/main/java/com/tonic/seams/SeaMapSeam.java"
 max = 5.6
 date = "2026-12-13"
 reason = "port of SeaMap.java, SeaCodec.java, WaterFamily.java, SeaView.java (424 code lines) and the GZIPInputStream and DataInputStream reads that SeaCodec.read stands on; the bridged file is a 239-line seam"
+
+[[size]]
+adr = "ADR-017"
+unit = "api/src/main/java/com/tonic/seams/RapidsSeam.java"
+max = 5.6
+date = "2026-12-13"
+reason = "port of Rapids.java, RapidsBoost.java, SeaRapids.java (382 code lines); the bridged file is a 215-line seam"
