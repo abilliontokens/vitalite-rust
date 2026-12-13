@@ -1,6 +1,9 @@
 package com.tonic.services.mouserecorder;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeMouse;
 import com.tonic.packets.PacketBuffer;
+import io.netty.buffer.ByteBuf;
 import lombok.Getter;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,6 +14,9 @@ import java.util.List;
  */
 public class MousePacketDecoder
 {
+    /** What the codes 0 to 3 of the Rust decoder's {@code kinds} stand for. */
+    private static final String[] SAMPLE_KINDS = {"SMALL", "MEDIUM", "LARGE", "XLARGE"};
+
     /**
      * Tests if a packet buffer contains mouse movement data.
      * Does NOT modify the buffer's read position.
@@ -26,6 +32,11 @@ public class MousePacketDecoder
         if (buffer == null)
         {
             return false;
+        }
+
+        if (NativeBridge.use("mouse-packet"))
+        {
+            return testNative(buffer);
         }
 
         int originalOffset = buffer.getOffset();
@@ -166,6 +177,39 @@ public class MousePacketDecoder
     }
 
     /**
+     * {@link #test} through the Rust decoder. The buffer's own array goes over as it is, with where the buffer starts
+     * in it and how much of it is written, so nothing is copied in Java; a buffer without an array is copied once. The
+     * cursor is never moved, as the original's {@code finally} puts it back. A buffer that cannot be read (released,
+     * say) is no packet, as it is for the original, which answers false to every exception.
+     */
+    private static boolean testNative(PacketBuffer buffer)
+    {
+        try
+        {
+            ByteBuf buf = buffer.getPayload();
+            if (buf == null)
+            {
+                return false;
+            }
+
+            int writerIdx = buf.writerIndex();
+            int startOffset = buffer.getOffset();
+            if (buf.hasArray())
+            {
+                return NativeMouse.decoderTest(buf.array(), buf.arrayOffset(), writerIdx, startOffset);
+            }
+
+            byte[] copy = new byte[writerIdx];
+            buf.getBytes(0, copy);
+            return NativeMouse.decoderTest(copy, 0, writerIdx, startOffset);
+        }
+        catch (Exception e)
+        {
+            return false;
+        }
+    }
+
+    /**
      * Decodes a mouse movement packet buffer into structured data.
      *
      * @param buffer The packet buffer to decode
@@ -173,6 +217,11 @@ public class MousePacketDecoder
      */
     public static DecodedMousePacket decode(PacketBuffer buffer)
     {
+        if (NativeBridge.use("mouse-packet"))
+        {
+            return decodeNative(buffer);
+        }
+
         int totalLength = buffer.readByte() & 0xFF;
         int avgMillisDelta = buffer.readByte() & 0xFF;
         int remainderMillisDelta = buffer.readByte() & 0xFF;
@@ -232,6 +281,58 @@ public class MousePacketDecoder
         }
 
         return new DecodedMousePacket(samples, stats, avgMillisDelta, remainderMillisDelta);
+    }
+
+    /**
+     * {@link #decode} through the Rust decoder: one crossing for the whole packet. Reads stop at the buffer's capacity,
+     * as {@code getByte} does, and the cursor ends where the reader stopped. A read past the capacity throws the
+     * array's {@code ArrayIndexOutOfBoundsException} and leaves the cursor where it was, where the original leaves it
+     * partway; the only caller decodes a fresh buffer and drops it on an exception. A buffer that is not a plain heap
+     * buffer (a slice, a composite, a direct one) makes the original throw Netty's own {@code IndexOutOfBoundsException}
+     * instead, of which the array's exception is a subclass.
+     */
+    private static DecodedMousePacket decodeNative(PacketBuffer buffer)
+    {
+        ByteBuf buf = buffer.getPayload();
+        int capacity = buf.capacity();
+        int startOffset = buffer.getOffset();
+
+        Object[] result;
+        if (buf.hasArray())
+        {
+            result = NativeMouse.decoderDecode(buf.array(), buf.arrayOffset(), capacity, startOffset);
+        }
+        else
+        {
+            byte[] copy = new byte[capacity];
+            buf.getBytes(0, copy);
+            result = NativeMouse.decoderDecode(copy, 0, capacity, startOffset);
+        }
+
+        int[] xs = (int[]) result[0];
+        int[] ys = (int[]) result[1];
+        long[] times = (long[]) result[2];
+        int[] deltaXs = (int[]) result[3];
+        int[] deltaYs = (int[]) result[4];
+        int[] deltaTicks = (int[]) result[5];
+        byte[] kinds = (byte[]) result[6];
+        int[] meta = (int[]) result[7];
+
+        List<DecodedSample> samples = new ArrayList<>(xs.length);
+        for (int i = 0; i < xs.length; i++)
+        {
+            samples.add(new DecodedSample(xs[i], ys[i], times[i], deltaXs[i], deltaYs[i], deltaTicks[i],
+                SAMPLE_KINDS[kinds[i]]));
+        }
+
+        DecodedMousePacket.CompressionStats stats = new DecodedMousePacket.CompressionStats();
+        stats.smallDelta = meta[2];
+        stats.mediumDelta = meta[3];
+        stats.largeDelta = meta[4];
+        stats.xlargeDelta = meta[5];
+
+        buffer.setOffset(meta[6]);
+        return new DecodedMousePacket(samples, stats, meta[0], meta[1]);
     }
 
     /**

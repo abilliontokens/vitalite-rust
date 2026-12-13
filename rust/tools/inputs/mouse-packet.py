@@ -24,10 +24,17 @@ testMouse     valid packets of every scheme and mixed (1 .. 63 samples), too few
               at its edge, the packet cut short, a first sample larger than the data, a tiling that overshoots by one
               byte, 0, 63 and 64 samples, an empty payload, offsets (negative, in the middle, past the end), and seeded
               valid and near-miss mutated packets
+
+`--shadow N --out <path>` writes the inputs of the shadow run instead of the recorded cases: N `encodeFrames`
+sequences, N // 10 `decodeMouse` and N // 10 `testMouse` packets, shuffled, each line tagged with its family as
+`"kind"` (the families are listed before `shadow_main`). `FacadeReplay rust/mouse-packet-rs shadow <path>` asks every
+line of the Java original and of the Rust port in one JVM and requires equal answers. The seed is fixed, so the same N
+gives the same file; nothing in it is recorded, so it is written outside the repository and deleted after the run.
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import random
 from pathlib import Path
@@ -738,6 +745,298 @@ def test_cases(rng: random.Random) -> list[Case]:
     return cases
 
 
+# ───────────────────────── shadow run ─────────────────────────
+#
+# encodeFrames, N sequences of 1 to a few hundred points in one to six frames (the encoder's state carries from one
+# frame to the next; each sequence starts from a reset encoder):
+#   hand        hand-like trajectories flushed the way the movement buffer does (40 samples, a drag's 8, random
+#               sizes), what a packet leaves unconsumed going first into the next frame
+#   schemes     steps and tick counts on both sides of every scheme boundary (steps -129 .. 129 and far beyond, ticks
+#               0 .. 20000), the sub-tick part of the time random
+#   duplicates  repeated positions inside a frame and across frames, frames of nothing else, time that stands still
+#   limit       runs of 90 to 320 samples of one size or of every size, drained into the frames the 246 byte limit makes
+#   clamp       coordinates on, below and above the clamp on both axes, Integer.MIN_VALUE and MAX_VALUE among them
+#   negative    time that goes backwards, from -1 ms to -20 * 2^31 ms, and stands still
+#   viewport    the pointer leaving and entering the window: (-1, -1), (-1, y), (x, -1), and (0, 32768), which packs to
+#               Integer.MIN_VALUE without being an exit
+#   first       what a fresh encoder makes of its first points: the time -1 that marks "none yet", Long.MIN_VALUE and
+#               MAX_VALUE, an exit as the first point
+#   wrap        time steps whose tick count overflows an int or whose difference overflows a long
+#   random      seeded frames of every range, an empty frame now and then
+# decodeMouse and testMouse, N // 10 of each: packets the encoder's model makes, packets of random samples and random
+# bytes, each as it is or with a byte changed, cut short or extended, read at offset 0, after junk, or at a wrong offset.
+
+SHADOW_SEED = 20261214
+
+# the share of the N encodeFrames sequences a family takes, in tenths of a percent; the last family takes what is left
+ENCODE_FAMILIES = [
+    ("hand", 140),
+    ("schemes", 140),
+    ("duplicates", 100),
+    ("limit", 100),
+    ("clamp", 80),
+    ("negative", 80),
+    ("viewport", 80),
+    ("first", 60),
+    ("wrap", 40),
+    ("random", 180),
+]
+
+
+def clock(rng: random.Random) -> int:
+    """Where a scenario's clock starts: a small number, or a wall clock."""
+    if rng.random() < 0.6:
+        return rng.randrange(0, 10**6)
+    return 1_700_000_000_000 + rng.randrange(0, 10**9)
+
+
+def reflect(value: int, step: int) -> int:
+    """value + step, turned round at the edges of the coordinates a packet can carry."""
+    moved = value + step
+    return moved if 0 <= moved <= 65534 else max(0, min(65534, value - step))
+
+
+def cut(rng: random.Random, points: list[Point], max_frames: int = 5) -> list[list[Point]]:
+    """The points as one to max_frames frames cut at random places, none of them empty."""
+    n = len(points)
+    frames = min(rng.randrange(1, max_frames + 1), n)
+    bounds = [0] + sorted(rng.sample(range(1, n), frames - 1)) + [n]
+    return [points[a:b] for a, b in zip(bounds, bounds[1:])]
+
+
+def sh_hand(rng: random.Random) -> list[list[Point]]:
+    points = trajectory(rng, rng.choice([8, 20, 40, 41, 80, 120, 200, 320]), clock(rng))
+    mode = rng.randrange(5)
+    batches = split(rng, points, [40, 8, None, 40, None][mode])
+    if mode == 4:
+        batches = [[]] + batches + [[]]
+    return drain(Encoder(), batches)
+
+
+def sh_schemes(rng: random.Random) -> list[list[Point]]:
+    steps = [-129, -128, -127, -33, -32, -31, -2, -1, 0, 1, 2, 30, 31, 32, 33, 126, 127, 128, 129, 1000, -1000, 40000, -40000]
+    ticks = [0, 1, 2, 7, 8, 9, 30, 31, 32, 33, 63, 64, 100, 8190, 8191, 8192, 8193, 16383, 16384, 20000]
+    x, y, t = rng.randrange(300, 60000), rng.randrange(300, 60000), clock(rng)
+    points = [(x, y, t)]
+    for _ in range(rng.randrange(1, 40)):
+        x = reflect(x, rng.choice(steps) if rng.random() < 0.85 else rng.randrange(-300, 300))
+        y = reflect(y, rng.choice(steps) if rng.random() < 0.85 else rng.randrange(-300, 300))
+        t = wrap64(t + rng.choice(ticks) * 20 + rng.randrange(0, 20))
+        points.append((x, y, t))
+    return cut(rng, points)
+
+
+def sh_duplicates(rng: random.Random) -> list[list[Point]]:
+    repeat = rng.choice([0.2, 0.5, 0.8, 0.95])
+    x, y, t = rng.randrange(0, 2000), rng.randrange(0, 2000), clock(rng)
+    points: list[Point] = []
+    for _ in range(rng.randrange(3, 60)):
+        if not points or rng.random() >= repeat:
+            x, y = reflect(x, rng.randrange(-40, 41)), reflect(y, rng.randrange(-40, 41))
+        t = wrap64(t + rng.choice([0, 1, 7, 19, 20, 21, 40, 100, 1000]))
+        points.append((x, y, t))
+    frames = cut(rng, points, 6)
+    if rng.random() < 0.3:  # a frame of nothing but the position the frame before it ended on
+        at = rng.randrange(len(frames))
+        px, py, pt = frames[at][-1]
+        frames.insert(at + 1, [(px, py, wrap64(pt + rng.choice([0, 20, 500]))) for _ in range(rng.randrange(1, 5))])
+    return frames
+
+
+def sh_limit(rng: random.Random) -> list[list[Point]]:
+    sizes = rng.choice([[2], [3], [5], [6], [2, 3, 5, 6], [2, 3, 5, 6]])
+    x, y, t = rng.randrange(2000, 60000), rng.randrange(2000, 60000), clock(rng)
+    points = [(x, y, t)]
+    for _ in range(rng.randrange(90, 320)):
+        size = rng.choice(sizes)
+        ticks, step = {2: (1, 1), 3: (1, 100), 5: (1, 1000), 6: (50, 1)}[size]
+        x = reflect(x, rng.choice([-step, step]))
+        t = wrap64(t + ticks * 20 + (rng.randrange(0, 20) if rng.random() < 0.3 else 0))
+        points.append((x, y, t))
+    if rng.random() < 0.25:  # cut where chance says, not where the packets end
+        return cut(rng, points, 4)
+    encoder = Encoder()
+    frames: list[list[Point]] = []
+    if rng.random() < 0.4:  # a frame before: the packet starts with steps, not with a position
+        encoder.encode(points[:1])
+        frames.append(points[:1])
+        points = points[1:]
+    return frames + drain(encoder, [points])
+
+
+def sh_clamp(rng: random.Random) -> list[list[Point]]:
+    pool = [-1, 0, 1, 65533, 65534, 65535, 65536, 70000, -2, -5, 100000, -100000, INT_MIN, INT_MIN + 1, INT_MAX,
+            INT_MAX - 1, 32767, 32768, 32769]
+    t = clock(rng)
+    points: list[Point] = []
+    for _ in range(rng.randrange(1, 30)):
+        x = rng.choice(pool) if rng.random() < 0.6 else rng.randrange(0, 2000)
+        y = rng.choice(pool) if rng.random() < 0.6 else rng.randrange(0, 2000)
+        t = wrap64(t + rng.choice([0, 20, 40, 160, 1000, 163840]))
+        points.append((x, y, t))
+    return cut(rng, points)
+
+
+def sh_negative(rng: random.Random) -> list[list[Point]]:
+    backwards = [-1, -19, -20, -21, -39, -40, -41, -1000, -163840, -163841, -20_000_000, -20 * 2**31, 0, 19, 20, 3000]
+    x, y, t = rng.randrange(0, 2000), rng.randrange(0, 2000), clock(rng)
+    points: list[Point] = []
+    for _ in range(rng.randrange(2, 40)):
+        x, y = reflect(x, rng.randrange(-60, 61)), reflect(y, rng.randrange(-60, 61))
+        t = wrap64(t + (rng.choice(backwards) if rng.random() < 0.7 else rng.randrange(1, 200)))
+        points.append((x, y, t))
+    return cut(rng, points)
+
+
+def sh_viewport(rng: random.Random) -> list[list[Point]]:
+    x, y, t = rng.randrange(0, 1920), rng.randrange(0, 1080), clock(rng)
+    points: list[Point] = []
+    for _ in range(rng.randrange(2, 40)):
+        roll = rng.random()
+        t = wrap64(t + rng.choice([5, 10, 20, 40, 400, 1000]))
+        if roll < 0.15:
+            points.append((-1, -1, t))
+        elif roll < 0.22:
+            points.append((-1, y, t))
+        elif roll < 0.29:
+            points.append((x, -1, t))
+        elif roll < 0.33:
+            points.append((0, 32768, t))  # packs to Integer.MIN_VALUE without being the exit
+        elif roll < 0.36:
+            points.append((rng.choice([1, 65534]), 32768, t))  # and these only look like it
+        elif roll < 0.38:
+            points.append((70000, -5, t))
+        else:
+            x, y = reflect(x, rng.randrange(-80, 81)), reflect(y, rng.randrange(-80, 81))
+            points.append((x, y, t))
+    return cut(rng, points)
+
+
+def sh_first(rng: random.Random) -> list[list[Point]]:
+    x, y = rng.choice([(-1, -1), (-1, 5), (5, -1), (0, 0), (5, 5), (65534, 65534), (rng.randrange(0, 2000), rng.randrange(0, 2000))])
+    t = rng.choice([-1, -1, 0, 1, LONG_MIN, LONG_MAX, clock(rng)])
+    points = [(x, y, t)]
+    for _ in range(rng.randrange(0, 9)):
+        if rng.random() < 0.25:
+            points.append((x, y, wrap64(t + rng.choice([0, 20, 500]))))  # the first position again
+        else:
+            x, y = reflect(x, rng.randrange(-90, 91)), reflect(y, rng.randrange(-90, 91))
+            points.append((x, y, wrap64(t + rng.choice([0, 1, 19, 20, 21, 40, 1000, 1280]))))
+        t = points[-1][2]
+    return cut(rng, points, 4)
+
+
+def sh_wrap(rng: random.Random) -> list[list[Point]]:
+    deltas = [20 * 2**32 + 7, 20 * 2**31, 20 * (2**31 - 1) + 19, -20 * 2**31 - 19, 20 * 2**32, 20 * 2**31 - 1,
+              20 * 2**32 - 1, LONG_MAX, LONG_MIN, 20, -20, 1000]
+    x, y = rng.randrange(0, 2000), rng.randrange(0, 2000)
+    t = rng.choice([0, 5, -1, LONG_MAX - 3, LONG_MIN + 3, clock(rng)])
+    points = [(x, y, t)]
+    for _ in range(rng.randrange(1, 6)):
+        x, y = reflect(x, rng.randrange(-90, 91)), reflect(y, rng.randrange(-90, 91))
+        t = wrap64(t + rng.choice(deltas))
+        points.append((x, y, t))
+    return cut(rng, points, 3)
+
+
+def sh_random(rng: random.Random) -> list[list[Point]]:
+    pools = [list(range(-3, 6)), [-1, 0, 1, 2, 65533, 65534, 65535, 65536], list(range(-300, 300)),
+             [INT_MIN, INT_MIN + 1, -1, 0, 65534, 65535, INT_MAX - 1, INT_MAX], list(range(0, 70000, 997))]
+    pool = rng.choice(pools)
+    t = rng.choice([0, 10**9, 1_700_000_000_000, -50, LONG_MAX - 400, LONG_MIN + 50])
+    points: list[Point] = []
+    for _ in range(rng.randrange(1, 30) if rng.random() < 0.85 else rng.randrange(60, 200)):
+        t = wrap64(t + rng.choice([0, 1, 19, 20, 21, 40, 160, 1000, 163840, -20, -1, 20_000_000]))
+        points.append((rng.choice(pool), rng.choice(pool), t))
+    frames = cut(rng, points, 6)
+    if rng.random() < 0.015:  # an empty frame: the seam answers with what the movement sequence throws
+        frames.insert(rng.randrange(len(frames) + 1), [])
+    return frames
+
+
+SHADOW_FAMILIES = {
+    "hand": sh_hand,
+    "schemes": sh_schemes,
+    "duplicates": sh_duplicates,
+    "limit": sh_limit,
+    "clamp": sh_clamp,
+    "negative": sh_negative,
+    "viewport": sh_viewport,
+    "first": sh_first,
+    "wrap": sh_wrap,
+    "random": sh_random,
+}
+
+
+def sh_packet(rng: random.Random, fn: str) -> tuple[list, str]:
+    """The arguments of a decodeMouse or testMouse line, and the family it belongs to."""
+    source = rng.randrange(4)
+    if source == 0:  # what the encoder's model makes of a hand-like movement
+        encoder = Encoder()
+        points = trajectory(rng, rng.choice([2, 5, 12, 30, 60, 120]), clock(rng))
+        if rng.random() < 0.5:
+            encoder.encode(points[:1])
+            points = points[1:]
+        made = encoder.encode(points)
+        shaped = made[0] if made else valid_packet(rng)
+    elif source == 1:
+        shaped = valid_packet(rng, rng.choice([None, "S", "M", "L", "X", "SM", "LX", "SMLX"]))
+    elif source == 2:
+        shaped = packet([rand_sample(rng) for _ in range(rng.randrange(1, 30))], rng.randrange(0, 256), rng.randrange(0, 256))
+    else:
+        shaped = [rng.randrange(256) for _ in range(rng.randrange(0, 40))]
+    mutation = rng.randrange(8)
+    if mutation == 3 and shaped:
+        shaped[rng.randrange(len(shaped))] = rng.randrange(256)
+    elif mutation == 4:
+        shaped = shaped[: rng.randrange(len(shaped) + 1)]
+    elif mutation == 5:
+        shaped = shaped + [rng.randrange(256) for _ in range(rng.randrange(1, 9))]
+    elif mutation == 6 and shaped:
+        shaped[0] = (shaped[0] + rng.choice([-2, -1, 1, 2, 9])) & 255
+    elif mutation == 7 and len(shaped) >= 3:
+        shaped[1:3] = [rng.choice([0, 1, 100, 101, 255]), rng.choice([0, 20, 21, 255])]
+    start, where = 0, rng.randrange(6)
+    if where == 4:  # junk before and after, the offset right
+        before = [rng.randrange(256) for _ in range(rng.randrange(0, 12))]
+        after = [rng.randrange(256) for _ in range(rng.randrange(0, 12))]
+        shaped, start = before + shaped + after, len(before)
+    elif where == 5:  # the offset wrong
+        start = rng.choice([-3, -1, 1, 2, 3, len(shaped) - 1, len(shaped), len(shaped) + 1, INT_MIN, INT_MAX])
+    label = "random" if source == 3 else "offset" if where >= 4 else "mutated" if mutation >= 3 else "valid"
+    return [signed(shaped), start], ("decode-" if fn == "decodeMouse" else "test-") + label
+
+
+def shadow_schedule(n: int) -> list[str]:
+    """The family of every line of a shadow file: N encodeFrames sequences, N // 10 decodeMouse, N // 10 testMouse."""
+    schedule: list[str] = []
+    left = n
+    for i, (family, tenths) in enumerate(ENCODE_FAMILIES):
+        count = left if i == len(ENCODE_FAMILIES) - 1 else n * tenths // 1000
+        schedule += [family] * count
+        left -= count
+    return schedule + ["decodeMouse"] * (n // 10) + ["testMouse"] * (n // 10)
+
+
+def shadow_main(n: int, out: Path) -> None:
+    rng = random.Random(SHADOW_SEED)
+    schedule = shadow_schedule(n)
+    rng.shuffle(schedule)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tally: dict[str, int] = {}
+    with out.open("w", encoding="utf-8", newline="\n") as fh:
+        for family in schedule:
+            if family in ("decodeMouse", "testMouse"):
+                fn = family
+                args, kind = sh_packet(rng, fn)
+            else:
+                fn, args = encode_case(SHADOW_FAMILIES[family](rng))
+                kind = family
+            tally[kind] = tally.get(kind, 0) + 1
+            fh.write(json.dumps({"fn": fn, "args": args, "kind": kind}, separators=(",", ":")) + "\n")
+    print(f"Wrote {len(schedule)} shadow cases to {out}: " + ", ".join(f"{kind} {count}" for kind, count in sorted(tally.items())))
+
+
 def main() -> None:
     rng = random.Random(SEED)
     cases = encode_cases(rng) + decode_cases(rng) + test_cases(rng)
@@ -751,5 +1050,20 @@ def main() -> None:
     print(f"Wrote {len(cases)} cases to {OUT}: " + ", ".join(f"{fn} {n}" for fn, n in counts.items()))
 
 
+def cli() -> None:
+    parser = argparse.ArgumentParser(description="Inputs of the mouse-packet unit: the recorded cases, or with --shadow those of the shadow run.")
+    parser.add_argument("--shadow", type=int, metavar="N", help="write N encodeFrames sequences and N // 10 decodeMouse and testMouse packets")
+    parser.add_argument("--out", type=Path, metavar="PATH", help="where --shadow writes the file (outside the repository)")
+    args = parser.parse_args()
+    if args.shadow is None and args.out is None:
+        main()
+    elif args.shadow is None or args.out is None:
+        parser.error("--shadow and --out go together")
+    elif args.shadow < 1:
+        parser.error("--shadow needs a positive number")
+    else:
+        shadow_main(args.shadow, args.out)
+
+
 if __name__ == "__main__":
-    main()
+    cli()
