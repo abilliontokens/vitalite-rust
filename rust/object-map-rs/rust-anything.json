@@ -1,0 +1,98 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "api/src/main/java/com/tonic/seams/ObjectMapSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "object-map-rs",
+  "exports": [
+    {
+      "name": "probeFile",
+      "file": "api/src/main/java/com/tonic/seams/ObjectMapSeam.java",
+      "line": 46,
+      "params": [
+        {
+          "name": "resourceName",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "xyzFlat",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.ObjectMapSeam.probeFile(String resourceName, int[] xyzFlat)"
+    },
+    {
+      "name": "probeBytes",
+      "file": "api/src/main/java/com/tonic/seams/ObjectMapSeam.java",
+      "line": 53,
+      "params": [
+        {
+          "name": "datBase64",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "xyzFlat",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.ObjectMapSeam.probeBytes(String datBase64, int[] xyzFlat)"
+    },
+    {
+      "name": "openPayload",
+      "file": "api/src/main/java/com/tonic/seams/ObjectMapSeam.java",
+      "line": 66,
+      "params": [
+        {
+          "name": "payloadBase64",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "xyzFlat",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.ObjectMapSeam.openPayload(String payloadBase64, int[] xyzFlat)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

@@ -12,8 +12,13 @@ crate-type = ["rlib", "cdylib"]
 totp-rs = { path = "../../totp-rs", default-features = false }
 cache-client-rs = { path = "../../cache-client-rs", default-features = false }
 scene-reach-rs = { path = "../../scene-reach-rs", default-features = false }
+shared-map-file-rs = { path = "../../shared-map-file-rs", default-features = false }
+collision-map-rs = { path = "../../collision-map-rs", default-features = false }
+object-map-rs = { path = "../../object-map-rs", default-features = false }
 jni = "0.22.4"
+memmap2 = "0.9"
 slab = "0.4"
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

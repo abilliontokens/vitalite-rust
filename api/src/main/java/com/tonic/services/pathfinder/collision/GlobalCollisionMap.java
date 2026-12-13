@@ -1,11 +1,13 @@
 package com.tonic.services.pathfinder.collision;
 
+import com.tonic.nativebridge.NativeCollision;
 import com.tonic.services.pathfinder.SharedMapFile;
 import com.tonic.services.pathfinder.Walker;
 import com.tonic.util.WorldPointUtil;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.lang.ref.Cleaner;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
@@ -57,8 +59,14 @@ public class GlobalCollisionMap implements CollisionMap
     private final IntBuffer squares;
     private final ByteBuffer tables;
 
+    /**
+     * The native map this one answers from, 0 when its file is read by Java.
+     */
+    private final long handle;
+
     private GlobalCollisionMap(ByteBuffer data)
     {
+        handle = 0;
         slots = data.getInt(0);
         int blockCount = data.getInt(4);
         int tableCount = data.getInt(8);
@@ -70,6 +78,46 @@ public class GlobalCollisionMap implements CollisionMap
         blocks = SharedMapFile.slice(data, blocksAt, blockCount * BLOCK_WORDS * 8).asLongBuffer();
         squares = SharedMapFile.slice(data, squaresAt, SQUARE_COUNT * 4).asIntBuffer();
         tables = SharedMapFile.slice(data, tablesAt, tableCount * SQUARE_TILES);
+    }
+
+    private GlobalCollisionMap(long handle)
+    {
+        this.handle = handle;
+        slots = 0;
+        index = null;
+        blocks = null;
+        squares = null;
+        tables = null;
+        Cleaning.CLEANER.register(this, new Release(handle));
+    }
+
+    /**
+     * Holds the cleaner that closes the native map of an owner nothing refers to any more. It is created with the first
+     * native-backed map, so a client that reads the map in Java never starts its thread.
+     */
+    private static final class Cleaning
+    {
+        static final Cleaner CLEANER = Cleaner.create();
+    }
+
+    /**
+     * What the cleaner does for one native map. It holds the handle and nothing else, so it never keeps its owner alive;
+     * closing a handle that was closed already is harmless.
+     */
+    private static final class Release implements Runnable
+    {
+        private final long handle;
+
+        Release(long handle)
+        {
+            this.handle = handle;
+        }
+
+        @Override
+        public void run()
+        {
+            NativeCollision.closeCollision(handle);
+        }
     }
 
     /**
@@ -94,6 +142,10 @@ public class GlobalCollisionMap implements CollisionMap
     @Override
     public byte all(short x, short y, byte z)
     {
+        if (handle != 0)
+        {
+            return NativeCollision.all(handle, x, y, z);
+        }
         int table = table(x, y, z);
         return table != TABLE_NONE ? decoded(table, x, y) : computedAll(x, y, z);
     }
@@ -126,6 +178,10 @@ public class GlobalCollisionMap implements CollisionMap
     @Override
     public boolean walkable(short x, short y, byte z)
     {
+        if (handle != 0)
+        {
+            return NativeCollision.walkable(handle, x, y, z);
+        }
         int table = table(x, y, z);
         if (table != TABLE_NONE)
         {
@@ -143,13 +199,31 @@ public class GlobalCollisionMap implements CollisionMap
     @Override
     public byte n(short x, short y, byte z)
     {
+        if (handle != 0)
+        {
+            return NativeCollision.n(handle, x, y, z);
+        }
         return outside(x, y, z) ? 0 : open(x | (y << 13) | (z << 28));
     }
 
     @Override
     public byte e(short x, short y, byte z)
     {
+        if (handle != 0)
+        {
+            return NativeCollision.e(handle, x, y, z);
+        }
         return outside(x, y, z) ? 0 : open(x | (y << 13) | (z << 28) | W_FLAG);
+    }
+
+    @Override
+    public int[] nearestWalkableXY(int x, int y, byte z, int maxRadius)
+    {
+        if (handle != 0)
+        {
+            return NativeCollision.nearestWalkable(handle, x, y, z, maxRadius);
+        }
+        return CollisionMap.super.nearestWalkableXY(x, y, z, maxRadius);
     }
 
     private byte open(int bit)

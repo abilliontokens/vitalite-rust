@@ -28,6 +28,8 @@ Per-call integer and double helpers are written in Rust and compiled to JVM byte
 
 A gated unit is switched on in production only if it is not slower as its callers invoke it (native median must not exceed Java median by more than 2% twice in interleaved benchmarks on an idle machine). Otherwise its Java path stays active, its Rust port and gate stay, and the checkpoint report records it.
 
+Measured 2026-12-13: a JNI crossing per scalar tile lookup loses to Java's in-memory lookup (`collision-map`: `all` 2.6× slower, `walkable` 4.3×, `nearestWalkableEuclidean` 5×, the Java pathfinder over it 1.6×), so that unit stays on the Java path with its declaration and binding kept, and a native search reaches the shared collision file through a mapping of its own.
+
 ## ADR-008 — Float bar
 
 Results must match Java bit-for-bit everywhere. `trajectory` is the sole unit whose original calls transcendental functions (`Math.sin/cos/tan/atan2/exp/log/pow`), recorded with `--float-tolerance 1e-12`. Any integer result that flips due to float last-bit differences is proposed to the user as a `known-diffs.jsonl` entry and is never written without approval. `Math.hypot` in the sailing units is pure Java (`StrictMath.hypot`) and must match exactly. Phase 7's `Heading.getOptimalHeading` and `Compass.bearing` call `Math.atan2`: they move only if the bytecode spike shows `f64::atan2` equal to `Math.atan2` bit for bit (no tolerance).
@@ -80,14 +82,18 @@ Approved seam units:
 - `src/main/java/com/tonic/seams/ArtifactLoaderSeam.java` (max `7.5`: `ArtifactReader.java`, `Main.java`, `Libs.java`, `Artifact.java`).
 - `api/src/main/java/com/tonic/seams/SharedMapFileSeam.java` (max `4.2`: `SharedMapFile.java`).
 - `api/src/main/java/com/tonic/seams/SceneReachSeam.java` (max `56.6`: `SceneFlood.java`, `WalkDistances.java`, `LiveCollision.java`, `StrategicPathing.java`, `LocalCollisionMap.java`, `MovementFlag.java`).
+- `api/src/main/java/com/tonic/seams/CollisionMapSeam.java` (max `6.4`: `GlobalCollisionMap.java`, `VcolCodec.java`, `CollisionMap.java`, `Flags.java`).
+- `api/src/main/java/com/tonic/seams/PathfinderSeam.java` (max `5.9`: `Pathfinder.java`, `BFSCache.java`, `HybridIntQueue.java`, `TileBitSet.java`, `SearchWorkspace.java`, `SearchWorkspaces.java`, `BoundedReach.java`).
 
 ## ADR-018 — Seam contract
 
 Every gated unit seam (`com.tonic.seams.<Name>Seam`) follows the nine seam rules: primitive/String/1D-array JNI-bridgeable types only; compact ASCII insertion-order JSON via `SeamJson` with raw `double` bit keys (`*Bits`) and `error` objects; captured `stdout`/`stderr` returned in JSON; deterministic time/seeds/loopback HTTP servers passed as arguments; binary inputs as Base64 strings in batched cases; original invoked only through production entry points and constructors; no `~/.runelite` user data committed; `port.rs` exposes production typed entry points exercised by the seam exports; inter-unit crate dependencies only as declared in the plan with `default-features = false`.
+A message the JDK does not give deterministically (JDK 11: `IntBuffer.get`'s out-of-range `IndexOutOfBoundsException` carries the bare index in C1-compiled code and none in the interpreter and C2) is recorded as `null`, the port returns none, and the unit's `rust/MAP.md` row says so.
 
 ## ADR-019 — Three verification layers per unit
 
 Each unit passes L1 (`rust-anything record`, `diff`, `gate`), L2 (`FacadeReplay.java` replaying `cases.jsonl` through the wired Java façade and typed JNI binding, plus control and planted-bug checks), and L3 (corpus parity on real data where specified). At Phase 8 cut-over, L1 becomes `cargo test` (`tests/replay.rs`), L2 becomes JUnit tests in the module's test source set (or Rust replayer + smoke for executable-only units), and L3 remains.
+A seam that reaches the original only by reflection gets a native route behind `NativeBridge.use("<unit-id>")`: opened through the production native in a per-run temporary folder, answered through the handle-backed façade, the built file's digest read back. Without it the `native` replay runs the same Java code as `java` and proves nothing. Because `rust-anything` fingerprints only the seam file of such a seam, step 12's `record` is run by hand after any edit to an original.
 
 ## ADR-020 — CI posture
 
@@ -96,6 +102,7 @@ Linux `client` launch smoke under `xvfb` runs on every push to `rust-port`. All 
 ## ADR-021 — Map resource lookup stays Java
 
 `SharedMapFile`'s classpath resource lookup and key computation stay Java because they inspect jar-entry metadata from the class loader holding `api.jarData`. Building, opening, sweeping, and querying the shared files happen in Rust at first touch.
+A native open of a shared file takes the folder and the clock from Java (a seam may not read the clock or write under `~/.runelite`, and a native may not call Java for `user.home`); a complete file is mapped without reading a resource byte, and Java locates the resource only when the file must be built.
 
 ## ADR-022 — Config stays Java
 

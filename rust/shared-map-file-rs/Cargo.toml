@@ -14,7 +14,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 jni = "0.21"
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
-memmap2 = "0.9"
+memmap2 = "0.9.12"
 crc32fast = "1"
 sha2 = "0.11.3"
 

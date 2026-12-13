@@ -44,16 +44,35 @@ public interface CollisionMap {
         int y = start.getY();
         byte z = (byte) start.getPlane();
 
+        int[] found = nearestWalkableXY(x, y, z, maxRadius);
+        if (found == null) {
+            return null;
+        }
+        return found[0] == x && found[1] == y ? start : new WorldPoint(found[0], found[1], z);
+    }
+
+    /**
+     * Finds the nearest walkable tile of a plane using Euclidean distance priority: the tile itself when it is walkable,
+     * else the closest walkable tile of the rings around it, the first of equally close ones in scan order (x, then y).
+     * @param x The starting x
+     * @param y The starting y
+     * @param z The plane
+     * @param maxRadius Maximum distance to search
+     * @return The nearest walkable tile as {x, y}, or null if none found
+     */
+    default int[] nearestWalkableXY(int x, int y, byte z, int maxRadius) {
         if (walkable((short) x, (short) y, z)) {
-            return start;
+            return new int[]{x, y};
         }
 
-        WorldPoint best = null;
+        boolean found = false;
+        int bestX = 0;
+        int bestY = 0;
         int bestDistSq = Integer.MAX_VALUE;
 
         for (int r = 1; r <= maxRadius; r++) {
             // If we found something and current ring can't beat it, stop
-            if (best != null && r * r > bestDistSq) {
+            if (found && r * r > bestDistSq) {
                 break;
             }
 
@@ -67,12 +86,14 @@ public interface CollisionMap {
                     int distSq = dx * dx + dy * dy;
                     if (distSq < bestDistSq && walkable((short) (x + dx), (short) (y + dy), z)) {
                         bestDistSq = distSq;
-                        best = new WorldPoint(x + dx, y + dy, z);
+                        bestX = x + dx;
+                        bestY = y + dy;
+                        found = true;
                     }
                 }
             }
         }
 
-        return best;
+        return found ? new int[]{bestX, bestY} : null;
     }
 }

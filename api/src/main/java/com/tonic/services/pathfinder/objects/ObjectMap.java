@@ -1,10 +1,12 @@
 package com.tonic.services.pathfinder.objects;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeObjects;
 import com.tonic.services.pathfinder.SharedMapFile;
 import com.tonic.services.pathfinder.Walker;
-import lombok.Getter;
 
 import java.io.*;
+import java.lang.ref.Cleaner;
 import java.nio.ByteBuffer;
 import java.nio.IntBuffer;
 import java.util.*;
@@ -24,10 +26,15 @@ public class ObjectMap {
     private final IntBuffer extraTiles;
     private final IntBuffer extraOffsets;
     private final IntBuffer extraIds;
-    @Getter
     private final int version;
 
+    /**
+     * The native map this one answers from, 0 when its file is read by Java.
+     */
+    private final long handle;
+
     private ObjectMap(ByteBuffer data) {
+        handle = 0;
         version = data.getInt(0);
         int tiles = data.getInt(4);
         int extras = data.getInt(8);
@@ -44,6 +51,42 @@ public class ObjectMap {
         extraIds = SharedMapFile.slice(data, at, extraIdCount * 4).asIntBuffer();
     }
 
+    private ObjectMap(long handle) {
+        this.handle = handle;
+        version = 0;
+        coordinates = null;
+        firstIds = null;
+        extraTiles = null;
+        extraOffsets = null;
+        extraIds = null;
+        Cleaning.CLEANER.register(this, new Release(handle));
+    }
+
+    /**
+     * Holds the cleaner that closes the native map of an owner nothing refers to any more. It is created with the first
+     * native-backed map, so a client that reads the map in Java never starts its thread.
+     */
+    private static final class Cleaning {
+        static final Cleaner CLEANER = Cleaner.create();
+    }
+
+    /**
+     * What the cleaner does for one native map. It holds the handle and nothing else, so it never keeps its owner alive;
+     * closing a handle that was closed already is harmless.
+     */
+    private static final class Release implements Runnable {
+        private final long handle;
+
+        Release(long handle) {
+            this.handle = handle;
+        }
+
+        @Override
+        public void run() {
+            NativeObjects.closeObjects(handle);
+        }
+    }
+
     /**
      * @param x the world x
      * @param y the world y
@@ -51,6 +94,17 @@ public class ObjectMap {
      * @return the object ids on that tile, empty when it has none
      */
     public List<Integer> getObjects(int x, int y, int z) {
+        if (handle != 0) {
+            int[] ids = NativeObjects.getObjects(handle, x, y, z);
+            if (ids.length == 0) {
+                return Collections.emptyList();
+            }
+            List<Integer> result = new ArrayList<>(ids.length);
+            for (int id : ids) {
+                result.add(id);
+            }
+            return result;
+        }
         int tile = binarySearch(coordinates, packCoordinate((short) x, (short) y, (byte) z));
         if (tile < 0 || firstIds.get(tile) == NO_OBJECT) {
             return Collections.emptyList();
@@ -80,6 +134,9 @@ public class ObjectMap {
      * @return whether the map lists that tile
      */
     public boolean hasObjects(int x, int y, int z) {
+        if (handle != 0) {
+            return NativeObjects.hasObjects(handle, x, y, z);
+        }
         return binarySearch(coordinates, packCoordinate((short) x, (short) y, (byte) z)) >= 0;
     }
 
@@ -87,7 +144,17 @@ public class ObjectMap {
      * @return the number of tiles the map lists
      */
     public int size() {
+        if (handle != 0) {
+            return NativeObjects.size(handle);
+        }
         return coordinates.limit();
+    }
+
+    /**
+     * @return the version of the saved object map the file was built from
+     */
+    public int getVersion() {
+        return handle != 0 ? NativeObjects.version(handle) : version;
     }
 
     private static int packCoordinate(short x, short y, byte z) {
@@ -119,13 +186,28 @@ public class ObjectMap {
      */
     public static ObjectMap load() throws IOException {
         long startTime = System.currentTimeMillis();
-        ObjectMap map = new ObjectMap(SharedMapFile.open("objects", "objects.dat", FORMAT, ObjectMap::write));
+        ObjectMap map;
+        if (NativeBridge.use("object-map")) {
+            map = new ObjectMap(SharedMapFile.openNative("objects.dat", FORMAT, NativeObjects::openObjects));
+        } else {
+            map = new ObjectMap(SharedMapFile.open("objects", "objects.dat", FORMAT, ObjectMap::write));
+        }
         System.out.println("Mapped object map: " + map.size() + " coordinates in " + (System.currentTimeMillis() - startTime) + "ms");
         return map;
     }
 
     private static void write(SharedMapFile.Output out) throws IOException {
-        InputStream inputStream = Walker.class.getResourceAsStream("objects.dat");
+        write(Walker.class.getResourceAsStream("objects.dat"), out);
+    }
+
+    /**
+     * Decodes a saved object map and writes the layout the shared file holds.
+     *
+     * @param inputStream the saved object map, closed when decoded; null when the walker resource is missing
+     * @param out where the layout goes
+     * @throws IOException when the stream is missing, cannot be read, or is not a version 2 object map
+     */
+    public static void write(InputStream inputStream, SharedMapFile.Output out) throws IOException {
         if (inputStream == null) {
             throw new IOException("Missing walker resource objects.dat");
         }

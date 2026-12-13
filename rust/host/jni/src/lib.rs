@@ -1,6 +1,9 @@
 mod cache_client;
+mod collision_map;
+mod object_map;
 pub mod registry;
 mod scene_reach;
+mod shared_map;
 mod totp;
 pub mod transfer;
 use std::ffi::c_void;
@@ -46,6 +49,8 @@ pub fn register_all(env: &mut jni::Env<'_>) -> Result<(), RegistrationError> {
     totp::register(env)?;
     cache_client::register(env)?;
     scene_reach::register(env)?;
+    collision_map::register(env)?;
+    object_map::register(env)?;
     Ok(())
 }
 /// Entry point when loaded via `System.load` (`-Dvitalite.native.lib=...`).

@@ -213,6 +213,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
+name = "collision-map-rs"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "jni 0.21.1",
+ "mimalloc",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "combine"
 version = "4.6.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1035,6 +1047,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "memmap2"
+version = "0.9.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6b0ca1155a9ecc25aa12e8313a119f32edf0255fea2f44839c4ac0a12b2ac157"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "mimalloc"
 version = "0.1.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1108,6 +1129,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "071dfc062690e90b734c0b2273ce72ad0ffa95f0c74596bc250dcfd960262841"
 dependencies = [
  "autocfg",
+]
+
+[[package]]
+name = "object-map-rs"
+version = "0.1.0"
+dependencies = [
+ "jni 0.21.1",
+ "mimalloc",
+ "serde",
+ "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -1736,6 +1768,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "shared-map-file-rs"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "jni 0.21.1",
+ "memmap2",
+ "mimalloc",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "shlex"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2169,10 +2214,15 @@ name = "vitalite-jni"
 version = "0.1.0"
 dependencies = [
  "cache-client-rs",
+ "collision-map-rs",
  "jni 0.22.4",
+ "memmap2",
+ "object-map-rs",
  "scene-reach-rs",
+ "shared-map-file-rs",
  "slab",
  "totp-rs",
+ "zip",
 ]
 
 [[package]]

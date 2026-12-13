@@ -1,0 +1,56 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "api/src/main/java/com/tonic/seams/PathfinderSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "pathfinder-rs",
+  "exports": [
+    {
+      "name": "find",
+      "file": "api/src/main/java/com/tonic/seams/PathfinderSeam.java",
+      "line": 94,
+      "params": [
+        {
+          "name": "inputJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.PathfinderSeam.find(String inputJson)"
+    },
+    {
+      "name": "boundedReach",
+      "file": "api/src/main/java/com/tonic/seams/PathfinderSeam.java",
+      "line": 112,
+      "params": [
+        {
+          "name": "inputJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.PathfinderSeam.boundedReach(String inputJson)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

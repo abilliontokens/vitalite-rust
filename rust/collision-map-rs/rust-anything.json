@@ -1,0 +1,119 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "api/src/main/java/com/tonic/seams/CollisionMapSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "collision-map-rs",
+  "exports": [
+    {
+      "name": "probeFile",
+      "file": "api/src/main/java/com/tonic/seams/CollisionMapSeam.java",
+      "line": 49,
+      "params": [
+        {
+          "name": "resourceName",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "xyzFlat",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.CollisionMapSeam.probeFile(String resourceName, int[] xyzFlat)"
+    },
+    {
+      "name": "probeBytes",
+      "file": "api/src/main/java/com/tonic/seams/CollisionMapSeam.java",
+      "line": 60,
+      "params": [
+        {
+          "name": "gzipBase64",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "xyzFlat",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.CollisionMapSeam.probeBytes(String gzipBase64, int[] xyzFlat)"
+    },
+    {
+      "name": "nearest",
+      "file": "api/src/main/java/com/tonic/seams/CollisionMapSeam.java",
+      "line": 77,
+      "params": [
+        {
+          "name": "resourceName",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "x",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "y",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "z",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "radius",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.CollisionMapSeam.nearest(String resourceName, int x, int y, int z, int radius)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

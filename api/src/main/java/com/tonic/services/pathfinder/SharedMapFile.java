@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.JarURLConnection;
+import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.ByteBuffer;
@@ -14,9 +15,11 @@ import java.nio.channels.Channels;
 import java.nio.channels.FileChannel;
 import java.nio.channels.WritableByteChannel;
 import java.nio.file.DirectoryStream;
+import java.nio.file.FileSystemNotFoundException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.util.jar.JarEntry;
@@ -62,6 +65,92 @@ public final class SharedMapFile
     public static ByteBuffer open(String name, String resource, int format, Writer writer) throws IOException
     {
         return openIn(DIRECTORY, name, fileKey(resourceKey(resource), format), format, System.currentTimeMillis(), writer);
+    }
+
+    /**
+     * Maps the file of a map a native library owns.
+     */
+    @FunctionalInterface
+    public interface NativeOpener
+    {
+        /**
+         * Maps the file when it is complete, else builds it from the resource when one is given.
+         *
+         * @param keyHex the file's key
+         * @param directory the folder of the shared files
+         * @param nowMillis the time the sweep of stale files judges their age by
+         * @param jarPath the jar file the resource is an entry of, or null
+         * @param bytes the resource, when it is not in a jar file on disk, else null
+         * @return the native handle of the mapped file, or 0 when the file is not complete and neither {@code jarPath} nor {@code bytes} was given: nothing is built, written or swept then
+         * @throws IOException when the resource is missing or the file cannot be built or mapped
+         */
+        long open(String keyHex, String directory, long nowMillis, String jarPath, byte[] bytes) throws IOException;
+    }
+
+    /**
+     * Opens the file {@link #open} maps with a native opener. The walker resource is only keyed here, and the native
+     * side maps the file when it is complete, so the common open is one call that neither reads the resource nor looks
+     * for it. The opener is asked first with no resource; when it answers 0 the file has to be built, the resource is
+     * located, as the entry of the jar file it is in when it is in one on disk, as the walker's classes are at run time,
+     * else as its bytes, and the opener is asked again.
+     *
+     * @param resource the walker resource the file is built from
+     * @param format the layout version, changed whenever the file's layout changes
+     * @param opener maps the file
+     * @return the opener's handle
+     * @throws IOException when the resource is missing or cannot be read, or the opener fails
+     */
+    public static long openNative(String resource, int format, NativeOpener opener) throws IOException
+    {
+        String key = fileKey(resourceKey(resource), format);
+        String directory = DIRECTORY.toString();
+        long nowMillis = System.currentTimeMillis();
+        long handle = opener.open(key, directory, nowMillis, null, null);
+        if (handle != 0)
+        {
+            return handle;
+        }
+        String jarPath = jarFileOf(Walker.class.getResource(resource));
+        if (jarPath != null)
+        {
+            return opener.open(key, directory, nowMillis, jarPath, null);
+        }
+        try (InputStream in = Walker.class.getResourceAsStream(resource))
+        {
+            if (in == null)
+            {
+                throw new IOException("Missing walker resource " + resource);
+            }
+            return opener.open(key, directory, nowMillis, null, in.readAllBytes());
+        }
+    }
+
+    private static String jarFileOf(URL url)
+    {
+        if (url == null)
+        {
+            return null;
+        }
+        try
+        {
+            URLConnection connection = url.openConnection();
+            if (!(connection instanceof JarURLConnection))
+            {
+                return null;
+            }
+            JarURLConnection jarConnection = (JarURLConnection) connection;
+            if (jarConnection.getJarFile().isMultiRelease())
+            {
+                // the resource may have resolved to a versioned entry, and the native side reads the base entry
+                return null;
+            }
+            Path jar = Paths.get(jarConnection.getJarFileURL().toURI());
+            return Files.isRegularFile(jar) ? jar.toString() : null;
+        }
+        catch (IOException | URISyntaxException | IllegalArgumentException | FileSystemNotFoundException e)
+        {
+            return null;
+        }
     }
 
     public static long resourceKeyBytes(byte[] bytes)

@@ -33,7 +33,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use memmap2::Mmap;
+use memmap2::{Mmap, MmapOptions};
 use sha2::{Digest, Sha256};
 
 /// `SharedMapFile.MAGIC`: the first four bytes of every complete file, little-endian.
@@ -215,7 +215,9 @@ fn map_readonly(file: &File) -> io::Result<Mmap> {
     // SAFETY: a published `.bin` is never modified: writers fill a private `.tmp` and rename it into place,
     // and sweeps delete whole files, so no one truncates or writes the mapped bytes. (A mapped file cannot be
     // deleted or replaced on Windows, and on Unix a replaced file keeps its old contents under the mapping.)
-    let map = unsafe { Mmap::map(file) }?;
+    // `no_probe_handle`: on Windows `Mmap::map` would otherwise create and drop two more file mappings to ask
+    // whether the handle could also be mapped writable or executable; a read-only mapping never uses either.
+    let map = unsafe { MmapOptions::new().no_probe_handle().map(file) }?;
     if map.len() < HEADER_LEN {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
