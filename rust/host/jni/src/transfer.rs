@@ -169,6 +169,17 @@ pub fn read_byte_array(env: &Env<'_>, array: &JByteArray<'_>) -> JniResult<Scrat
     Ok(out)
 }
 
+/// Copies a `boolean[]` into a reusable thread-local `ScratchVec<bool>`.
+pub fn read_boolean_array(env: &Env<'_>, array: &JBooleanArray<'_>) -> JniResult<ScratchVec<bool>> {
+    let len = array.len(env)?;
+    let mut out = scratch_bool(len);
+    out.as_mut_vec().resize(len, false);
+    if len > 0 {
+        array.get_region(env, 0, &mut out)?;
+    }
+    Ok(out)
+}
+
 /// Allocates a Java primitive array and fills it with a single `Set<Type>ArrayRegion`.
 pub fn new_primitive_array<'local, T: TypeArray>(
     env: &mut Env<'local>,

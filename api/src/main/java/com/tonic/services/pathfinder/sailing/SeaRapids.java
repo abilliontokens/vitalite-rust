@@ -183,6 +183,17 @@ final class SeaRapids
         {
             return List.of();
         }
+        return parse(stream, resource);
+    }
+
+    /**
+     * Reads rapids from the bytes of a bundled file
+     * @param stream the file's bytes, which are UTF-8 text with a line for each patch and the tab separated x, y, size x, size y and tier in it; closed when read
+     * @param resource the file's name, for the exception when it cannot be read
+     * @return the rapids, in the file's order
+     */
+    static List<Placed> parse(InputStream stream, String resource)
+    {
         List<Placed> placed = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8)))
         {
