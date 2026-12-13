@@ -4,7 +4,7 @@
 
 - Branch: `rust-port` on `vitalite-rust` (`https://github.com/abilliontokens/vitalite-rust`, off `main` at `8776ddc`; `origin` `Tonic-Box/VitaLite` returned HTTP 403 for `abilliontokens`)
 - VitaLauncher branch: `rust-exe-entry` on `fork` (`https://github.com/abilliontokens/VitaLauncher`, commit `95d696e95b`); it already extracts the four executables and launches `vitalite[.exe]` with `-J<jvm arg> -safeLaunch <args> --launcherCom <port>`, so it needs no change for Phase 1 — it receives `Done` from the Rust host (process model step 12).
-- Current phase: **Phase 1 — Startup in Rust** — **COMPLETE (Checkpoint 1)**; waiting for user go-ahead before Phase 2.
+- Current phase: **Phase 2 — Pathfinding** — **COMPLETE**. All five units gated; four wired, `collision-map` on the Java path by ADR-007. Phase 3 (Sailing) in progress.
 
 ## Phase 1 Summary
 
@@ -73,9 +73,31 @@ No unit is on the Java path.
 - **Fetch CI binaries & package**: `python rust/tools/fetch-dist.py` (defaults to `abilliontokens/vitalite-rust`) then `cmd.exe /c "gradlew.bat packageRelease --no-daemon"`.
 - **Smoke tests**: `python rust/tools/smoke.py help|badint|badport|client --exe rust/host/target/release/vitalite.exe --jar build/libs/VitaLite-1.13.10_4-shaded.jar [--app-args "..."] [--expect-log <regex>]`.
 
+## Phase 2 Summary
+
+All five Phase 2 units are gated (`rust-anything gate` → `Gate passed.`). `shared-map-file` and `collision-map` were reviewed; `object-map`, `pathfinder` and `scene-reach` are wired and benched.
+
+| Unit | Crate | Status | Gate | Bench (ADR-007) |
+|---|---|---|---|---|
+| `shared-map-file` | `rust/shared-map-file-rs` | done (composed by `rust/host/jni`) | 1996/1996 exact | n/a |
+| `collision-map` | `rust/collision-map-rs` | gated, **on the Java path** (every call site slower natively) | 622/622 exact | all 26→100 ns, walkable 18→85 ns, nearest 32→206 ns |
+| `object-map` | `rust/object-map-rs` | done (JNI-wired) | 1142/1142 exact | load() 0.87x and 0.89x (wired) |
+| `pathfinder` | `rust/pathfinder-rs` | done (JNI-wired) | 2663/2663 exact | find 5 real routes 0.77x and 0.95x (wired) |
+| `scene-reach` | `rust/scene-reach-rs` | wired | 9389/9389 exact | flood 1.86x, walkDistances 1.43x, strategicPath 17.38x faster |
+
+`pathfinder` L2/shadow: control/java/native 2663/2663; 10,000/10,000 generated searches and 3,000/3,000 `boundedReach` scenarios equal.
+
+Process changes learned in Phase 2 (binding for Phases 3–7):
+
+1. **`FacadeReplay shadow` is implemented** (item 6 of Phase 1 is stale): it takes a JSONL path from a generator script, tallies per kind, times both sides and accepts `-Dvitalite.shadow.results=<tsv>`.
+2. **A bench needs a real-call probe**: `rust/tools/facade-replay/PathfinderBench.java` measures `Pathfinder.find` over real routes and `BoundedReach.anyReachable`, natives off against on.
+3. **JNI handles need a sign bit for two registries**: table handles carry `jlong::MIN` so map handles (positive) and table handles (negative) can never collide.
+4. **A shared map view should open lazily and be closed by a `Cleaner`** (`GlobalCollisionMap.nativeView`, double-checked locking on a `volatile long`).
+5. **A written-once array can be flattened once**: `LiveLayer.Flat` and `InstanceMap.flattened()` cache their arrays because nothing writes them after `of(...)`.
+
 ## Next Phase
 
-**Phase 2 — Pathfinding**: units `shared-map-file`, `collision-map`, `object-map`, `pathfinder`, `scene-reach`. Before the first unit, decide the path-dependency question (process change 1 above) and write the `FacadeReplay shadow` runner (process change 6).
+**Phase 3 — Sailing**: `sea-map`, `sea-graph` (GWEB v2), `rapids`, `sea-planner`; `heading-math` stays Java.
 
 ## What the user must test live (Checkpoint 1)
 
