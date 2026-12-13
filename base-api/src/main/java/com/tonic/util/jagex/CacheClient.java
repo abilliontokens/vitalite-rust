@@ -1,6 +1,8 @@
 package com.tonic.util.jagex;
 
 import com.tonic.Static;
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeCache;
 import io.netty.bootstrap.Bootstrap;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
@@ -11,6 +13,7 @@ import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.handler.codec.ByteToMessageDecoder;
 import lombok.Getter;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
@@ -106,7 +109,14 @@ public class CacheClient {
     /**
      * Fetches the master index from the server
      */
-    private static byte[] fetchMasterIndex(String host, int port, int revision, int[] keys, int timeoutSeconds) {
+    public static byte[] fetchMasterIndex(String host, int port, int revision, int[] keys, int timeoutSeconds) {
+        if (NativeBridge.use("cache-client")) {
+            Object[] res = NativeCache.fetchMasterIndex(host, port, revision, keys, timeoutSeconds);
+            if (res != null && res[1] != null) {
+                logger.log(Level.SEVERE, "Error fetching master index", new IOException((String) res[1]));
+            }
+            return res == null ? null : (byte[]) res[0];
+        }
         NioEventLoopGroup group = new NioEventLoopGroup(1);
         try {
             UpdateCheckHandler handler = new UpdateCheckHandler(revision, keys);

@@ -1,5 +1,6 @@
 pub mod registry;
 pub mod transfer;
+mod cache_client;
 mod totp;
 
 use std::ffi::c_void;
@@ -43,6 +44,7 @@ pub(crate) fn format_jni_error(env: &mut jni::Env<'_>, err: jni::errors::Error) 
 /// Registers every native method across all domains via `RegisterNatives`.
 pub fn register_all(env: &mut jni::Env<'_>) -> Result<(), RegistrationError> {
     totp::register(env)?;
+    cache_client::register(env)?;
     Ok(())
 }
 /// Entry point when loaded via `System.load` (`-Dvitalite.native.lib=...`).
