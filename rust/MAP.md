@@ -18,7 +18,7 @@ Tracks every unit across Phases 0–7, its status, files, size allowances (`ADR-
 | 2 | `collision-map` | `rust/collision-map-rs` | pending | `CollisionMapSeam` / `VcolCodec.java`, `GlobalCollisionMap.java`, `SparseBitSet.java` | — | — | — | — | — |
 | 2 | `object-map` | `rust/object-map-rs` | pending | `ObjectMapSeam` / `ObjectMap.java` | — | — | — | — | — |
 | 2 | `pathfinder` | `rust/pathfinder-rs` | pending | `PathfinderSeam` / `Pathfinder.java`, `BFSCache`, `HybridIntQueue`, `TileBitSet`, `SearchWorkspace(s)`, `BoundedReach` | — | — | — | — | — |
-| 2 | `scene-reach` | `rust/scene-reach-rs` | planned | `SceneReachSeam` / `SceneFlood.flood`, `WalkDistances.search`, `StrategicPathing.pathToGoalSet`, `LocalCollisionMap` | — | — | — | — | — |
+| 2 | `scene-reach` | `rust/scene-reach-rs` | gated + wired (reviewed; 3 heap-threshold residuals) | `SceneReachSeam` / `SceneFlood.flood`, `WalkDistances.search`, `StrategicPathing.pathToGoalSet`, `LocalCollisionMap` | `ADR-017` `max = 56.6` (actual `20.6x`, 1277 Rust / 61 seam lines) | `Gate passed.` (9389/9389 exact, `--messages`, 12 tests / 51 assertions) | control/java/native 9389/9389; planted bug caught (9320/9389) | shadow 30,000/30,000 104x104 scenes equal | flood 1.86x, walkDistances 1.43x, strategicPath 17.38x faster (all wired) |
 | 3 | `sea-map` | `rust/sea-map-rs` | pending | `SeaMapSeam` / `SeaMap.java`, `SeaCodec.java`, `Sailing.sea()` | — | — | — | — | — |
 | 3 | `sea-graph` | `rust/sea-graph-rs` | pending | `SeaGraphSeam` / `SeaGraph.java` (GWEB v2) | — | — | — | — | — |
 | 3 | `rapids` | `rust/rapids-rs` | pending | `RapidsSeam` / `SeaRapids.java`, `Rapids.java`, `RapidsBoost.java` | — | — | — | — | — |

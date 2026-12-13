@@ -17,6 +17,7 @@ const MAX_POOLED_BUFFERS: usize = 8;
 const MAX_RETAINED_BYTES: usize = 16 * 1024 * 1024;
 
 thread_local! {
+    static SCRATCH_BOOL: RefCell<Vec<Vec<bool>>> = const { RefCell::new(Vec::new()) };
     static SCRATCH_U8: RefCell<Vec<Vec<u8>>> = const { RefCell::new(Vec::new()) };
     static SCRATCH_I8: RefCell<Vec<Vec<i8>>> = const { RefCell::new(Vec::new()) };
     static SCRATCH_I32: RefCell<Vec<Vec<i32>>> = const { RefCell::new(Vec::new()) };
@@ -84,10 +85,13 @@ impl<T: 'static> Drop for ScratchVec<T> {
     }
 }
 
+pub fn scratch_bool(min_cap: usize) -> ScratchVec<bool> {
+    ScratchVec::acquire(&SCRATCH_BOOL, min_cap)
+}
+
 pub fn scratch_u8(min_cap: usize) -> ScratchVec<u8> {
     ScratchVec::acquire(&SCRATCH_U8, min_cap)
 }
-
 pub fn scratch_i8(min_cap: usize) -> ScratchVec<i8> {
     ScratchVec::acquire(&SCRATCH_I8, min_cap)
 }

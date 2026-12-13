@@ -61,28 +61,109 @@ public final class SharedMapFile
      */
     public static ByteBuffer open(String name, String resource, int format, Writer writer) throws IOException
     {
+        return openIn(DIRECTORY, name, fileKey(resourceKey(resource), format), format, System.currentTimeMillis(), writer);
+    }
+
+    public static long resourceKeyBytes(byte[] bytes)
+    {
+        CRC32 crc = new CRC32();
+        crc.update(bytes, 0, bytes.length);
+        return crc.getValue() << 32 ^ (long) bytes.length;
+    }
+
+    public static String fileKey(long resourceKey, int format)
+    {
+        return Long.toHexString(resourceKey * 31L + format);
+    }
+
+    public static ByteBuffer openIn(Path directory, String name, String key, int format, long nowMillis, Writer writer) throws IOException
+    {
         String prefix = name + "-";
-        String key = Long.toHexString(resourceKey(resource) * 31 + format);
-        Path file = DIRECTORY.resolve(prefix + key + ".bin");
+        Path file = directory.resolve(prefix + key + ".bin");
         ByteBuffer data;
         try
         {
-            data = buildAndMap(file, prefix + key, format, writer);
+            data = buildAndMapIn(directory, file, prefix + key, format, writer);
         }
         catch (NoSuchFileException e)
         {
-            data = buildAndMap(file, prefix + key, format, writer);
+            data = buildAndMapIn(directory, file, prefix + key, format, writer);
         }
-        removeStale(prefix, file);
+        removeStaleInDir(directory.toString(), prefix, file.getFileName().toString(), nowMillis);
         return data;
     }
 
-    private static ByteBuffer buildAndMap(Path file, String stem, int format, Writer writer) throws IOException
+    public static byte[] openInDir(String dirPath, String name, String key, int format, long nowMillis, byte[] payload) throws IOException
     {
-        if (!isComplete(file))
+        String prefix = name + "-";
+        Path directory = java.nio.file.Paths.get(dirPath);
+        String stem = prefix + key;
+        Path file = directory.resolve(stem + ".bin");
+        byte[] data = null;
+        for (int attempt = 0; attempt < 2; attempt++)
         {
-            Files.createDirectories(DIRECTORY);
-            Path temp = DIRECTORY.resolve(stem + "." + ProcessHandle.current().pid() + ".tmp");
+            try
+            {
+                if (!isCompleteFile(file.toString()))
+                {
+                    Files.createDirectories(directory);
+                    Path temp = directory.resolve(stem + "." + ProcessHandle.current().pid() + ".tmp");
+                    try (FileChannel channel = FileChannel.open(temp, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE))
+                    {
+                        ByteBuffer buf = ByteBuffer.allocate(HEADER + payload.length).order(ByteOrder.LITTLE_ENDIAN);
+                        buf.putInt(MAGIC);
+                        buf.putInt(format);
+                        buf.put(payload);
+                        buf.flip();
+                        while (buf.hasRemaining())
+                        {
+                            channel.write(buf);
+                        }
+                        channel.force(true);
+                    }
+                    try
+                    {
+                        Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE);
+                    }
+                    catch (IOException e)
+                    {
+                        Files.deleteIfExists(temp);
+                        if (!isCompleteFile(file.toString()))
+                        {
+                            throw e;
+                        }
+                    }
+                }
+                try (FileChannel channel = FileChannel.open(file, StandardOpenOption.READ))
+                {
+                    ByteBuffer mapped = channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size());
+                    int bodyLen = (int) channel.size() - HEADER;
+                    ByteBuffer part = mapped.duplicate();
+                    part.limit(HEADER + bodyLen).position(HEADER);
+                    ByteBuffer sliced = part.slice().order(ByteOrder.LITTLE_ENDIAN);
+                    data = new byte[sliced.remaining()];
+                    sliced.get(data);
+                }
+                break;
+            }
+            catch (NoSuchFileException e)
+            {
+                if (attempt == 1)
+                {
+                    throw e;
+                }
+            }
+        }
+        removeStaleInDir(dirPath, prefix, stem + ".bin", nowMillis);
+        return data;
+    }
+
+    private static ByteBuffer buildAndMapIn(Path directory, Path file, String stem, int format, Writer writer) throws IOException
+    {
+        if (!isCompleteFile(file.toString()))
+        {
+            Files.createDirectories(directory);
+            Path temp = directory.resolve(stem + "." + ProcessHandle.current().pid() + ".tmp");
             try (FileChannel channel = FileChannel.open(temp, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE))
             {
                 Output out = new Output(channel);
@@ -99,13 +180,12 @@ public final class SharedMapFile
             catch (IOException e)
             {
                 Files.deleteIfExists(temp);
-                if (!isComplete(file))
+                if (!isCompleteFile(file.toString()))
                 {
                     throw e;
                 }
             }
         }
-
         try (FileChannel channel = FileChannel.open(file, StandardOpenOption.READ))
         {
             ByteBuffer mapped = channel.map(FileChannel.MapMode.READ_ONLY, 0, channel.size());
@@ -142,8 +222,9 @@ public final class SharedMapFile
         return part.slice().order(ByteOrder.LITTLE_ENDIAN);
     }
 
-    private static boolean isComplete(Path file)
+    private static boolean isCompleteFile(String filePath)
     {
+        Path file = java.nio.file.Paths.get(filePath);
         if (!Files.isRegularFile(file))
         {
             return false;
@@ -159,16 +240,17 @@ public final class SharedMapFile
         }
     }
 
-    private static void removeStale(String prefix, Path current)
+    public static void removeStaleInDir(String dirPath, String prefix, String currentName, long nowMillis)
     {
-        long now = System.currentTimeMillis();
-        try (DirectoryStream<Path> files = Files.newDirectoryStream(DIRECTORY, prefix + "*"))
+        Path directory = java.nio.file.Paths.get(dirPath);
+        Path current = directory.resolve(currentName);
+        try (DirectoryStream<Path> files = Files.newDirectoryStream(directory, prefix + "*"))
         {
             for (Path file : files)
             {
                 String name = file.getFileName().toString();
                 boolean staleBin = name.endsWith(".bin") && !file.equals(current);
-                boolean staleTemp = name.endsWith(".tmp") && now - Files.getLastModifiedTime(file).toMillis() > STALE_TEMP_MILLIS;
+                boolean staleTemp = name.endsWith(".tmp") && nowMillis - Files.getLastModifiedTime(file).toMillis() > STALE_TEMP_MILLIS;
                 if (staleBin || staleTemp)
                 {
                     try

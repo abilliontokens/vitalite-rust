@@ -41,6 +41,11 @@ public class LocalCollisionMap
         this.ignoreTiles = ignoreDoors ? getDoored() : new ArrayList<>();
     }
 
+    public LocalCollisionMap(int[][] flags, int baseX, int baseY, int plane)
+    {
+        this.collisionMap = buildCollision(flags, baseX, baseY, plane);
+        this.ignoreTiles = new ArrayList<>();
+    }
     public byte all(short x, short y, byte z)
     {
         if(x < 6000)
@@ -144,24 +149,31 @@ public class LocalCollisionMap
         );
     }
 
-    private TIntIntHashMap getCollision()
+    private static TIntIntHashMap buildCollision(int[][] flags, int baseX, int baseY, int plane)
     {
         TIntIntHashMap collisionMap = new TIntIntHashMap();
-        WorldView wv = PlayerEx.getLocal().getWorldView();
-        if(wv.getCollisionMaps() == null || wv.getCollisionMaps()[wv.getPlane()] == null)
-            return collisionMap;
-
-        int[][] flags = wv.getCollisionMaps()[wv.getPlane()].getFlags();
-        WorldPoint point;
-        for(int x = 0; x < flags.length; x++)
+        if (flags == null)
         {
-            for(int y = 0; y < flags[x].length; y++)
+            return collisionMap;
+        }
+        for (int x = 0; x < flags.length; x++)
+        {
+            for (int y = 0; y < flags[x].length; y++)
             {
-                point = WorldPoint.fromScene(wv, x, y, wv.getPlane());
-                collisionMap.put(WorldPointUtil.compress(point.getX(), point.getY(), wv.getPlane()), flags[x][y]);
+                collisionMap.put(WorldPointUtil.compress(x + baseX, y + baseY, plane), flags[x][y]);
             }
         }
         return collisionMap;
+    }
+
+    private TIntIntHashMap getCollision()
+    {
+        WorldView wv = PlayerEx.getLocal().getWorldView();
+        if (wv.getCollisionMaps() == null || wv.getCollisionMaps()[wv.getPlane()] == null)
+        {
+            return new TIntIntHashMap();
+        }
+        return buildCollision(wv.getCollisionMaps()[wv.getPlane()].getFlags(), wv.getBaseX(), wv.getBaseY(), wv.getPlane());
     }
 
     public static boolean canStep(int x, int y, int plane) {

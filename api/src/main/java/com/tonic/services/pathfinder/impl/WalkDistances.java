@@ -2,6 +2,8 @@ package com.tonic.services.pathfinder.impl;
 
 import com.tonic.Static;
 import com.tonic.api.game.reach.SceneCollision;
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeReach;
 import net.runelite.api.Client;
 import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
@@ -68,6 +70,18 @@ public final class WalkDistances
             {
                 return NOWHERE;
             }
+            if (NativeBridge.use("scene-reach"))
+            {
+                int[] flat = new int[sizeX * sizeY];
+                for (int x = 0; x < sizeX; x++)
+                {
+                    for (int y = 0; y < sizeY; y++)
+                    {
+                        flat[x * sizeY + y] = scene.flags(x, y);
+                    }
+                }
+                return new WalkDistances(scene.getBaseX(), scene.getBaseY(), start.getPlane(), sizeX, sizeY, NativeReach.walkDistances(flat, sizeX, sizeY, startX, startY));
+            }
             int[][] flags = new int[sizeX][sizeY];
             for (int x = 0; x < sizeX; x++)
             {
@@ -76,10 +90,23 @@ public final class WalkDistances
                     flags[x][y] = scene.flags(x, y);
                 }
             }
-            return new WalkDistances(scene.getBaseX(), scene.getBaseY(), start.getPlane(), sizeX, sizeY, search(new LiveCollision(flags), sizeX, sizeY, startX, startY));
+            return new WalkDistances(scene.getBaseX(), scene.getBaseY(), start.getPlane(), sizeX, sizeY, searchFlags(flags, sizeX, sizeY, startX, startY));
         });
     }
 
+    public static int[] searchFlags(int[][] flags, int sizeX, int sizeY, int startX, int startY)
+    {
+        if (NativeBridge.use("scene-reach"))
+        {
+            int[] flat = new int[sizeX * sizeY];
+            for (int x = 0; x < sizeX; x++)
+            {
+                System.arraycopy(flags[x], 0, flat, x * sizeY, sizeY);
+            }
+            return NativeReach.walkDistances(flat, sizeX, sizeY, startX, startY);
+        }
+        return search(new LiveCollision(flags), sizeX, sizeY, startX, startY);
+    }
     private static int[] search(LiveCollision collision, int sizeX, int sizeY, int startX, int startY)
     {
         int[] steps = new int[sizeX * sizeY];

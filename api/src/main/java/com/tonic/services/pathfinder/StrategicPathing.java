@@ -4,6 +4,8 @@ import com.tonic.Static;
 import com.tonic.api.game.MovementAPI;
 import com.tonic.api.handlers.GenericHandlerBuilder;
 import com.tonic.data.wrappers.PlayerEx;
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeReach;
 import com.tonic.services.pathfinder.local.LocalCollisionMap;
 import com.tonic.util.handler.StepHandler;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -243,160 +245,198 @@ public class StrategicPathing {
             }
             int sceneSize = flags.length; // typically 104
 
-            // Convert WorldPoint sets to packed long coordinates for fast lookups
-            LongOpenHashSet goalPacked = packWorldPoints(goalSet);
-            LongOpenHashSet dangerousPacked = packWorldPoints(finalDangerous);
-            LongOpenHashSet impassiblePacked = packWorldPoints(finalImpassible);
-
-            // Create collision map instance for proper collision checking
-            LocalCollisionMap collisionMap = new LocalCollisionMap(false);
-
-            // Use boolean array for visited tracking (much faster than HashSet)
-            boolean[][] visited = new boolean[sceneSize][sceneSize];
-
-            // Queue using primitive coordinates
-            ArrayDeque<PrimitiveNode> queue = new ArrayDeque<>();
-
-            int startX = starting.getX();
-            int startY = starting.getY();
-            int startSceneX = startX - baseX;
-            int startSceneY = startY - baseY;
-
-            visited[startSceneX][startSceneY] = true;
-            queue.add(new PrimitiveNode(startX, startY, null));
-
-            while (!queue.isEmpty()) {
-                PrimitiveNode current = queue.poll();
-                int currentX = current.x;
-                int currentY = current.y;
-
-                // Check if we reached a goal (using packed coordinate)
-                long currentPacked = packCoords(currentX, currentY);
-                if (goalPacked.contains(currentPacked)) {
-                    // Reconstruct path from primitive coordinates
-                    List<WorldPoint> path = new ArrayList<>();
-                    PrimitiveNode node = current;
-                    while (node != null) {
-                        path.add(new WorldPoint(node.x, node.y, plane));
-                        node = node.previous;
-                    }
-                    Collections.reverse(path);
-                    path.remove(0); // Remove starting position
-                    return path;
-                }
-
-                // Explore all directions
-                for (int[] direction : DIRECTIONS_MAP) {
-                    int dx = direction[0];
-                    int dy = direction[1];
-
-                    if (dx == 0 && dy == 0) {
-                        continue;
-                    }
-
-                    // Calculate next position with primitives (no WorldPoint creation yet)
-                    int nextX = currentX + dx;
-                    int nextY = currentY + dy;
-
-                    // Bounds check on primitives BEFORE any object creation
-                    if (nextX < baseX || nextX >= baseX + sceneSize ||
-                            nextY < baseY || nextY >= baseY + sceneSize) {
-                        continue;
-                    }
-
-                    // Scene-local coordinates for visited array
-                    int nextSceneX = nextX - baseX;
-                    int nextSceneY = nextY - baseY;
-
-                    // Check visited using fast array lookup
-                    if (visited[nextSceneX][nextSceneY]) {
-                        continue;
-                    }
-
-                    // Pack coordinates for set lookups
-                    long nextPacked = packCoords(nextX, nextY);
-
-                    // Check dangerous/impassible using packed coordinates
-                    if (impassiblePacked.contains(nextPacked) || dangerousPacked.contains(nextPacked)) {
-                        continue;
-                    }
-
-                    // Check movement obstruction using primitive coordinates
-                    boolean obstructed = false;
-
-                    // Single-tile cardinal movements
-                    if (dx == 1 && dy == 0) {
-                        obstructed = collisionMap.e(currentX, currentY, plane);
-                    } else if (dx == -1 && dy == 0) {
-                        obstructed = collisionMap.w(currentX, currentY, plane);
-                    } else if (dx == 0 && dy == 1) {
-                        obstructed = collisionMap.n(currentX, currentY, plane);
-                    } else if (dx == 0 && dy == -1) {
-                        obstructed = collisionMap.s(currentX, currentY, plane);
-                    }
-                    // Far cardinal movements
-                    else if (dx == -2 && dy == 0) {
-                        obstructed = farWObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                    } else if (dx == 2 && dy == 0) {
-                        obstructed = farEObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                    } else if (dx == 0 && dy == -2) {
-                        obstructed = farSObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                    } else if (dx == 0 && dy == 2) {
-                        obstructed = farNObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                    }
-                    // L-shaped movements
-                    else if (Math.abs(dx) + Math.abs(dy) == 3) {
-                        if (dx == 1 && dy == 2) {
-                            obstructed = northEastLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == 2 && dy == 1) {
-                            obstructed = eastNorthLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == 2 && dy == -1) {
-                            obstructed = eastSouthLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == 1 && dy == -2) {
-                            obstructed = southEastLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == -1 && dy == -2) {
-                            obstructed = southWestLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == -2 && dy == -1) {
-                            obstructed = westSouthLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == -2 && dy == 1) {
-                            obstructed = westNorthLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == -1 && dy == 2) {
-                            obstructed = northWestLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        }
-                    }
-                    // Diagonal and far diagonal movements
-                    else {
-                        if (dx == 1 && dy == -1) {
-                            obstructed = seObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == 1 && dy == 1) {
-                            obstructed = neObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == -1 && dy == 1) {
-                            obstructed = nwObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == -1 && dy == -1) {
-                            obstructed = swObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == -2 && dy == -2) {
-                            obstructed = farSWObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == -2 && dy == 2) {
-                            obstructed = farNWObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == 2 && dy == -2) {
-                            obstructed = farSEObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        } else if (dx == 2 && dy == 2) {
-                            obstructed = farNEObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
-                        }
-                    }
-
-                    if (obstructed) {
-                        continue;
-                    }
-
-                    // Mark as visited and add to queue
-                    visited[nextSceneX][nextSceneY] = true;
-                    queue.add(new PrimitiveNode(nextX, nextY, current));
+            WorldView localWv = PlayerEx.getLocal().getWorldView();
+            int localBaseX = localWv.getBaseX();
+            int localBaseY = localWv.getBaseY();
+            int localPlane = localWv.getPlane();
+            int[][] localFlags = (localWv.getCollisionMaps() == null || localWv.getCollisionMaps()[localPlane] == null)
+                    ? null
+                    : localWv.getCollisionMaps()[localPlane].getFlags();
+            return searchFlags(
+                    sceneSize, baseX, baseY, plane,
+                    localFlags, localBaseX, localBaseY, localPlane,
+                    starting.getX(), starting.getY(),
+                    packWorldPoints(goalSet), packWorldPoints(finalDangerous), packWorldPoints(finalImpassible));
+        });
+    }
+    public static List<WorldPoint> searchFlags(
+            int sceneSize, int baseX, int baseY, int plane,
+            int[][] localFlags, int localBaseX, int localBaseY, int localPlane,
+            int startX, int startY, long[] goals, long[] dangerous, long[] impassible) {
+        int localW = localFlags == null ? -1 : localFlags.length;
+        int localH = (localFlags == null || localW == 0 || localFlags[0] == null) ? 0 : localFlags[0].length;
+        int[] flat = null;
+        if (localW >= 0) {
+            flat = new int[localW * localH];
+            for (int x = 0; x < localW; x++) {
+                if (localFlags[x] != null) {
+                    System.arraycopy(localFlags[x], 0, flat, x * localH, Math.min(localH, localFlags[x].length));
                 }
             }
-
+        }
+        long[] packed = searchFlagsFlat(
+                sceneSize, baseX, baseY, plane,
+                flat, localW, localH, localBaseX, localBaseY, localPlane,
+                startX, startY, goals, dangerous, impassible);
+        if (packed == null) {
             return null;
-        });
+        }
+        List<WorldPoint> path = new ArrayList<>(packed.length);
+        for (long v : packed) {
+            path.add(new WorldPoint((int) (v >>> 32), (int) v, plane));
+        }
+        return path;
+    }
+
+    public static long[] searchFlagsFlat(
+            int sceneSize, int baseX, int baseY, int plane,
+            int[] localFlags, int localW, int localH, int localBaseX, int localBaseY, int localPlane,
+            int startX, int startY, long[] goals, long[] dangerous, long[] impassible) {
+        if (NativeBridge.use("scene-reach")
+                && sceneSize > 0 && sceneSize <= 46340
+                && (localW < 0 || (localFlags != null && localW <= 46340 && localH >= 0 && (long) localW * localH == localFlags.length))) {
+            return NativeReach.strategicPath(
+                    sceneSize, baseX, baseY, plane,
+                    localW < 0 ? null : localFlags, localW, localH, localBaseX, localBaseY, localPlane,
+                    startX, startY, goals, dangerous, impassible);
+        }
+        int[][] localGrid = null;
+        if (localW >= 0) {
+            localGrid = new int[localW][localH];
+            for (int x = 0; x < localW; x++) {
+                System.arraycopy(localFlags, x * localH, localGrid[x], 0, localH);
+            }
+        }
+        LongOpenHashSet goalPacked = new LongOpenHashSet(goals);
+        LongOpenHashSet dangerousPacked = new LongOpenHashSet(dangerous);
+        LongOpenHashSet impassiblePacked = new LongOpenHashSet(impassible);
+
+        LocalCollisionMap collisionMap = new LocalCollisionMap(localGrid, localBaseX, localBaseY, localPlane);
+
+        boolean[][] visited = new boolean[sceneSize][sceneSize];
+        ArrayDeque<PrimitiveNode> queue = new ArrayDeque<>();
+
+        int startSceneX = startX - baseX;
+        int startSceneY = startY - baseY;
+
+        visited[startSceneX][startSceneY] = true;
+        queue.add(new PrimitiveNode(startX, startY, null));
+
+        while (!queue.isEmpty()) {
+            PrimitiveNode current = queue.poll();
+            int currentX = current.x;
+            int currentY = current.y;
+
+            long currentPacked = packCoords(currentX, currentY);
+            if (goalPacked.contains(currentPacked)) {
+                int len = 0;
+                for (PrimitiveNode n = current; n != null; n = n.previous) {
+                    len++;
+                }
+                long[] path = new long[len - 1];
+                PrimitiveNode node = current;
+                for (int idx = len - 2; idx >= 0; idx--) {
+                    path[idx] = packCoords(node.x, node.y);
+                    node = node.previous;
+                }
+                return path;
+            }
+
+            for (int[] direction : DIRECTIONS_MAP) {
+                int dx = direction[0];
+                int dy = direction[1];
+
+                if (dx == 0 && dy == 0) {
+                    continue;
+                }
+
+                int nextX = currentX + dx;
+                int nextY = currentY + dy;
+
+                if (nextX < baseX || nextX >= baseX + sceneSize ||
+                        nextY < baseY || nextY >= baseY + sceneSize) {
+                    continue;
+                }
+
+                int nextSceneX = nextX - baseX;
+                int nextSceneY = nextY - baseY;
+
+                if (visited[nextSceneX][nextSceneY]) {
+                    continue;
+                }
+
+                long nextPacked = packCoords(nextX, nextY);
+
+                if (impassiblePacked.contains(nextPacked) || dangerousPacked.contains(nextPacked)) {
+                    continue;
+                }
+
+                boolean obstructed = false;
+
+                if (dx == 1 && dy == 0) {
+                    obstructed = collisionMap.e(currentX, currentY, plane);
+                } else if (dx == -1 && dy == 0) {
+                    obstructed = collisionMap.w(currentX, currentY, plane);
+                } else if (dx == 0 && dy == 1) {
+                    obstructed = collisionMap.n(currentX, currentY, plane);
+                } else if (dx == 0 && dy == -1) {
+                    obstructed = collisionMap.s(currentX, currentY, plane);
+                } else if (dx == -2 && dy == 0) {
+                    obstructed = farWObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                } else if (dx == 2 && dy == 0) {
+                    obstructed = farEObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                } else if (dx == 0 && dy == -2) {
+                    obstructed = farSObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                } else if (dx == 0 && dy == 2) {
+                    obstructed = farNObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                } else if (Math.abs(dx) + Math.abs(dy) == 3) {
+                    if (dx == 1 && dy == 2) {
+                        obstructed = northEastLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == 2 && dy == 1) {
+                        obstructed = eastNorthLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == 2 && dy == -1) {
+                        obstructed = eastSouthLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == 1 && dy == -2) {
+                        obstructed = southEastLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == -1 && dy == -2) {
+                        obstructed = southWestLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == -2 && dy == -1) {
+                        obstructed = westSouthLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == -2 && dy == 1) {
+                        obstructed = westNorthLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == -1 && dy == 2) {
+                        obstructed = northWestLObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    }
+                } else {
+                    if (dx == 1 && dy == -1) {
+                        obstructed = seObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == 1 && dy == 1) {
+                        obstructed = neObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == -1 && dy == 1) {
+                        obstructed = nwObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == -1 && dy == -1) {
+                        obstructed = swObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == -2 && dy == -2) {
+                        obstructed = farSWObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == -2 && dy == 2) {
+                        obstructed = farNWObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == 2 && dy == -2) {
+                        obstructed = farSEObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    } else if (dx == 2 && dy == 2) {
+                        obstructed = farNEObstructed(currentX, currentY, plane, impassiblePacked, collisionMap);
+                    }
+                }
+
+                if (obstructed) {
+                    continue;
+                }
+
+                visited[nextSceneX][nextSceneY] = true;
+                queue.add(new PrimitiveNode(nextX, nextY, current));
+            }
+        }
+
+        return null;
     }
 
     // ============================================
@@ -413,10 +453,11 @@ public class StrategicPathing {
     /**
      * Converts a HashSet of WorldPoints to packed long coordinates
      */
-    private static LongOpenHashSet packWorldPoints(HashSet<WorldPoint> points) {
-        LongOpenHashSet packed = new LongOpenHashSet(points.size());
+    private static long[] packWorldPoints(HashSet<WorldPoint> points) {
+        long[] packed = new long[points.size()];
+        int i = 0;
         for (WorldPoint point : points) {
-            packed.add(packCoords(point.getX(), point.getY()));
+            packed[i++] = packCoords(point.getX(), point.getY());
         }
         return packed;
     }

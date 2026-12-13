@@ -11,6 +11,7 @@ crate-type = ["rlib", "cdylib"]
 [dependencies]
 totp-rs = { path = "../../totp-rs", default-features = false }
 cache-client-rs = { path = "../../cache-client-rs", default-features = false }
+scene-reach-rs = { path = "../../scene-reach-rs", default-features = false }
 jni = "0.22.4"
 slab = "0.4"
 

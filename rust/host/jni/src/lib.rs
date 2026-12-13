@@ -1,8 +1,8 @@
 pub mod registry;
 pub mod transfer;
 mod cache_client;
+mod scene_reach;
 mod totp;
-
 use std::ffi::c_void;
 
 /// Structured Java exception to throw back across JNI.
@@ -45,6 +45,7 @@ pub(crate) fn format_jni_error(env: &mut jni::Env<'_>, err: jni::errors::Error) 
 pub fn register_all(env: &mut jni::Env<'_>) -> Result<(), RegistrationError> {
     totp::register(env)?;
     cache_client::register(env)?;
+    scene_reach::register(env)?;
     Ok(())
 }
 /// Entry point when loaded via `System.load` (`-Dvitalite.native.lib=...`).
