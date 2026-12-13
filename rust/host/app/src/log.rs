@@ -2,8 +2,6 @@
 //! Once the fd-level log tee is installed, writes go straight to the tee's writer
 //! thread rather than fd 1/2 (avoiding duplicate pipe round-trips and keeping line order).
 
-#![allow(dead_code)]
-
 use crate::log_tee;
 use std::io::Write;
 

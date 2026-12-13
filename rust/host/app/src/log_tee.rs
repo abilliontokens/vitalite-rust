@@ -2,8 +2,6 @@
 //! Mirrors `LogFileManager`, `TeeOutputStream`, and `TimestampedOutputStream` using the
 //! gated `log-tee-rs` formatting and rotation logic.
 
-#![allow(dead_code)]
-
 use log_tee_rs::port::{
     RotationAction, check_rotation_ymd, format_log_file_name_ymd, format_timestamp_ymdhms,
 };
@@ -23,11 +21,6 @@ enum LogMsg {
 }
 
 static TEE_TX: OnceLock<Sender<LogMsg>> = OnceLock::new();
-
-/// Returns true if the fd-level tee is installed and owns stdout/stderr.
-pub fn is_installed() -> bool {
-    TEE_TX.get().is_some()
-}
 
 /// Sends bytes directly to the tee writer thread. Returns `false` if the tee is not installed.
 pub fn send_direct(is_err: bool, bytes: Vec<u8>) -> bool {

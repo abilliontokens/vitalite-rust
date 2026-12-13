@@ -1,8 +1,6 @@
 //! Pre-JVM version gate (process model step 6; mirrors `VitaLite.isOutOfDate` and
 //! the HTTP decision logic of `SelfUpdate.checkAndUpdate`).
 
-#![allow(dead_code)]
-
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;

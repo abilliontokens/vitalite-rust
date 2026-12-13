@@ -7,17 +7,19 @@
 //! `load_artifact_maps` and `file_url_for_jar` are the production entry points; `load_scenario` is the seam
 //! export (it feeds them a temporary repository and a scripted loopback server, as `SeamHttpServer` does).
 //!
-//! Not replayed, each leaving the jar unsigned where JDK 11 verifies it: DSA, RSASSA-PSS and ECDSA over
-//! curves other than P-256, P-384 and P-521; SHA-224, SHA-3 and SHA-512/t digests; PKCS#7 in BER form; and
-//! timestamp tokens (which keep a SHA-1 signature made before 2019 alive). Also different: Gson's lenient JSON
-//! in `bootstrap.json`, and the jar's CRC (like `ZipFile`, entries are not checked against it).
+//! Not replayed, each diverging from JDK 11.0.32 only on legacy or crafted jars: DSA (≥1024-bit), BER PKCS#7,
+//! pre-2019 timestamp tokens (which keep SHA-1 alive), JDK 1.1 `oldStyle` blocks, canonical `X500Name` matching
+//! across differing DER string encodings, malformed Base64 digest `IllegalArgumentException`, multi-`SignerInfo`
+//! `signerCache` duplicates, duplicate-name signed entries, invalid MD2/MD5 signature `SecurityException`, and
+//! Gson's lenient JSON in `bootstrap.json`. (RSASSA-PSS, non-NIST EC curves and SHA-3 also load as unsigned in
+//! JDK 11.0.32.)
 
 #![forbid(unsafe_code)]
 
 use base64::{Engine as _, alphabet, engine};
 use num_bigint::BigUint;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256, Sha384, Sha512};
+use sha2::{Digest, Sha224, Sha256, Sha384, Sha512};
 use std::collections::HashMap;
 use std::io::{Cursor, ErrorKind, Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -291,7 +293,7 @@ fn http_get(url: &str, proxy: Option<&str>) -> Result<Vec<u8>, Fail> {
     let client = builder.build().map_err(io)?;
     let mut url = reqwest::Url::parse(url)
         .map_err(|e| exc("java.net.MalformedURLException", e.to_string()))?;
-    for _ in 0..=20 {
+    for _ in 0..20 {
         let response = client.get(url.clone()).send().map_err(|e| net_error(&e))?;
         let status = response.status().as_u16();
         let location = response
@@ -333,7 +335,7 @@ impl<'a> Jar<'a> {
     /// `ZipFile.Source.initCEN`: the central directory (entry names are UTF-8 whatever their flag says). A
     /// local header is only looked at when its entry is read.
     fn open(z: &'a [u8]) -> Result<Self, Fail> {
-        let mut ar = zip::ZipArchive::new(Cursor::new(z)).map_err(|_| {
+        let ar = zip::ZipArchive::new(Cursor::new(z)).map_err(|_| {
             let end = z[z.len().saturating_sub(65_557)..]
                 .windows(4)
                 .any(|w| w == b"PK\x05\x06");
@@ -348,14 +350,30 @@ impl<'a> Jar<'a> {
         })?;
         let (mut names, mut sizes) = (Vec::new(), Vec::new());
         for i in 0..ar.len() {
-            let entry = ar
-                .by_index_raw(i)
-                .map_or((Vec::new(), 0), |f| (f.name_raw().to_vec(), f.size()));
+            let f = ar
+                .by_index_data(i)
+                .map_err(|_| exc(ZIP, "invalid CEN header (bad header size)"))?;
+            if f.encrypted() {
+                return Err(exc(ZIP, "invalid CEN header (encrypted entry)"));
+            }
+            match f.compression() {
+                zip::CompressionMethod::Stored | zip::CompressionMethod::Deflated => {}
+                #[allow(deprecated)]
+                other => {
+                    return Err(exc(
+                        ZIP,
+                        format!(
+                            "invalid CEN header (bad compression method: {})",
+                            other.to_u16()
+                        ),
+                    ));
+                }
+            }
             names.push(
-                String::from_utf8(entry.0)
+                String::from_utf8(f.name_raw().to_vec())
                     .map_err(|_| exc(ZIP, "invalid CEN header (bad entry name)"))?,
             );
-            sizes.push(entry.1);
+            sizes.push(f.size());
         }
         Ok(Jar { ar, names, sizes })
     }
@@ -365,7 +383,7 @@ impl<'a> Jar<'a> {
         let mut f = self
             .ar
             .by_index_raw(i)
-            .map_err(|_| exc(ZIP, "invalid LOC header (bad signature)"))?;
+            .map_err(|_| exc(ZIP, "ZipFile invalid LOC header (bad signature)"))?;
         let (method, mut raw) = (f.compression(), Vec::new());
         f.read_to_end(&mut raw)
             .map_err(|e| exc(ZIP, e.to_string()))?;
@@ -443,6 +461,7 @@ fn read_jar(data: &[u8], top_level: bool, out: &mut Vec<Found>) -> Result<(), Fa
 enum Dg {
     Md,
     Sha1,
+    Sha224,
     Sha256,
     Sha384,
     Sha512,
@@ -453,9 +472,10 @@ impl Dg {
         Some(match name.to_ascii_uppercase().as_str() {
             "MD2" | "MD5" => Dg::Md,
             "SHA" | "SHA1" | "SHA-1" => Dg::Sha1,
-            "SHA-256" => Dg::Sha256,
-            "SHA-384" => Dg::Sha384,
-            "SHA-512" => Dg::Sha512,
+            "SHA224" | "SHA-224" => Dg::Sha224,
+            "SHA256" | "SHA-256" => Dg::Sha256,
+            "SHA384" | "SHA-384" => Dg::Sha384,
+            "SHA512" | "SHA-512" => Dg::Sha512,
             _ => return None,
         })
     }
@@ -463,8 +483,8 @@ impl Dg {
     fn by_oid(oid: &[u8]) -> Option<Dg> {
         match oid {
             [0x2B, 0x0E, 0x03, 0x02, 0x1A] => Some(Dg::Sha1),
-            [0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, n @ 1..=3] => {
-                Some([Dg::Sha256, Dg::Sha384, Dg::Sha512][usize::from(n - 1)])
+            [0x60, 0x86, 0x48, 0x01, 0x65, 0x03, 0x04, 0x02, n @ 1..=4] => {
+                Some([Dg::Sha256, Dg::Sha384, Dg::Sha512, Dg::Sha224][usize::from(n - 1)])
             }
             _ => None,
         }
@@ -479,6 +499,7 @@ impl Dg {
         match self {
             Dg::Md => Vec::new(),
             Dg::Sha1 => sha1::Sha1::digest(d).to_vec(),
+            Dg::Sha224 => Sha224::digest(d).to_vec(),
             Dg::Sha256 => Sha256::digest(d).to_vec(),
             Dg::Sha384 => Sha384::digest(d).to_vec(),
             Dg::Sha512 => Sha512::digest(d).to_vec(),
@@ -728,7 +749,8 @@ fn tlv(d: &[u8]) -> Option<(Tlv<'_>, &[u8])> {
     } else {
         let n = usize::from(b & 0x7F);
         let (l, rest) = rest.split_at_checked(n).filter(|_| (1..=3).contains(&n))?;
-        (l.iter().fold(0, |a, &x| a << 8 | usize::from(x)), rest)
+        let len = l.iter().fold(0, |a, &x| a << 8 | usize::from(x));
+        ((n == 1 && len >= 0x80) || (n > 1 && l[0] != 0)).then_some((len, rest))?
     };
     let (body, after) = rest.split_at_checked(len)?;
     Some(((tag, body, &d[..d.len() - after.len()]), after))
@@ -755,6 +777,57 @@ fn cert(der: &[u8]) -> Option<[&[u8]; 4]> {
         return None;
     };
     (serial.0 == 2).then_some([serial.1, issuer.2, subject.2, spki.1])
+}
+
+/// `SignerInfo.verify`: rejects unsupported critical extensions (`OIDMap`) and `KeyUsage` without
+/// `digitalSignature` (bit 0) or `nonRepudiation` (bit 1).
+fn signer_cert_ok(der: &[u8]) -> bool {
+    let known = |oid: &[u8]| {
+        matches!(
+            oid,
+            [0x55, 0x1D, 14..=21 | 27..=33 | 35..=37 | 46 | 54]
+                | [0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x01, 0x01 | 0x0B]
+                | [0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x30, 0x01, 0x05]
+                | [0x60, 0x86, 0x48, 0x01, 0x86, 0xF8, 0x42, 0x01, 0x01]
+        )
+    };
+    let ok = (|| {
+        let f = items(tlv(tlv(der)?.0.1)?.0.1)?;
+        let f = &f[usize::from(f.first()?.0 == 0xA0)..];
+        let Some(ext_wrap) = f.get(6..)?.iter().find(|t| t.0 == 0xA3) else {
+            return Some(true);
+        };
+        let ((0x30, seq, _), []) = tlv(ext_wrap.1)? else {
+            return Some(false);
+        };
+        for ext in items(seq)? {
+            let p = items(ext.1)?;
+            let (Some((6, oid, _)), rest) = (p.first(), p.get(1..)?) else {
+                return Some(false);
+            };
+            let (crit, val) = match rest {
+                [(1, b, _), (4, v, _)] => (*b != [0], *v),
+                [(4, v, _)] => (false, *v),
+                _ => return Some(false),
+            };
+            if crit && !known(oid) {
+                return Some(false);
+            }
+            if *oid == [0x55, 0x1D, 0x0F] {
+                let ((3, bits, _), []) = tlv(val)? else {
+                    return Some(false);
+                };
+                let (&u, raw) = bits.split_first()?;
+                let n =
+                    (u <= 7).then(|| raw.len().saturating_mul(8).checked_sub(usize::from(u)))??;
+                if !((n >= 1 && raw[0] & 0x80 != 0) || (n >= 2 && raw[0] & 0x40 != 0)) {
+                    return Some(false);
+                }
+            }
+        }
+        Some(true)
+    })();
+    ok.unwrap_or(false)
 }
 
 struct Info<'a> {
@@ -845,7 +918,7 @@ fn pkcs7(d: &[u8]) -> Option<Pkcs7<'_>> {
         .iter()
         .map(info)
         .collect::<Option<Vec<_>>>()?;
-    let valid = oid.1 == SIGNED_DATA && certs.iter().all(|c| cert(c).is_some());
+    let valid = ci.len() == 2 && oid.1 == SIGNED_DATA && certs.iter().all(|c| cert(c).is_some());
     valid.then_some(Pkcs7 {
         content_oid: content_info.first()?.1,
         content,
@@ -920,7 +993,7 @@ fn verify_sig(key: &Key, enc: &[u8], dg: Dg, data: &[u8], sig: &[u8]) -> Result<
                 (rest.is_empty() && same && a.get(1).is_none_or(|x| x.0 == 5)).then_some(())?;
                 Some(p.get(1)?.1 == h.as_slice())
             })();
-            hit.ok_or(Fail::Skip)
+            Ok(hit.unwrap_or(false))
         }
         Key::Ec(curve, point) if enc.starts_with(&[0x2A, 0x86, 0x48, 0xCE, 0x3D]) => {
             Ok(match curve {
@@ -965,8 +1038,18 @@ impl Pkcs7<'_> {
             }
             None => data.to_vec(),
             Some(a) => {
+                let mut seen = Vec::new();
+                for it in items(tlv(a).ok_or(Fail::Skip)?.0.1).ok_or(Fail::Skip)? {
+                    let oid = items(it.1)
+                        .and_then(|v| Some(v.first()?.1))
+                        .ok_or(Fail::Skip)?;
+                    if seen.contains(&oid) {
+                        return Err(Fail::Skip);
+                    }
+                    seen.push(oid);
+                }
                 let (Some(ct), Some(md)) = (attr(a, CONTENT_TYPE), attr(a, MESSAGE_DIGEST)) else {
-                    return Ok(None);
+                    return Err(Fail::Skip);
                 };
                 if ct != self.content_oid || dg.ok_or(Fail::Skip)?.hash(data) != md {
                     return Ok(None);
@@ -983,6 +1066,9 @@ impl Pkcs7<'_> {
         else {
             return Ok(None);
         };
+        if !signer_cert_ok(self.certs[ci]) {
+            return Err(Fail::Skip);
+        }
         let spki = cert(self.certs[ci]).map_or(&[][..], |c| c[3]);
         let key = key(spki).ok_or(Fail::Skip)?;
         Ok(verify_sig(&key, info.enc, dg.ok_or(Fail::Skip)?, &signed, info.sig)?.then_some(ci))
@@ -1293,7 +1379,7 @@ impl Verifier {
         }
         Ok(self
             .verified
-            .get(raw)
+            .get(name)
             .map(|signers| signers.iter().flatten().cloned().collect()))
     }
 }

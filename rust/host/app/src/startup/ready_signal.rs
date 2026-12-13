@@ -1,7 +1,5 @@
 //! Host ready signal to VitaLauncher (process model step 12; replaces `LauncherCom.sendReadySignal`).
 
-#![allow(dead_code)]
-
 use crate::log;
 use std::io::{self, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};

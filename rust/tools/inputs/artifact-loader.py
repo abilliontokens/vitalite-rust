@@ -168,7 +168,7 @@ def keytool(*args: str) -> None:
     run(jdk_tool("keytool"), "-storetype", "PKCS12", "-storepass", PASS, "-keypass", PASS, *args)
 
 
-def keystore(label: str, keyalg: str = "RSA", size: int = 2048, sigalg: str = "SHA256withRSA", dn: str | None = None) -> Path:
+def keystore(label: str, keyalg: str = "RSA", size: int = 2048, sigalg: str = "SHA256withRSA", dn: str | None = None, ext: str | None = None) -> Path:
     CACHE.mkdir(parents=True, exist_ok=True)
     ks = CACHE / f"{label}.p12"
     if not ks.exists():
@@ -176,7 +176,7 @@ def keystore(label: str, keyalg: str = "RSA", size: int = 2048, sigalg: str = "S
         key = ["-groupname", group] if group else ["-keysize", str(size)]
         keytool("-genkeypair", "-alias", "k", "-keyalg", keyalg, *key, "-sigalg", sigalg,
                 "-dname", dn or f"CN=VitaLite Artifact Loader {label}, O=VitaLite", "-validity", "36500",
-                "-startdate", "2020/01/01 00:00:00", "-keystore", str(ks))
+                "-startdate", "2020/01/01 00:00:00", "-keystore", str(ks), *(["-ext", ext] if ext else []))
     return ks
 
 
@@ -297,7 +297,10 @@ def main() -> None:
     ks = {"rsa2048": ks_rsa, "rsa2048b": keystore("rsa2048b"), "rsa4096": keystore("rsa4096", size=4096),
           "ec256": keystore("ec256", "EC", 256, "SHA256withECDSA"), "ec384": keystore("ec384", "EC", 384, "SHA384withECDSA"),
           "ec521": keystore("ec521", "EC", 521, "SHA512withECDSA"),
-          "rsa512": keystore("rsa512", size=512), "rsa1024": keystore("rsa1024", size=1024)}
+          "rsa512": keystore("rsa512", size=512), "rsa1024": keystore("rsa1024", size=1024),
+          "ku-enc": keystore("ku-enc", ext="KU=keyEncipherment"),
+          "ku-ds": keystore("ku-ds", ext="KU=digitalSignature"),
+          "crit-unk": keystore("crit-unk", ext="1.3.6.1.4.1.99999.1:critical=0102AB")}
     signed, sfname = {}, {}
     for label, store, dig, alg in [
         ("rsa-sha256", "rsa2048", "SHA-256", "SHA256withRSA"), ("rsa-sha384", "rsa2048", "SHA-384", "SHA384withRSA"),
@@ -309,6 +312,10 @@ def main() -> None:
         ("ec384-sha256", "ec384", "SHA-256", "SHA256withECDSA"), ("ec521-sha512", "ec521", "SHA-512", "SHA512withECDSA"),
         ("ec256-sha1", "ec256", "SHA1", "SHA1withECDSA"),
         ("rsa512-key", "rsa512", "SHA-256", "SHA256withRSA"), ("rsa1024-key", "rsa1024", "SHA-256", "SHA256withRSA"),
+        ("rsa-sha256-alias", "rsa2048", "SHA256", "SHA256withRSA"), ("rsa-sha384-alias", "rsa2048", "SHA384", "SHA384withRSA"),
+        ("rsa-sha224", "rsa2048", "SHA-224", "SHA224withRSA"), ("rsa-sha224-alias", "rsa2048", "SHA224", "SHA224withRSA"),
+        ("rsa-ku-enc", "ku-enc", "SHA-256", "SHA256withRSA"), ("rsa-ku-ds", "ku-ds", "SHA-256", "SHA256withRSA"),
+        ("rsa-crit-unk", "crit-unk", "SHA-256", "SHA256withRSA"),
     ]:
         sfname[label] = "S" + label.replace("-", "").upper()[:7]
         signed[label] = sign(base, ks[store], sfname[label], dig, alg)
@@ -356,6 +363,10 @@ def main() -> None:
     case([("tamper.jar", tw(SFN + ".RSA", flip))])
     case([("tamper.jar", tw(SFN + ".RSA", lambda d: flip(d, 40)))])
     case([("tamper.jar", tw(SFN + ".RSA", lambda d: d[:-3]))])
+    # SignerInfo digestAlgorithm OID changed SHA-256 -> SHA-384 (DigestInfo mismatch -> SecurityException)
+    sha256_oid, sha384_oid = bytes.fromhex("608648016503040201"), bytes.fromhex("608648016503040202")
+    swap_last = lambda d: d[: d.rfind(sha256_oid)] + sha384_oid + d[d.rfind(sha256_oid) + len(sha256_oid):]
+    case([("tamper.jar", tw(SFN + ".RSA", swap_last))])
     case([("tamper.jar", tw(SFN + ".RSA", lambda d: b"not a pkcs7 block"))])
     case([("tamper.jar", rewrite(rsa, drop={SFN + ".RSA"}))])
     case([("tamper.jar", rewrite(rsa, drop={SFN + ".SF"}))])
@@ -406,6 +417,8 @@ def main() -> None:
     odd = ["/lead/A.class", "back\\slash/B.class", "dots..double/C.class", "a//b/D.class", "net/runelite/../X.class", "Net.class"]
     case([("odd.jar", build_zip([(n, cls(n)) for n in odd]))])
     case([("odd.jar", sign(build_zip([(n, cls(n)) for n in odd[2:]]), ks_rsa, "ODD"))])
+    lead_dot = [("/lead/A.class", cls("leadA")), ("./dot/B.class", cls("dotB")), ("C.class", cls("cC"))]
+    case([("lead-dot.jar", sign(build_zip(lead_dot), ks_rsa, "LEADDOT"))])
     # ---- broken jars: the loader reports them and goes on
     ok = plain_jar("good", 2, 2)
     cut = lambda b, f: b[: int(len(b) * f)]
@@ -422,6 +435,14 @@ def main() -> None:
     case([("flat.jar", flat[: second + 60] + bytes(x ^ 0xFF for x in flat[second + 60: second + 120]) + flat[second + 120:])])
     case([("crc.jar", build_zip([("net/runelite/C.class", cls("crc"), "s")]).replace(cls("crc")[20:24], b"\x00\x00\x00\x00", 1))])
     case([("badmethod.jar", build_zip([("net/runelite/M.class", cls("meth"))]).replace(b"\x08\x00", b"\x63\x00"))])
+    bm_last = bytearray(build_zip([("net/runelite/A.class", cls("a")), ("p/B.class", cls("b")), ("p/C.class", cls("c"))]))
+    cen_last = bm_last.rfind(b"PK\x01\x02")
+    bm_last[cen_last + 10: cen_last + 12] = b"\x63\x00"
+    case([("badmethod-last.jar", bytes(bm_last))])
+    enc_jar = bytearray(build_zip([("net/runelite/E.class", cls("e"))]))
+    enc_cen = enc_jar.rfind(b"PK\x01\x02")
+    enc_jar[enc_cen + 8] |= 1
+    case([("enc.jar", bytes(enc_jar))])
     sign_bad = flip(rsa, 100)
     case([("flipbytes.jar", sign_bad)])
     case([("bad.jar", cut(rsa, 0.5)), ("good.jar", ok)], dir_exists=True)
@@ -448,6 +469,8 @@ def main() -> None:
         (VER, serve(extra=[route(gp_path(), 302, "", {"Location": "{BASE}/nothing"})])),
         (VER, serve(extra=[route(gp_path(), 302, gp)])),
         (VER, serve(extra=[route(gp_path(), 200, gp, {"Content-Type": "application/java-archive"})])),
+        (VER, serve(extra=[route(gp_path(), 302, "", {"Location": "{BASE}/r1"})] + [route(f"/r{i}", 302, "", {"Location": f"{{BASE}}/r{i + 1}"}) for i in range(1, 19)] + [route("/r19", 200, gp)])),
+        (VER, serve(extra=[route(gp_path(), 302, "", {"Location": "{BASE}/r1"})] + [route(f"/r{i}", 302, "", {"Location": f"{{BASE}}/r{i + 1}"}) for i in range(1, 20)] + [route("/r20", 200, gp)])),
         (VER, serve(gp_jar("zz"), extra=[route("/bootstrap.json", 200, '{"version":"0.0.1"}')])),
         (VER, serve(sign(build_zip([("TopA.class", cls("ta")), ("TopB.class", cls("tb")), ("p/N.class", cls("n"))]), ks_rsa, "GP"))),
         (VER, serve(rewrite(sign(build_zip([("TopA.class", cls("ta")), ("TopB.class", cls("tb")), ("p/N.class", cls("n"))]), ks_rsa, "GP"), lambda n, d: flip(d) if n == "TopB.class" else d))),

@@ -16,7 +16,7 @@ All eight Phase 1 units are gated (`rust-anything gate` → `Gate passed.`), ind
 | `options-parser` | `rust/options-parser-rs` | 864/864 exact, 11 tests | 582 lines, 4.7x (row 6.3) | NO FINDINGS |
 | `log-tee` | `rust/log-tee-rs` | 1404/1404 exact, 12 tests | 331 lines, 19.5x (row 43.6) | NO FINDINGS |
 | `bootstrap-updater` | `rust/bootstrap-updater-rs` | 1648/1648 exact, 7 tests | 1075 lines, 5.5x (row 5.7) | NO FINDINGS |
-| `artifact-loader` | `rust/artifact-loader-rs` | 682/682 exact | 1336 lines, 7.3x (row 7.5) | NO FINDINGS |
+| `artifact-loader` | `rust/artifact-loader-rs` | 695/695 exact | 1417 lines, 7.7x (row 7.5, within +50) | Deep 10-area JDK 11 review: 10 divergences fixed & recorded (leading `/` & `./` cert lookup, `SHA256`/`SHA384`/`SHA512`/`SHA-224` aliases, signer cert `KeyUsage` & critical extensions, RSA `DigestInfo` mismatch `SecurityException`, missing `signedAttrs` downgrade, 20-hop redirect limit, eager CEN validation & `ZipFile ` LOC prefix, strict DER length/arity/dup-attr checks) |
 | `signer-mapper` | `rust/signer-mapper-rs` | 293/293 exact, 2 tests | 710 lines, 12.0x (row 11.9) | P1 fixed (Code-level `RuntimeVisible/InvisibleTypeAnnotations` `0x40`/`0x41` `LabelNode`s) and recorded |
 | `patch-applier` | `rust/patch-applier-rs` | 2520/2520 exact, 4 tests | 792 lines, 5.9x (row 6.6) | NO FINDINGS |
 | `cache-client` | `rust/cache-client-rs` | 584/584 exact, 6 tests | 387 lines, 1.9x | NO FINDINGS (port and ADR-023 binding) |
@@ -39,7 +39,7 @@ No unit is on the Java path.
 
 - `versioning`: 30 s timeouts where the JDK clients had none; UTF-8 response decoding; `url::Url` folds `.`/`..`.
 - `cache-client`: end of stream returns at once where Netty waits for the deadline; the severe record carries the Rust error text.
-- `artifact-loader`: DSA, RSASSA-PSS, non-NIST curves, SHA-224/SHA-3, BER PKCS#7 and timestamp tokens load as unsigned. No real RuneLite jar uses them.
+- `artifact-loader`: DSA (≥1024-bit), BER PKCS#7, pre-2019 timestamped SHA-1, JDK 1.1 `oldStyle` blocks, canonical `X500Name` matching across differing DER string encodings, malformed Base64 digest `IllegalArgumentException`, multi-`SignerInfo` `signerCache` duplicates, duplicate-name signed entries, and invalid MD2/MD5 signature `SecurityException` are not replayed (legacy/crafted jars only; RSASSA-PSS, non-NIST EC curves, and SHA-3 also load as unsigned in JDK 11.0.32). No real RuneLite jar or gamepack triggers them.
 - `patch-applier`: a lone surrogate becomes U+FFFD; a gzip diff cut inside its trailer after the last needed byte.
 - `bootstrap-updater`: `reqwest` error texts; `url` crate URI handling; `HashMap` treeification (9+ collisions) not simulated.
 
