@@ -1,0 +1,217 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "api/src/main/java/com/tonic/seams/SeaGraphSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "sea-graph-rs",
+  "exports": [
+    {
+      "name": "stats",
+      "file": "api/src/main/java/com/tonic/seams/SeaGraphSeam.java",
+      "line": 73,
+      "params": [
+        {
+          "name": "avoidedMask",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SeaGraphSeam.stats(int avoidedMask)"
+    },
+    {
+      "name": "pack",
+      "file": "api/src/main/java/com/tonic/seams/SeaGraphSeam.java",
+      "line": 108,
+      "params": [
+        {
+          "name": "x",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "y",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "plane",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SeaGraphSeam.pack(int x, int y, int plane)"
+    },
+    {
+      "name": "nearest",
+      "file": "api/src/main/java/com/tonic/seams/SeaGraphSeam.java",
+      "line": 126,
+      "params": [
+        {
+          "name": "x",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "y",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "plane",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "radius",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SeaGraphSeam.nearest(int x, int y, int plane, int radius)"
+    },
+    {
+      "name": "neighbours",
+      "file": "api/src/main/java/com/tonic/seams/SeaGraphSeam.java",
+      "line": 144,
+      "params": [
+        {
+          "name": "packed",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SeaGraphSeam.neighbours(int packed)"
+    },
+    {
+      "name": "edgeMask",
+      "file": "api/src/main/java/com/tonic/seams/SeaGraphSeam.java",
+      "line": 166,
+      "params": [
+        {
+          "name": "from",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "to",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SeaGraphSeam.edgeMask(int from, int to)"
+    },
+    {
+      "name": "path",
+      "file": "api/src/main/java/com/tonic/seams/SeaGraphSeam.java",
+      "line": 179,
+      "params": [
+        {
+          "name": "from",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "to",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "avoidedMask",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SeaGraphSeam.path(int from, int to, int avoidedMask)"
+    },
+    {
+      "name": "loadErrors",
+      "file": "api/src/main/java/com/tonic/seams/SeaGraphSeam.java",
+      "line": 204,
+      "params": [
+        {
+          "name": "hexV",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SeaGraphSeam.loadErrors(String hexV)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

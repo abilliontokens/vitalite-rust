@@ -16,6 +16,7 @@ shared-map-file-rs = { path = "../../shared-map-file-rs", default-features = fal
 collision-map-rs = { path = "../../collision-map-rs", default-features = false }
 object-map-rs = { path = "../../object-map-rs", default-features = false }
 sea-map-rs = { path = "../../sea-map-rs", default-features = false }
+sea-graph-rs = { path = "../../sea-graph-rs", default-features = false }
 pathfinder-rs = { path = "../../pathfinder-rs", default-features = false }
 rapids-rs = { path = "../../rapids-rs", default-features = false }
 jni = "0.22.4"

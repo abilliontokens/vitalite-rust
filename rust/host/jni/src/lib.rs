@@ -5,6 +5,7 @@ mod pathfinder;
 mod rapids;
 pub mod registry;
 mod scene_reach;
+mod sea_graph;
 mod sea_map;
 mod shared_map;
 mod totp;
@@ -56,6 +57,7 @@ pub fn register_all(env: &mut jni::Env<'_>) -> Result<(), RegistrationError> {
     pathfinder::register(env)?;
     object_map::register(env)?;
     sea_map::register(env)?;
+    sea_graph::register(env)?;
     rapids::register(env)?;
     Ok(())
 }

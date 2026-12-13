@@ -1,10 +1,13 @@
 package com.tonic.services.pathfinder.sailing.sea;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeSeaGraph;
 import com.tonic.services.pathfinder.collision.SparseBitSet;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntList;
+import it.unimi.dsi.fastutil.ints.IntLists;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import it.unimi.dsi.fastutil.longs.Long2ShortOpenHashMap;
 import net.runelite.api.coords.WorldPoint;
@@ -14,15 +17,19 @@ import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectInputStream;
+import java.lang.ref.Cleaner;
+import java.lang.ref.Reference;
 import java.util.*;
 import java.util.function.IntConsumer;
 
 /**
- * The sea's navigation web ("GWEB" v1)
+ * The sea's navigation web ("GWEB"). Java reads the version 1 file into maps of its own; the native path gives the
+ * version 2 file to Rust and asks it through a handle
  */
 public final class SeaGraph
 {
     private static final String RESOURCE = "/com/tonic/services/pathfinder/graph.dat";
+    private static final String RESOURCE_V2 = "/com/tonic/services/pathfinder/graph-v2.dat";
     private static final byte[] MAGIC = {'G', 'W', 'E', 'B'};
     private static final int VERSION = 1;
     private static final int X_BITS = 13;
@@ -34,15 +41,59 @@ public final class SeaGraph
     private static final int NONE = -1;
     private static final int MOST_ITERATIONS = 100_000;
 
+    /**
+     * The native web this one answers from, 0 when it is read by Java
+     */
+    private final long handle;
+
     private final SparseBitSet nodes;
     private final Int2ObjectOpenHashMap<IntList> neighbours;
     private final Long2ShortOpenHashMap edgeMasks;
 
     SeaGraph(SparseBitSet nodes, Int2ObjectOpenHashMap<IntList> neighbours, Long2ShortOpenHashMap edgeMasks)
     {
+        this.handle = 0;
         this.nodes = nodes;
         this.neighbours = neighbours;
         this.edgeMasks = edgeMasks;
+    }
+
+    private SeaGraph(long handle)
+    {
+        this.handle = handle;
+        this.nodes = null;
+        this.neighbours = null;
+        this.edgeMasks = null;
+        Cleaning.CLEANER.register(this, new Release(handle));
+    }
+
+    /**
+     * Holds the cleaner that frees the native web of an owner nothing refers to any more. It is created with the first
+     * native-backed web, so a client that reads the web in Java never starts its thread.
+     */
+    private static final class Cleaning
+    {
+        static final Cleaner CLEANER = Cleaner.create();
+    }
+
+    /**
+     * What the cleaner does for one native web. It holds the handle and nothing else, so it never keeps its owner alive;
+     * freeing a handle that was freed already is harmless.
+     */
+    private static final class Release implements Runnable
+    {
+        private final long handle;
+
+        Release(long handle)
+        {
+            this.handle = handle;
+        }
+
+        @Override
+        public void run()
+        {
+            NativeSeaGraph.freeSeaGraph(handle);
+        }
     }
 
     /**
@@ -51,6 +102,10 @@ public final class SeaGraph
      */
     public static SeaGraph load() throws IOException
     {
+        if (NativeBridge.use("sea-graph"))
+        {
+            return loadNative();
+        }
         InputStream stream = SeaGraph.class.getResourceAsStream(RESOURCE);
         if (stream == null)
         {
@@ -59,6 +114,34 @@ public final class SeaGraph
         try (stream)
         {
             return load(stream);
+        }
+    }
+
+    /**
+     * Reads the version 2 web bundled with the api into Rust
+     * @return the web, answered from the native side
+     */
+    private static SeaGraph loadNative() throws IOException
+    {
+        InputStream stream = SeaGraph.class.getResourceAsStream(RESOURCE_V2);
+        if (stream == null)
+        {
+            throw new IOException(RESOURCE_V2 + " not found on classpath");
+        }
+        byte[] bytes;
+        try (stream)
+        {
+            bytes = stream.readAllBytes();
+        }
+        long handle = NativeSeaGraph.loadSeaGraph(bytes);
+        try
+        {
+            return new SeaGraph(handle);
+        }
+        catch (Throwable t)
+        {
+            NativeSeaGraph.freeSeaGraph(handle);
+            throw t;
         }
     }
 
@@ -167,6 +250,17 @@ public final class SeaGraph
      */
     public int nodeCount()
     {
+        if (handle != 0)
+        {
+            try
+            {
+                return NativeSeaGraph.graphNodeCount(handle);
+            }
+            finally
+            {
+                Reference.reachabilityFence(this);
+            }
+        }
         return nodes.cardinality();
     }
 
@@ -176,6 +270,17 @@ public final class SeaGraph
      */
     public int edgeCount()
     {
+        if (handle != 0)
+        {
+            try
+            {
+                return NativeSeaGraph.graphEdgeCount(handle);
+            }
+            finally
+            {
+                Reference.reachabilityFence(this);
+            }
+        }
         return edgeMasks.size();
     }
 
@@ -186,6 +291,17 @@ public final class SeaGraph
      */
     public boolean hasNode(int packed)
     {
+        if (handle != 0)
+        {
+            try
+            {
+                return NativeSeaGraph.graphHasNode(handle, packed);
+            }
+            finally
+            {
+                Reference.reachabilityFence(this);
+            }
+        }
         return nodes.get(packed);
     }
 
@@ -196,6 +312,19 @@ public final class SeaGraph
      */
     public IntList neighbours(int packed)
     {
+        if (handle != 0)
+        {
+            int[] next;
+            try
+            {
+                next = NativeSeaGraph.graphNeighbours(handle, packed);
+            }
+            finally
+            {
+                Reference.reachabilityFence(this);
+            }
+            return next.length == 0 ? IntLists.emptyList() : IntLists.unmodifiable(IntArrayList.wrap(next));
+        }
         IntList list = neighbours.get(packed);
         return list == null ? IntList.of() : list;
     }
@@ -206,6 +335,23 @@ public final class SeaGraph
      */
     public void forEachNode(IntConsumer action)
     {
+        if (handle != 0)
+        {
+            int[] keys;
+            try
+            {
+                keys = NativeSeaGraph.graphNodes(handle);
+            }
+            finally
+            {
+                Reference.reachabilityFence(this);
+            }
+            for (int node : keys)
+            {
+                action.accept(node);
+            }
+            return;
+        }
         for (int node = nodes.nextSetBit(0); node >= 0; node = nodes.nextSetBit(node + 1))
         {
             action.accept(node);
@@ -218,6 +364,23 @@ public final class SeaGraph
      */
     public void forEachEdge(EdgeConsumer action)
     {
+        if (handle != 0)
+        {
+            int[] ends;
+            try
+            {
+                ends = NativeSeaGraph.graphEdges(handle);
+            }
+            finally
+            {
+                Reference.reachabilityFence(this);
+            }
+            for (int i = 0; i < ends.length; i += 2)
+            {
+                action.accept(ends[i], ends[i + 1]);
+            }
+            return;
+        }
         for (long key : edgeMasks.keySet())
         {
             action.accept((int) (key >>> Integer.SIZE), (int) key);
@@ -241,6 +404,17 @@ public final class SeaGraph
      */
     public int edgeMask(int from, int to)
     {
+        if (handle != 0)
+        {
+            try
+            {
+                return NativeSeaGraph.graphEdgeMask(handle, from, to);
+            }
+            finally
+            {
+                Reference.reachabilityFence(this);
+            }
+        }
         return edgeMasks.getOrDefault(edgeKey(from, to), (short) 0) & 0xFFFF;
     }
 
@@ -274,6 +448,17 @@ public final class SeaGraph
      */
     public int nearestNode(int x, int y, int plane, int maxRadius)
     {
+        if (handle != 0)
+        {
+            try
+            {
+                return NativeSeaGraph.graphNearestNode(handle, x, y, plane, maxRadius);
+            }
+            finally
+            {
+                Reference.reachabilityFence(this);
+            }
+        }
         if (nodes.get(pack(x, y, plane)))
         {
             return pack(x, y, plane);
@@ -316,6 +501,10 @@ public final class SeaGraph
         {
             return List.of(tile(from));
         }
+        if (handle != 0)
+        {
+            return nativePath(from, to, avoided);
+        }
         Int2IntOpenHashMap costs = new Int2IntOpenHashMap();
         costs.defaultReturnValue(Integer.MAX_VALUE);
         Int2IntOpenHashMap parents = new Int2IntOpenHashMap();
@@ -355,6 +544,41 @@ public final class SeaGraph
             }
         }
         return Collections.emptyList();
+    }
+
+    private List<WorldPoint> nativePath(int from, int to, Set<WaterFamily> avoided)
+    {
+        int avoidedMask = 0;
+        for (WaterFamily family : avoided)
+        {
+            if (family.number() >= 1 && family.number() <= Short.SIZE)
+            {
+                avoidedMask |= 1 << (family.number() - 1);
+            }
+        }
+        int[] keys;
+        try
+        {
+            keys = NativeSeaGraph.graphPath(handle, from, to, avoidedMask);
+        }
+        finally
+        {
+            Reference.reachabilityFence(this);
+        }
+        if (keys.length == 0)
+        {
+            return Collections.emptyList();
+        }
+        if (keys.length == 1)
+        {
+            return List.of(tile(keys[0]));
+        }
+        List<WorldPoint> path = new ArrayList<>(keys.length);
+        for (int key : keys)
+        {
+            path.add(tile(key));
+        }
+        return path;
     }
 
     private static List<WorldPoint> unwind(Int2IntOpenHashMap parents, int to)
