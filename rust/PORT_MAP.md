@@ -1,25 +1,32 @@
 # Port map: VitaLite
 
-9 of 61 units have a Rust port; no original changed since it was recorded.
+16 of 71 units have a Rust port; no original changed since it was recorded.
 
 | Stage | Done | Progress |
 | --- | ---: | --- |
-| Ported | 9 of 61 units | `███░░░░░░░░░░░░░░░░░` 15% |
-| Recorded | 9 of 9 ports | `████████████████████` 100% |
-| Matching the original | 9 of 9 ports | `████████████████████` 100% |
-| Gate passed | 9 of 9 ports | `████████████████████` 100% |
+| Ported | 16 of 71 units | `█████░░░░░░░░░░░░░░░` 23% |
+| Recorded | 16 of 16 ports | `████████████████████` 100% |
+| Matching the original | 15 of 16 ports | `███████████████████░` 94% |
+| Gate passed | 15 of 16 ports | `███████████████████░` 94% |
 
-**Next:** `base-api/src/main/java/com/tonic/seams/CacheClientSeam.java` (gate passed): measure the speedup with `rust-anything report rust/cache-client-rs`. 8 more ports have a next step in the table below.
+**Next:** `api/src/main/java/com/tonic/seams/RapidsSeam.java` (recorded): diff it with `rust-anything diff rust/rapids-rs`. 15 more ports have a next step in the table below.
 
 ## Ports
 
 | Unit | Crate | Status | Cases | Last diff | Last gate | Next step |
 | --- | --- | --- | ---: | ---: | --- | --- |
+| [`api/src/main/java/com/tonic/seams/CollisionMapSeam.java`](../api/src/main/java/com/tonic/seams/CollisionMapSeam.java) | [`rust/collision-map-rs`](../rust/collision-map-rs) | gate passed | 622 | 622/622 | passed | measure the speedup with `rust-anything report rust/collision-map-rs` |
+| [`api/src/main/java/com/tonic/seams/ObjectMapSeam.java`](../api/src/main/java/com/tonic/seams/ObjectMapSeam.java) | [`rust/object-map-rs`](../rust/object-map-rs) | gate passed | 1142 | 1142/1142 | passed | measure the speedup with `rust-anything report rust/object-map-rs` |
+| [`api/src/main/java/com/tonic/seams/PathfinderSeam.java`](../api/src/main/java/com/tonic/seams/PathfinderSeam.java) | [`rust/pathfinder-rs`](../rust/pathfinder-rs) | gate passed | 2663 | 2663/2663 | passed | measure the speedup with `rust-anything report rust/pathfinder-rs` |
+| [`api/src/main/java/com/tonic/seams/RapidsSeam.java`](../api/src/main/java/com/tonic/seams/RapidsSeam.java) | [`rust/rapids-rs`](../rust/rapids-rs) | recorded | 10139 | not run | not run | diff it with `rust-anything diff rust/rapids-rs` |
+| [`api/src/main/java/com/tonic/seams/SceneReachSeam.java`](../api/src/main/java/com/tonic/seams/SceneReachSeam.java) | [`rust/scene-reach-rs`](../rust/scene-reach-rs) | gate passed | 9389 | 9389/9389 | passed | measure the speedup with `rust-anything report rust/scene-reach-rs` |
+| [`api/src/main/java/com/tonic/seams/SeaMapSeam.java`](../api/src/main/java/com/tonic/seams/SeaMapSeam.java) | [`rust/sea-map-rs`](../rust/sea-map-rs) | gate passed | 2488 | 2488/2488 | passed | measure the speedup with `rust-anything report rust/sea-map-rs` |
+| [`api/src/main/java/com/tonic/seams/SharedMapFileSeam.java`](../api/src/main/java/com/tonic/seams/SharedMapFileSeam.java) | [`rust/shared-map-file-rs`](../rust/shared-map-file-rs) | gate passed | 1996 | 1996/1996 | passed | measure the speedup with `rust-anything report rust/shared-map-file-rs` |
 | [`base-api/src/main/java/com/tonic/seams/CacheClientSeam.java`](../base-api/src/main/java/com/tonic/seams/CacheClientSeam.java) | [`rust/cache-client-rs`](../rust/cache-client-rs) | gate passed | 584 | 584/584 | passed | measure the speedup with `rust-anything report rust/cache-client-rs` |
 | [`base-api/src/main/java/com/tonic/seams/LogTeeSeam.java`](../base-api/src/main/java/com/tonic/seams/LogTeeSeam.java) | [`rust/log-tee-rs`](../rust/log-tee-rs) | gate passed | 1404 | 1404/1404 | passed | measure the speedup with `rust-anything report rust/log-tee-rs` |
 | [`base-api/src/main/java/com/tonic/seams/OptionsParserSeam.java`](../base-api/src/main/java/com/tonic/seams/OptionsParserSeam.java) | [`rust/options-parser-rs`](../rust/options-parser-rs) | gate passed | 864 | 864/864 | passed | measure the speedup with `rust-anything report rust/options-parser-rs` |
 | [`plugins/src/main/java/com/tonic/seams/TotpSeam.java`](../plugins/src/main/java/com/tonic/seams/TotpSeam.java) | [`rust/totp-rs`](../rust/totp-rs) | gate passed | 721 | 721/721 | passed | measure the speedup with `rust-anything report rust/totp-rs` |
-| [`src/main/java/com/tonic/seams/ArtifactLoaderSeam.java`](../src/main/java/com/tonic/seams/ArtifactLoaderSeam.java) | [`rust/artifact-loader-rs`](../rust/artifact-loader-rs) | gate passed | 682 | 682/682 | passed | measure the speedup with `rust-anything report rust/artifact-loader-rs` |
+| [`src/main/java/com/tonic/seams/ArtifactLoaderSeam.java`](../src/main/java/com/tonic/seams/ArtifactLoaderSeam.java) | [`rust/artifact-loader-rs`](../rust/artifact-loader-rs) | gate passed | 695 | 695/695 | passed | measure the speedup with `rust-anything report rust/artifact-loader-rs` |
 | [`src/main/java/com/tonic/seams/PatchApplierSeam.java`](../src/main/java/com/tonic/seams/PatchApplierSeam.java) | [`rust/patch-applier-rs`](../rust/patch-applier-rs) | gate passed | 2520 | 2520/2520 | passed | measure the speedup with `rust-anything report rust/patch-applier-rs` |
 | [`src/main/java/com/tonic/seams/RLUpdaterSeam.java`](../src/main/java/com/tonic/seams/RLUpdaterSeam.java) | [`rust/bootstrap-updater-rs`](../rust/bootstrap-updater-rs) | gate passed | 1648 | 1648/1648 | passed | measure the speedup with `rust-anything report rust/bootstrap-updater-rs` |
 | [`src/main/java/com/tonic/seams/SignerMapperSeam.java`](../src/main/java/com/tonic/seams/SignerMapperSeam.java) | [`rust/signer-mapper-rs`](../rust/signer-mapper-rs) | gate passed | 293 | 293/293 | passed | measure the speedup with `rust-anything report rust/signer-mapper-rs` |
@@ -32,8 +39,7 @@ In the order `analyze` suggests.
 | Unit | Status | Lines | Exports | Readiness |
 | --- | --- | ---: | ---: | ---: |
 | [`plugins/src/main/java/com/tonic/plugins/profiles/data/`](../plugins/src/main/java/com/tonic/plugins/profiles/data/) | ready | 122 | 3 | 86 |
-| [`base-api/src/main/java/com/tonic/nativebridge/`](../base-api/src/main/java/com/tonic/nativebridge/) | ready | 42 | 4 | 85 |
-| [`api/src/main/java/com/tonic/api/game/reach/`](../api/src/main/java/com/tonic/api/game/reach/) | ready | 509 | 9 | 55 |
+| [`base-api/src/main/java/com/tonic/nativebridge/`](../base-api/src/main/java/com/tonic/nativebridge/) | ready | 92 | 26 | 76 |
 | [`base-api/src/main/java/com/tonic/logging/`](../base-api/src/main/java/com/tonic/logging/) | ready | 230 | 7 | 55 |
 | [`rust/tools/corpus/artifact-loader/`](../rust/tools/corpus/artifact-loader/) | caution | 86 | 1 | 87 |
 | [`src/main/java/com/tonic/bootstrap/beans/`](../src/main/java/com/tonic/bootstrap/beans/) | ready | 74 | 0 | 97 |
@@ -45,6 +51,7 @@ In the order `analyze` suggests.
 | [`src/main/java/com/tonic/injector/annotations/`](../src/main/java/com/tonic/injector/annotations/) | ready | 225 | 0 | 90 |
 | [`api/src/main/java/com/tonic/services/breakhandler/settings/`](../api/src/main/java/com/tonic/services/breakhandler/settings/) | ready | 48 | 0 | 96 |
 | [`base-api/src/main/java/com/tonic/api/`](../base-api/src/main/java/com/tonic/api/) | ready | 176 | 0 | 88 |
+| [`rust/tools/inputs/`](../rust/tools/inputs/) | caution | 78 | 1 | 73 |
 | [`api/src/main/java/com/tonic/api/loadouts/item/restock/`](../api/src/main/java/com/tonic/api/loadouts/item/restock/) | ready | 36 | 0 | 98 |
 | [`rust/tools/corpus/signer-mapper/`](../rust/tools/corpus/signer-mapper/) | caution | 206 | 1 | 57 |
 | [`base-api/src/main/java/com/tonic/services/hotswapper/`](../base-api/src/main/java/com/tonic/services/hotswapper/) | ready | 155 | 0 | 69 |
@@ -60,17 +67,20 @@ In the order `analyze` suggests.
 | [`api/src/main/java/com/tonic/data/runecrafting/`](../api/src/main/java/com/tonic/data/runecrafting/) | caution | 371 | 10 | 58 |
 | [`api/src/main/java/com/tonic/services/breakhandler/`](../api/src/main/java/com/tonic/services/breakhandler/) | ready | 288 | 0 | 61 |
 | [`plugins/src/main/java/com/tonic/plugins/profiles/session/`](../plugins/src/main/java/com/tonic/plugins/profiles/session/) | caution | 599 | 1 | 45 |
+| [`rust/tools/corpus/object-map/`](../rust/tools/corpus/object-map/) | caution | 288 | 1 | 45 |
 | [`api/src/main/java/com/tonic/services/mouse/`](../api/src/main/java/com/tonic/services/mouse/) | caution | 184 | 4 | 49 |
+| [`rust/tools/corpus/collision-map/`](../rust/tools/corpus/collision-map/) | caution | 369 | 1 | 47 |
 | [`base-api/src/main/java/com/tonic/services/ipc/`](../base-api/src/main/java/com/tonic/services/ipc/) | ready | 432 | 0 | 51 |
+| [`api/src/main/java/com/tonic/api/game/reach/`](../api/src/main/java/com/tonic/api/game/reach/) | caution | 561 | 10 | 45 |
 | [`plugins/src/main/java/com/tonic/plugins/profiles/jagex/`](../plugins/src/main/java/com/tonic/plugins/profiles/jagex/) | caution | 466 | 3 | 40 |
 | [`src/main/java/com/tonic/injector/util/expreditor/`](../src/main/java/com/tonic/injector/util/expreditor/) | ready | 653 | 0 | 54 |
-| [`rust/tools/facade-replay/`](../rust/tools/facade-replay/) | caution | 506 | 1 | 24 |
 | [`api/src/main/java/com/tonic/services/hotswapper/`](../api/src/main/java/com/tonic/services/hotswapper/) | caution | 364 | 9 | 27 |
 | [`base-api/src/main/java/com/tonic/services/profiler/visualization/`](../base-api/src/main/java/com/tonic/services/profiler/visualization/) | caution | 411 | 0 | 30 |
 | [`src/main/java/com/tonic/rlmixins/`](../src/main/java/com/tonic/rlmixins/) | caution | 1381 | 51 | 34 |
 | [`base-api/src/main/java/com/tonic/services/profiler/frames/`](../base-api/src/main/java/com/tonic/services/profiler/frames/) | caution | 562 | 12 | 2 |
 | [`api/src/main/java/com/tonic/util/handler/script/`](../api/src/main/java/com/tonic/util/handler/script/) | caution | 837 | 9 | 15 |
 | [`plugins/src/main/java/com/tonic/plugins/breakhandler/`](../plugins/src/main/java/com/tonic/plugins/breakhandler/) | caution | 1008 | 0 | 17 |
+| [`rust/tools/facade-replay/`](../rust/tools/facade-replay/) | caution | 934 | 3 | 0 |
 | [`api/src/main/java/com/tonic/services/hub/`](../api/src/main/java/com/tonic/services/hub/) | caution | 1037 | 12 | 0 |
 | [`api/src/main/java/com/tonic/data/settings/`](../api/src/main/java/com/tonic/data/settings/) | caution | 1486 | 1 | 8 |
 | [`api/src/main/java/com/tonic/ui/`](../api/src/main/java/com/tonic/ui/) | caution | 669 | 16 | 5 |
@@ -78,13 +88,125 @@ In the order `analyze` suggests.
 | [`src/main/java/com/tonic/`](../src/main/java/com/tonic/) | caution | 8503 | 197 | 0 |
 | [`api/src/main/java/com/tonic/services/ground/`](../api/src/main/java/com/tonic/services/ground/) | caution | 10566 | 57 | 0 |
 | [`plugins/src/main/java/com/tonic/plugins/profiles/panel/`](../plugins/src/main/java/com/tonic/plugins/profiles/panel/) | caution | 1004 | 1 | 5 |
-| [`api/src/main/java/com/tonic/api/entities/`](../api/src/main/java/com/tonic/api/entities/) | caution | 48088 | 923 | 0 |
+| [`api/src/main/java/com/tonic/api/entities/`](../api/src/main/java/com/tonic/api/entities/) | caution | 48829 | 933 | 0 |
 | [`api/src/main/java/com/tonic/services/worldselect/`](../api/src/main/java/com/tonic/services/worldselect/) | caution | 2152 | 5 | 0 |
 | [`api/src/main/java/com/tonic/ui/sdn/`](../api/src/main/java/com/tonic/ui/sdn/) | caution | 1182 | 2 | 0 |
 | [`base-api/src/main/java/com/tonic/`](../base-api/src/main/java/com/tonic/) | caution | 17819 | 310 | 0 |
 | [`src/main/java/com/tonic/mixins/`](../src/main/java/com/tonic/mixins/) | caution | 2266 | 36 | 0 |
 
 ## Port details
+
+### `api/src/main/java/com/tonic/seams/CollisionMapSeam.java` in `rust/collision-map-rs`
+
+- **Status:** gate passed
+- **Next step:** measure the speedup with `rust-anything report rust/collision-map-rs`
+- **Source:** [`api/src/main/java/com/tonic/seams/CollisionMapSeam.java`](../api/src/main/java/com/tonic/seams/CollisionMapSeam.java)
+- **Crate:** [`rust/collision-map-rs`](../rust/collision-map-rs), Java (`ffi`): [`src/port.rs`](../rust/collision-map-rs/src/port.rs), [`cases.jsonl`](../rust/collision-map-rs/cases.jsonl), [`rust-anything.json`](../rust/collision-map-rs/rust-anything.json)
+- **Recording:** 622 cases, 4.8 MB
+- **Original:** unchanged
+- **Last diff:** 622/622 cases match, 2026-12-13
+- **Last gate:** passed, 622/622 cases match, 2026-12-13
+- **Speed:** not measured (`rust-anything report` measures it)
+- **In Rust:** `probeFile`, `probeBytes`, `nearest`
+- **Kept in the original:** -
+- **Switched on:** `enable` does not switch a Java `ffi` crate
+- **Last change:** none
+
+### `api/src/main/java/com/tonic/seams/ObjectMapSeam.java` in `rust/object-map-rs`
+
+- **Status:** gate passed
+- **Next step:** measure the speedup with `rust-anything report rust/object-map-rs`
+- **Source:** [`api/src/main/java/com/tonic/seams/ObjectMapSeam.java`](../api/src/main/java/com/tonic/seams/ObjectMapSeam.java)
+- **Crate:** [`rust/object-map-rs`](../rust/object-map-rs), Java (`ffi`): [`src/port.rs`](../rust/object-map-rs/src/port.rs), [`cases.jsonl`](../rust/object-map-rs/cases.jsonl), [`rust-anything.json`](../rust/object-map-rs/rust-anything.json)
+- **Recording:** 1142 cases, 7.5 MB
+- **Original:** unchanged
+- **Last diff:** 1142/1142 cases match, 2026-12-13
+- **Last gate:** passed, 1142/1142 cases match, 2026-12-13
+- **Speed:** not measured (`rust-anything report` measures it)
+- **In Rust:** `probeFile`, `probeBytes`, `openPayload`
+- **Kept in the original:** -
+- **Switched on:** `enable` does not switch a Java `ffi` crate
+- **Last change:** none
+
+### `api/src/main/java/com/tonic/seams/PathfinderSeam.java` in `rust/pathfinder-rs`
+
+- **Status:** gate passed
+- **Next step:** measure the speedup with `rust-anything report rust/pathfinder-rs`
+- **Source:** [`api/src/main/java/com/tonic/seams/PathfinderSeam.java`](../api/src/main/java/com/tonic/seams/PathfinderSeam.java)
+- **Crate:** [`rust/pathfinder-rs`](../rust/pathfinder-rs), Java (`ffi`): [`src/port.rs`](../rust/pathfinder-rs/src/port.rs), [`cases.jsonl`](../rust/pathfinder-rs/cases.jsonl), [`rust-anything.json`](../rust/pathfinder-rs/rust-anything.json)
+- **Recording:** 2663 cases, 7.9 MB
+- **Original:** unchanged
+- **Last diff:** 2663/2663 cases match, 2026-12-13
+- **Last gate:** passed, 2663/2663 cases match, 2026-12-13
+- **Speed:** not measured (`rust-anything report` measures it)
+- **In Rust:** `find`, `boundedReach`
+- **Kept in the original:** -
+- **Switched on:** `enable` does not switch a Java `ffi` crate
+- **Last change:** none
+
+### `api/src/main/java/com/tonic/seams/RapidsSeam.java` in `rust/rapids-rs`
+
+- **Status:** recorded
+- **Next step:** diff it with `rust-anything diff rust/rapids-rs`
+- **Source:** [`api/src/main/java/com/tonic/seams/RapidsSeam.java`](../api/src/main/java/com/tonic/seams/RapidsSeam.java)
+- **Crate:** [`rust/rapids-rs`](../rust/rapids-rs), Java (`ffi`): [`src/port.rs`](../rust/rapids-rs/src/port.rs), [`cases.jsonl`](../rust/rapids-rs/cases.jsonl), [`rust-anything.json`](../rust/rapids-rs/rust-anything.json)
+- **Recording:** 10139 cases, 6.6 MB
+- **Original:** unchanged
+- **Last diff:** not run
+- **Last gate:** not run
+- **Speed:** not measured (`rust-anything report` measures it)
+- **In Rust:** `parseTsv`, `parseTsvUtf8`, `lookup`, `entered`, `enteredPacked`, `boostNext`
+- **Kept in the original:** -
+- **Switched on:** `enable` does not switch a Java `ffi` crate
+- **Last change:** none
+
+### `api/src/main/java/com/tonic/seams/SceneReachSeam.java` in `rust/scene-reach-rs`
+
+- **Status:** gate passed
+- **Next step:** measure the speedup with `rust-anything report rust/scene-reach-rs`
+- **Source:** [`api/src/main/java/com/tonic/seams/SceneReachSeam.java`](../api/src/main/java/com/tonic/seams/SceneReachSeam.java)
+- **Crate:** [`rust/scene-reach-rs`](../rust/scene-reach-rs), Java (`ffi`): [`src/port.rs`](../rust/scene-reach-rs/src/port.rs), [`cases.jsonl`](../rust/scene-reach-rs/cases.jsonl), [`rust-anything.json`](../rust/scene-reach-rs/rust-anything.json)
+- **Recording:** 9389 cases, 6.4 MB
+- **Original:** unchanged
+- **Last diff:** 9389/9389 cases match, 2026-12-13
+- **Last gate:** passed, 9389/9389 cases match, 2026-12-13
+- **Speed:** not measured (`rust-anything report` measures it)
+- **In Rust:** `flood`, `walkDistances`, `strategicPath`
+- **Kept in the original:** -
+- **Switched on:** `enable` does not switch a Java `ffi` crate
+- **Last change:** none
+
+### `api/src/main/java/com/tonic/seams/SeaMapSeam.java` in `rust/sea-map-rs`
+
+- **Status:** gate passed
+- **Next step:** measure the speedup with `rust-anything report rust/sea-map-rs`
+- **Source:** [`api/src/main/java/com/tonic/seams/SeaMapSeam.java`](../api/src/main/java/com/tonic/seams/SeaMapSeam.java)
+- **Crate:** [`rust/sea-map-rs`](../rust/sea-map-rs), Java (`ffi`): [`src/port.rs`](../rust/sea-map-rs/src/port.rs), [`cases.jsonl`](../rust/sea-map-rs/cases.jsonl), [`rust-anything.json`](../rust/sea-map-rs/rust-anything.json)
+- **Recording:** 2488 cases, 9.1 MB
+- **Original:** unchanged
+- **Last diff:** 2488/2488 cases match, 2026-12-13
+- **Last gate:** passed, 2488/2488 cases match, 2026-12-13
+- **Speed:** not measured (`rust-anything report` measures it)
+- **In Rust:** `probe`, `loadErrors`
+- **Kept in the original:** -
+- **Switched on:** `enable` does not switch a Java `ffi` crate
+- **Last change:** none
+
+### `api/src/main/java/com/tonic/seams/SharedMapFileSeam.java` in `rust/shared-map-file-rs`
+
+- **Status:** gate passed
+- **Next step:** measure the speedup with `rust-anything report rust/shared-map-file-rs`
+- **Source:** [`api/src/main/java/com/tonic/seams/SharedMapFileSeam.java`](../api/src/main/java/com/tonic/seams/SharedMapFileSeam.java)
+- **Crate:** [`rust/shared-map-file-rs`](../rust/shared-map-file-rs), Java (`ffi`): [`src/port.rs`](../rust/shared-map-file-rs/src/port.rs), [`cases.jsonl`](../rust/shared-map-file-rs/cases.jsonl), [`rust-anything.json`](../rust/shared-map-file-rs/rust-anything.json)
+- **Recording:** 1996 cases, 1.8 MB
+- **Original:** unchanged
+- **Last diff:** 1996/1996 cases match, 2026-12-13
+- **Last gate:** passed, 1996/1996 cases match, 2026-12-13
+- **Speed:** not measured (`rust-anything report` measures it)
+- **In Rust:** `keyFromBytes`, `openInfo`, `sweep`
+- **Kept in the original:** -
+- **Switched on:** `enable` does not switch a Java `ffi` crate
+- **Last change:** none
 
 ### `base-api/src/main/java/com/tonic/seams/CacheClientSeam.java` in `rust/cache-client-rs`
 
@@ -156,10 +278,10 @@ In the order `analyze` suggests.
 - **Next step:** measure the speedup with `rust-anything report rust/artifact-loader-rs`
 - **Source:** [`src/main/java/com/tonic/seams/ArtifactLoaderSeam.java`](../src/main/java/com/tonic/seams/ArtifactLoaderSeam.java)
 - **Crate:** [`rust/artifact-loader-rs`](../rust/artifact-loader-rs), Java (`ffi`): [`src/port.rs`](../rust/artifact-loader-rs/src/port.rs), [`cases.jsonl`](../rust/artifact-loader-rs/cases.jsonl), [`rust-anything.json`](../rust/artifact-loader-rs/rust-anything.json)
-- **Recording:** 682 cases, 4.4 MB
+- **Recording:** 695 cases, 4.5 MB
 - **Original:** unchanged
-- **Last diff:** 682/682 cases match, 2026-12-13
-- **Last gate:** passed, 682/682 cases match, 2026-12-13
+- **Last diff:** 695/695 cases match, 2026-12-13
+- **Last gate:** passed, 695/695 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `loadScenario`
 - **Kept in the original:** -
