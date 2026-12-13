@@ -43,37 +43,74 @@ public class RLUpdater
 
     public static void run() throws IOException, InterruptedException, NoSuchAlgorithmException
     {
-        properties = new HashMap<>(); //Properties.fetch();
-        properties.put("runelite.launcher.version", LauncherVersionUtil.getLauncherVersion());
+        runFor(
+                REPOSITORY_DIR.toString(),
+                LauncherVersionUtil.getLauncherVersion(),
+                Static.getCliArgs().getTargetBootstrap(),
+                System.getProperty("os.name"),
+                System.getProperty("os.arch"),
+                "https://static.runelite.net/bootstrap.json"
+        );
+    }
 
-        httpClient = HttpClient.newBuilder()
+    public static boolean runFor(
+            String repoDirPath,
+            String launcherVersion,
+            String forcedVersion,
+            String osName,
+            String osArch,
+            String bootstrapUrl
+    ) throws IOException, InterruptedException, NoSuchAlgorithmException
+    {
+        Path repoDir = Path.of(repoDirPath);
+        HttpClient client = HttpClient.newBuilder()
                 .followRedirects(HttpClient.Redirect.ALWAYS)
                 .connectTimeout(CONNECT_TIMEOUT)
                 .build();
 
         Bootstrap bootstrap;
         try {
-            bootstrap = fetchBootstrap();
+            HttpRequest bootstrapReq = HttpRequest.newBuilder()
+                    .uri(URI.create(bootstrapUrl))
+                    .header("User-Agent", "RuneLite/" + launcherVersion)
+                    .timeout(REQUEST_TIMEOUT)
+                    .GET()
+                    .build();
+            HttpResponse<String> bootstrapRes = client.send(bootstrapReq, HttpResponse.BodyHandlers.ofString());
+            if (bootstrapRes.statusCode() != 200) {
+                throw new IOException("Failed to fetch bootstrap JSON (status=" + bootstrapRes.statusCode() + ")");
+            }
+            bootstrap = new Gson().fromJson(bootstrapRes.body(), Bootstrap.class);
         } catch (IOException e) {
-            if (!hasJars()) {
+            if (!hasJarsAt(repoDirPath)) {
                 throw e;
             }
             System.err.println("Warning: Could not check RuneLite for updates (" + e + "). Starting with the files already downloaded.");
-            return;
+            return false;
         }
 
-        if (!Files.exists(REPOSITORY_DIR)) {
-            Files.createDirectories(REPOSITORY_DIR);
+        if (!Files.exists(repoDir)) {
+            Files.createDirectories(repoDir);
         }
-
         String version = bootstrap.getVersion();
-        String forcedVersion = Static.getCliArgs().getTargetBootstrap();
         String target = forcedVersion != null && !forcedVersion.isEmpty() ? forcedVersion : version;
 
         Map<String, Artifact> expected = new HashMap<>();
         for (Artifact art : bootstrap.getArtifacts()) {
-            if (!platformMatches(art)) {
-                continue;
+            Platform[] plats = art.getPlatform();
+            if (plats != null && plats.length > 0) {
+                String curOs = normalizeOS(osName);
+                String curArch = normalizeArch(osArch);
+                boolean ok = false;
+                for (Platform p : plats) {
+                    boolean osOk = p.getName() == null || p.getName().equalsIgnoreCase(curOs);
+                    boolean archOk = p.getArch() == null || p.getArch().equalsIgnoreCase(curArch);
+                    if (osOk && archOk) {
+                        ok = true;
+                        break;
+                    }
+                }
+                if (!ok) continue;
             }
             Artifact wanted = new Artifact();
             wanted.setName(retarget(art.getName(), version, target));
@@ -84,31 +121,44 @@ public class RLUpdater
 
         boolean updated = false;
         List<Path> files;
-        try (Stream<Path> listing = Files.list(REPOSITORY_DIR))
+        try (Stream<Path> listing = Files.list(repoDir))
         {
             files = listing.collect(Collectors.toList());
         }
         for (Path file : files)
         {
             Artifact art = expected.get(file.getFileName().toString());
-            if (art == null || (art.getHash() != null && !art.getHash().equalsIgnoreCase(HashUtil.computeSha256(file))))
+            if (art == null || (art.getHash() != null && !art.getHash().equalsIgnoreCase(HashUtil.computeSha256Path(file.toString()))))
             {
-                delete(file);
+                deleteFile(file.toString());
                 updated = true;
             }
         }
 
         for (Artifact art : expected.values()) {
-            Path localFile = REPOSITORY_DIR.resolve(art.getName());
+            Path localFile = repoDir.resolve(art.getName());
             if (Files.exists(localFile)) {
                 continue;
             }
 
             System.out.println("Downloading " + art.getName());
-            Path part = REPOSITORY_DIR.resolve(art.getName() + ".part");
-            downloadFile(art.getPath(), part);
+            Path part = repoDir.resolve(art.getName() + ".part");
+            HttpRequest dlReq = HttpRequest.newBuilder()
+                    .uri(URI.create(art.getPath()))
+                    .header("User-Agent", "RuneLite/" + launcherVersion)
+                    .timeout(REQUEST_TIMEOUT)
+                    .GET()
+                    .build();
+            HttpResponse<InputStream> dlRes = client.send(dlReq, HttpResponse.BodyHandlers.ofInputStream());
+            if (dlRes.statusCode() != 200) {
+                throw new IOException("Failed to download " + art.getPath() + " (status=" + dlRes.statusCode() + ")");
+            }
+            try (InputStream in = dlRes.body();
+                 OutputStream out = Files.newOutputStream(part)) {
+                in.transferTo(out);
+            }
 
-            String downloadedHash = HashUtil.computeSha256(part);
+            String downloadedHash = HashUtil.computeSha256Path(part.toString());
             if (art.getHash() != null && !downloadedHash.equalsIgnoreCase(art.getHash())) {
                 Files.delete(part);
                 throw new IOException("Hash mismatch for " + art.getName()
@@ -120,45 +170,29 @@ public class RLUpdater
         }
 
         System.out.println(updated ? "Repository updated to RuneLite " + target + "!" : "Repository is up to date!");
+        return updated;
     }
 
-    private static Bootstrap fetchBootstrap() throws IOException, InterruptedException
+    private static boolean hasJarsAt(String repoDirPath) throws IOException
     {
-        HttpRequest bootstrapReq = HttpRequest.newBuilder()
-                .uri(URI.create("https://static.runelite.net/bootstrap.json"))
-                .header("User-Agent", "RuneLite/" + properties.get("runelite.launcher.version"))
-                .timeout(REQUEST_TIMEOUT)
-                .GET()
-                .build();
-
-        HttpResponse<String> bootstrapRes = httpClient.send(bootstrapReq,
-                HttpResponse.BodyHandlers.ofString());
-
-        if (bootstrapRes.statusCode() != 200) {
-            throw new IOException("Failed to fetch bootstrap JSON (status=" + bootstrapRes.statusCode() + ")");
-        }
-
-        return new Gson().fromJson(bootstrapRes.body(), Bootstrap.class);
-    }
-
-    private static boolean hasJars() throws IOException
-    {
-        if (!Files.isDirectory(REPOSITORY_DIR)) {
+        Path repoDir = Path.of(repoDirPath);
+        if (!Files.isDirectory(repoDir)) {
             return false;
         }
-        try (Stream<Path> listing = Files.list(REPOSITORY_DIR))
+        try (Stream<Path> listing = Files.list(repoDir))
         {
             return listing.anyMatch(file -> file.getFileName().toString().endsWith(".jar"));
         }
     }
 
-    private static String retarget(String text, String version, String target)
+    public static String retarget(String text, String version, String target)
     {
         return text.replaceAll("(?<=[-/])" + Pattern.quote(version) + "(?=[-./])", Matcher.quoteReplacement(target));
     }
 
-    private static void delete(Path file) throws IOException
+    private static void deleteFile(String filePath) throws IOException
     {
+        Path file = Path.of(filePath);
         try
         {
             Files.delete(file);
@@ -170,9 +204,10 @@ public class RLUpdater
         }
     }
 
-    private static void downloadFile(String url, Path destination)
+    private static void downloadFileTo(String url, String destinationPath)
             throws IOException, InterruptedException
     {
+        Path destination = Path.of(destinationPath);
         HttpRequest req = HttpRequest.newBuilder()
                 .uri(URI.create(url))
                 .header("User-Agent", "RuneLite/" + properties.get("runelite.launcher.version"))
@@ -194,9 +229,9 @@ public class RLUpdater
         }
     }
 
-    private static String getCurrentOS()
+    public static String normalizeOS(String rawOsName)
     {
-        String osName = System.getProperty("os.name").toLowerCase();
+        String osName = rawOsName.toLowerCase();
         if (osName.contains("win")) {
             return "win";
         } else if (osName.contains("mac")) {
@@ -207,9 +242,9 @@ public class RLUpdater
         return "unknown";
     }
 
-    private static String getCurrentArch()
+    public static String normalizeArch(String rawOsArch)
     {
-        String osArch = System.getProperty("os.arch").toLowerCase();
+        String osArch = rawOsArch.toLowerCase();
         if (osArch.contains("amd64") || osArch.contains("x86_64")) {
             return "x64";
         } else if (osArch.contains("x86")) {
@@ -220,28 +255,23 @@ public class RLUpdater
         return "unknown";
     }
 
-    private static boolean platformMatches(Artifact artifact)
+    public static boolean platformMatchesJson(String osName, String osArch, String platformsJson)
     {
-        Platform[] platforms = artifact.getPlatform();
-
-        // If no platform restrictions, artifact applies to all platforms
+        Platform[] platforms = "NULL".equals(platformsJson)
+                ? null
+                : new Gson().fromJson(platformsJson, Platform[].class);
         if (platforms == null || platforms.length == 0) {
             return true;
         }
-
-        String currentOS = getCurrentOS();
-        String currentArch = getCurrentArch();
-
-        // Check if any platform restriction matches current platform
+        String currentOS = normalizeOS(osName);
+        String currentArch = normalizeArch(osArch);
         for (Platform platform : platforms) {
             boolean osMatches = platform.getName() == null || platform.getName().equalsIgnoreCase(currentOS);
             boolean archMatches = platform.getArch() == null || platform.getArch().equalsIgnoreCase(currentArch);
-
             if (osMatches && archMatches) {
                 return true;
             }
         }
-
         return false;
     }
 }
