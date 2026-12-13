@@ -1,0 +1,77 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "api/src/main/java/com/tonic/seams/SeaPlannerSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "sea-planner-rs",
+  "exports": [
+    {
+      "name": "plan",
+      "file": "api/src/main/java/com/tonic/seams/SeaPlannerSeam.java",
+      "line": 104,
+      "params": [
+        {
+          "name": "scenarioJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SeaPlannerSeam.plan(String scenarioJson)"
+    },
+    {
+      "name": "clearOf",
+      "file": "api/src/main/java/com/tonic/seams/SeaPlannerSeam.java",
+      "line": 125,
+      "params": [
+        {
+          "name": "scenarioJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SeaPlannerSeam.clearOf(String scenarioJson)"
+    },
+    {
+      "name": "hull",
+      "file": "api/src/main/java/com/tonic/seams/SeaPlannerSeam.java",
+      "line": 148,
+      "params": [
+        {
+          "name": "scenarioJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SeaPlannerSeam.hull(String scenarioJson)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

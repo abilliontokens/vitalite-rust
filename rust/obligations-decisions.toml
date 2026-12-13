@@ -102,3 +102,10 @@ unit = "api/src/main/java/com/tonic/seams/RapidsSeam.java"
 max = 5.6
 date = "2026-12-13"
 reason = "port of Rapids.java, RapidsBoost.java, SeaRapids.java (382 code lines); the bridged file is a 215-line seam"
+
+[[size]]
+adr = "ADR-017"
+unit = "api/src/main/java/com/tonic/seams/SeaPlannerSeam.java"
+max = 15.4
+date = "2026-12-13"
+reason = "port of SeaPlanner.java, SeaGrid.java, SeaRoute.java, BoatHull.java, HullRule.java, BoatProfile.java, BoatKinematics.java, BoatPose.java, Compass.java, SeaArea.java, FetidWaters.java, WaterFamily.java, Rapids.java, RapidsBoost.java (3863 code lines); the bridged file is a 759-line seam"
