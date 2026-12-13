@@ -871,8 +871,6 @@ struct Search<'a, S: SeaLookup> {
     cost: i32,
     start_heuristic: i32,
     weight: f64,
-    /// A Java exception the search has met where it goes on to the end of what it is doing.
-    fault: Option<JavaError>,
     /// A division by zero the heuristic met (a profile whose speed bound wraps to zero).
     zero_divide: Cell<bool>,
 }
@@ -960,7 +958,6 @@ impl<'a, S: SeaLookup> Search<'a, S> {
             } else {
                 POOLED_WEIGHT
             },
-            fault: None,
             zero_divide: Cell::new(false),
         };
         for target in objectives {
@@ -1013,10 +1010,7 @@ impl<'a, S: SeaLookup> Search<'a, S> {
     }
 
     /// What the search has met that Java would have thrown.
-    fn pending(&mut self) -> Result<(), JavaError> {
-        if let Some(error) = self.fault.take() {
-            return Err(error);
-        }
+    fn pending(&self) -> Result<(), JavaError> {
         if self.zero_divide.get() {
             return Err(JavaError::new("java.lang.ArithmeticException", "/ by zero"));
         }
@@ -1117,8 +1111,7 @@ impl<'a, S: SeaLookup> Search<'a, S> {
             self.hull
                 .offences(&self.grid, start.0, start.1, start.2, &self.state.rule);
         self.pinned = start_offences > 0;
-        let reachable = self.goal_reachable(false);
-        self.pending()?;
+        let reachable = self.goal_reachable(false)?;
         if !reachable {
             self.unreachable = true;
             if !self.anytime {
@@ -1154,8 +1147,10 @@ impl<'a, S: SeaLookup> Search<'a, S> {
             }
             let node = self.open.dequeue() as i32;
             self.polls += 1;
-            if self.polls == SURE_FLOOD_AFTER_POLLS && !self.anytime && !self.goal_reachable(true) {
-                self.pending()?;
+            if self.polls == SURE_FLOOD_AFTER_POLLS
+                && !self.anytime
+                && !self.goal_reachable(true)?
+            {
                 return Ok(None);
             }
             if self.nodes.closed[node as usize] {
@@ -1233,11 +1228,11 @@ impl<'a, S: SeaLookup> Search<'a, S> {
                         boost,
                         fouling,
                         turn_cost + contact_cost,
-                    );
+                    )?;
                 }
             }
             if self.grounded.get(&node).copied().unwrap_or(0) > 0 {
-                self.hold_on_the_ground(node, current, cost, heading, mode, boost, fouling);
+                self.hold_on_the_ground(node, current, cost, heading, mode, boost, fouling)?;
             }
             let next_modes: &[usize] = if held || full && !boxed_in && !manoeuvring {
                 &[]
@@ -1275,10 +1270,10 @@ impl<'a, S: SeaLookup> Search<'a, S> {
                         boost,
                         fouling,
                         turn_cost + CLICK_COST + contact_cost,
-                    );
+                    )?;
                 }
             }
-            if self.fault.is_some() || self.zero_divide.get() {
+            if self.zero_divide.get() {
                 self.pending()?;
             }
         }
@@ -1289,7 +1284,7 @@ impl<'a, S: SeaLookup> Search<'a, S> {
 
     /// Whether any tile the route may end on can be reached; `surely` tries every pose on a tile rather than the step's
     /// heading.
-    fn goal_reachable(&mut self, surely: bool) -> bool {
+    fn goal_reachable(&mut self, surely: bool) -> Result<bool, JavaError> {
         if surely {
             self.flooded.fill(false);
         }
@@ -1298,12 +1293,9 @@ impl<'a, S: SeaLookup> Search<'a, S> {
             i64::from(self.goal_distance(self.start_x, self.start_y)),
             tile_key(self.start_x, self.start_y) as i32,
         ));
-        let start_slot = self.slot(self.start_x, self.start_y);
+        let start_slot = self.slot(self.start_x, self.start_y)?;
         self.flooded[start_slot as usize] = true;
         while !queue.is_empty() {
-            if self.fault.is_some() {
-                return false;
-            }
             let key = queue.dequeue() as i32;
             let x = key & COORDINATE_MASK;
             let y = ((key as u32) >> COORDINATE_BITS) as i32 & COORDINATE_MASK;
@@ -1314,7 +1306,7 @@ impl<'a, S: SeaLookup> Search<'a, S> {
                 .max(y.wrapping_sub(goal.1).wrapping_abs())
                 <= reached
             {
-                return true;
+                return Ok(true);
             }
             for dx in -TICK_REACH..=TICK_REACH {
                 for dy in -TICK_REACH..=TICK_REACH {
@@ -1323,7 +1315,7 @@ impl<'a, S: SeaLookup> Search<'a, S> {
                     if self.tile_cost(next_x, next_y) == IMPASSABLE {
                         continue;
                     }
-                    let slot = self.slot(next_x, next_y);
+                    let slot = self.slot(next_x, next_y)?;
                     if self.flooded[slot as usize] {
                         continue;
                     }
@@ -1351,7 +1343,7 @@ impl<'a, S: SeaLookup> Search<'a, S> {
                 }
             }
         }
-        false
+        Ok(false)
     }
 
     /// Whether a tile lies within the hull's reach of a start the hull does not fit at, where the flood may pass as a
@@ -1403,17 +1395,17 @@ impl<'a, S: SeaLookup> Search<'a, S> {
     }
 
     /// The slot of a tile's own tables, given when none is yet.
-    fn slot(&mut self, tile_x: i32, tile_y: i32) -> i32 {
+    fn slot(&mut self, tile_x: i32, tile_y: i32) -> Result<i32, JavaError> {
         let known = self.grid.slot(tile_x, tile_y);
         if known != NO_SLOT {
-            return known;
+            return Ok(known);
         }
         let slot = self.slots;
+        if slot.wrapping_mul(self.bests_per_tile) >= self.bests_cap {
+            self.grow_tables()?;
+        }
         self.slots = self.slots.wrapping_add(1);
         self.grid.set_slot(tile_x, tile_y, slot);
-        if slot.wrapping_mul(self.bests_per_tile) >= self.bests_cap {
-            self.grow_tables();
-        }
         let rows = slot as usize + 1;
         if self.bests.len() < rows * self.bests_per_tile as usize {
             self.bests
@@ -1426,44 +1418,35 @@ impl<'a, S: SeaLookup> Search<'a, S> {
         if self.flooded.len() < rows {
             self.flooded.resize(rows, false);
         }
-        slot
+        Ok(slot)
     }
 
     /// The tables of the tiles double each time the slots reach their end, as Java's arrays do: here the capacity is
     /// counted and the memory taken as it is needed, but the `int` that doubling overflows is the same, and the table of
     /// the best costs ends in the `OutOfMemoryError` of a JVM that cannot hold it (`MOST_BESTS`).
-    fn grow_tables(&mut self) {
-        let grown = self.bests_cap.wrapping_mul(2);
-        if grown < 0 {
-            self.fail(negative_array(grown));
-            return;
+    fn grow_tables(&mut self) -> Result<(), JavaError> {
+        let bests_grown = self.bests_cap.wrapping_mul(2);
+        if bests_grown < 0 {
+            return Err(negative_array(bests_grown));
         }
-        if grown >= MOST_BESTS {
-            self.fail(JavaError::new(
+        if bests_grown >= MOST_BESTS {
+            return Err(JavaError::new(
                 "java.lang.OutOfMemoryError",
                 "Java heap space",
             ));
-            return;
         }
-        self.bests_cap = grown;
-        let grown = self.fits_cap.wrapping_mul(2);
-        if grown < 0 {
-            self.fail(negative_array(grown));
-            return;
+        let fits_grown = self.fits_cap.wrapping_mul(2);
+        if fits_grown < 0 {
+            return Err(negative_array(fits_grown));
         }
-        self.fits_cap = grown;
-        let grown = self.flooded_cap.wrapping_mul(2);
-        if grown < 0 {
-            self.fail(negative_array(grown));
-            return;
+        let flooded_grown = self.flooded_cap.wrapping_mul(2);
+        if flooded_grown < 0 {
+            return Err(negative_array(flooded_grown));
         }
-        self.flooded_cap = grown;
-    }
-
-    fn fail(&mut self, error: JavaError) {
-        if self.fault.is_none() {
-            self.fault = Some(error);
-        }
+        self.bests_cap = bests_grown;
+        self.fits_cap = fits_grown;
+        self.flooded_cap = flooded_grown;
+        Ok(())
     }
 
     /// The node for a state, made when none is yet.
@@ -1492,7 +1475,7 @@ impl<'a, S: SeaLookup> Search<'a, S> {
         boost: i32,
         fouling: i32,
         action_cost: i32,
-    ) -> bool {
+    ) -> Result<bool, JavaError> {
         self.expansions = self.expansions.wrapping_add(1);
         let speed = self.state.speeds[speed_index];
         let angle = bearing_of(heading);
@@ -1530,16 +1513,16 @@ impl<'a, S: SeaLookup> Search<'a, S> {
             within_last,
         );
         if key == current {
-            return true;
+            return Ok(true);
         }
         let tile_x = fine_x >> TILE_SHIFT;
         let tile_y = fine_y >> TILE_SHIFT;
         let tile_cost = self.tile_cost(tile_x, tile_y);
         if tile_cost == IMPASSABLE {
-            return match self.index.get(&key) {
+            return Ok(match self.index.get(&key) {
                 Some(&closed) => self.nodes.closed[closed as usize],
                 None => false,
-            };
+            });
         }
         let per_tick = TICK_COST
             * CLEARANCE_MULTIPLIER[self.grid.clearance(tile_x, tile_y) as usize]
@@ -1559,7 +1542,7 @@ impl<'a, S: SeaLookup> Search<'a, S> {
             .wrapping_add(per_tick)
             .wrapping_add(tile_cost)
             .wrapping_add(action_cost);
-        let slot = self.slot(tile_x, tile_y);
+        let slot = self.slot(tile_x, tile_y)?;
         let best_index = (slot.wrapping_mul(self.bests_per_tile)
             + (objective as i32 * POINTS + heading) * self.state.speeds.len() as i32
             + speed_index as i32) as usize;
@@ -1572,13 +1555,13 @@ impl<'a, S: SeaLookup> Search<'a, S> {
                         .wrapping_mul(self.slack_scale),
                 )
         {
-            return true;
+            return Ok(true);
         }
         let known = self.index.get(&key).copied().unwrap_or(NO_NODE);
         if known != NO_NODE
             && (self.nodes.closed[known as usize] || tentative >= self.nodes.costs[known as usize])
         {
-            return true;
+            return Ok(true);
         }
         let depth = self.nodes.depths[from as usize];
         let struck = self
@@ -1586,17 +1569,17 @@ impl<'a, S: SeaLookup> Search<'a, S> {
             .as_ref()
             .is_some_and(|barriers| barriers.struck(fine_x, fine_y, angle, depth.wrapping_add(1)));
         if struck {
-            return false;
+            return Ok(false);
         }
         let mut offences = 0;
         if !self.fits(slot, fine_x, fine_y, heading, angle) {
             offences = self.offences_off_the_ground(from, fine_x, fine_y, angle, mode_index);
             if offences < 0 {
-                return false;
+                return Ok(false);
             }
             tentative = tentative.wrapping_add(offences.wrapping_mul(GROUNDED_CELL_COST));
             if known != NO_NODE && tentative >= self.nodes.costs[known as usize] {
-                return true;
+                return Ok(true);
             }
         }
         let node = if known == NO_NODE {
@@ -1625,13 +1608,16 @@ impl<'a, S: SeaLookup> Search<'a, S> {
             self.bests[best_index] = tentative;
         }
         let heuristic = self.heuristic(fine_x, fine_y, objective);
+        if self.zero_divide.get() {
+            self.pending()?;
+        }
         self.open.enqueue(entry(
             (f64::from(tentative) + self.weight * heuristic as f64) as i64,
             node,
         ));
         self.pushes = self.pushes.wrapping_add(1);
         self.peak_open = self.peak_open.max(self.open.size() as i32);
-        true
+        Ok(true)
     }
 
     /// Tries the moves of a boat held on the ground under sail.
@@ -1645,7 +1631,7 @@ impl<'a, S: SeaLookup> Search<'a, S> {
         mode: usize,
         boost: i32,
         fouling: i32,
-    ) {
+    ) -> Result<(), JavaError> {
         for &next_mode in REACHABLE[mode] {
             if !sails_set(next_mode) {
                 continue;
@@ -1663,10 +1649,11 @@ impl<'a, S: SeaLookup> Search<'a, S> {
                         boost,
                         fouling,
                         turn_cost + if next_mode == mode { 0 } else { CLICK_COST },
-                    );
+                    )?;
                 }
             }
         }
+        Ok(())
     }
 
     /// Counts how many hull cells lie in the way at a pose that does not fit, where the move to it takes a boat lying

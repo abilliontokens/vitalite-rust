@@ -17,7 +17,7 @@
 //! Known differences from the Java original, none of which a recorded case sees: `WaterFamily.of` throws for the
 //! families 14 and 15 that no tile of the real map has, and here only the early check of an objective's tile does; a
 //! `Search` whose table of best costs would pass 2^30 entries (Java's heap decides where it gives up, with an
-//! `OutOfMemoryError`) ends in the same error here at that size; a profile whose ramp is above 2^30 never finishes
+//! `OutOfMemoryError`) ends in the same error here at that size; a profile whose ramp is 2^30 or more never finishes
 //! listing its speeds in Java.
 
 #![forbid(unsafe_code)]
