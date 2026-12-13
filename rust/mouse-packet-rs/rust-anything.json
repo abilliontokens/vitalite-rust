@@ -1,0 +1,112 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "base-api/src/main/java/com/tonic/seams/MousePacketSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "mouse-packet-rs",
+  "exports": [
+    {
+      "name": "encodeFrames",
+      "file": "base-api/src/main/java/com/tonic/seams/MousePacketSeam.java",
+      "line": 47,
+      "params": [
+        {
+          "name": "xs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "ys",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "ts",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "long[]"
+        },
+        {
+          "name": "frameStarts",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.MousePacketSeam.encodeFrames(int[] xs, int[] ys, long[] ts, int[] frameStarts)"
+    },
+    {
+      "name": "decodeMouse",
+      "file": "base-api/src/main/java/com/tonic/seams/MousePacketSeam.java",
+      "line": 94,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "byte[]"
+        },
+        {
+          "name": "startOffset",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.MousePacketSeam.decodeMouse(byte[] payload, int startOffset)"
+    },
+    {
+      "name": "testMouse",
+      "file": "base-api/src/main/java/com/tonic/seams/MousePacketSeam.java",
+      "line": 132,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "byte[]"
+        },
+        {
+          "name": "startOffset",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.MousePacketSeam.testMouse(byte[] payload, int startOffset)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

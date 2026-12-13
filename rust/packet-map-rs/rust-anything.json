@@ -1,0 +1,133 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "base-api/src/main/java/com/tonic/seams/PacketMapSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "packet-map-rs",
+  "exports": [
+    {
+      "name": "createBuffer",
+      "file": "base-api/src/main/java/com/tonic/seams/PacketMapSeam.java",
+      "line": 61,
+      "params": [
+        {
+          "name": "packetName",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "clientVersion",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "argNames",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "String[]"
+        },
+        {
+          "name": "argKinds",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "String[]"
+        },
+        {
+          "name": "intValues",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "longValues",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "long[]"
+        },
+        {
+          "name": "stringValues",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "String[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.PacketMapSeam.createBuffer(String packetName, int clientVersion, String[] argNames, String[] argKinds, int[] intValues, long[] longValues, String[] stringValues)"
+    },
+    {
+      "name": "analyze",
+      "file": "base-api/src/main/java/com/tonic/seams/PacketMapSeam.java",
+      "line": 115,
+      "params": [
+        {
+          "name": "packetId",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "payload",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "byte[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.PacketMapSeam.analyze(int packetId, byte[] payload)"
+    },
+    {
+      "name": "prettify",
+      "file": "base-api/src/main/java/com/tonic/seams/PacketMapSeam.java",
+      "line": 143,
+      "params": [
+        {
+          "name": "packetId",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "payload",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "byte[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.PacketMapSeam.prettify(int packetId, byte[] payload)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
