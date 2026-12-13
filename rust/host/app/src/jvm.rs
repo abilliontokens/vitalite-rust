@@ -1,10 +1,14 @@
 use crate::jdk::{self, Platform};
+use crate::log;
+use crate::startup::version_gate::UpdateDialog;
+use crate::startup::{self, Handoff, PreparedStartup};
+use jni::objects::{JObject, JObjectArray, JString, JValue};
 use jni::sys::{
-    JNI_EDETACHED, JNI_OK, JNI_VERSION_1_1, JNI_VERSION_1_8, JNIEnv, JavaVM as RawJavaVM,
-    JavaVMInitArgs, JavaVMOption, jint,
+    JNI_EDETACHED, JNI_OK, JNI_VERSION_1_1, JNI_VERSION_1_8, JavaVM as RawJavaVM, JavaVMInitArgs,
+    JavaVMOption, jint,
 };
 use std::ffi::{CString, c_char, c_int, c_void};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 const STACK_SIZE_MINIMUM: usize = 64 * 1024;
@@ -302,17 +306,29 @@ fn resolve_stack_size(jvm_lib: &LoadedJvmLib, jvm_opts: &[String]) -> Option<usi
     }
 }
 
+pub enum HostRunMode {
+    Dialog {
+        dialog: UpdateDialog,
+        after_stderr: Option<String>,
+    },
+    Startup {
+        jar_path: PathBuf,
+        vita_dir: PathBuf,
+        hosted_args: Vec<String>,
+    },
+}
+
 pub fn run_embedded(
     jdk_dir: &Path,
     platform: Platform,
     jvm_options: Vec<String>,
-    app_args: Vec<String>,
+    mode: HostRunMode,
     explicit_jvm_opts: &[String],
 ) -> i32 {
     let jvm_lib = match load_jvm_lib(jdk_dir, platform) {
         Ok(lib) => lib,
         Err(err) => {
-            eprintln!("{err}");
+            log::err_line(&err);
             return 1;
         }
     };
@@ -330,11 +346,12 @@ pub fn run_embedded(
             builder = builder.stack_size(sz);
         }
         let spawn_res = builder.spawn(move || {
-            let code = run_java_main_on_thread(jvm_lib, jvm_options, app_args);
+            let code = run_java_main_on_thread(jvm_lib, jvm_options, mode);
+            crate::log_tee::flush();
             std::process::exit(code);
         });
         if let Err(e) = spawn_res {
-            eprintln!("Failed to spawn java-main thread: {e}");
+            log::err_line(&format!("Failed to spawn java-main thread: {e}"));
             return 1;
         }
         park_macos_event_loop();
@@ -347,19 +364,18 @@ pub fn run_embedded(
         if let Some(sz) = stack_size {
             builder = builder.stack_size(sz);
         }
-        let handle = match builder
-            .spawn(move || run_java_main_on_thread(jvm_lib, jvm_options, app_args))
-        {
-            Ok(h) => h,
-            Err(e) => {
-                eprintln!("Failed to spawn java-main thread: {e}");
-                return 1;
-            }
-        };
+        let handle =
+            match builder.spawn(move || run_java_main_on_thread(jvm_lib, jvm_options, mode)) {
+                Ok(h) => h,
+                Err(e) => {
+                    log::err_line(&format!("Failed to spawn java-main thread: {e}"));
+                    return 1;
+                }
+            };
         match handle.join() {
             Ok(code) => code,
             Err(_) => {
-                eprintln!("java-main thread panicked");
+                log::err_line("java-main thread panicked");
                 1
             }
         }
@@ -413,14 +429,14 @@ fn park_macos_event_loop() {
 fn run_java_main_on_thread(
     jvm_lib: &LoadedJvmLib,
     jvm_options: Vec<String>,
-    app_args: Vec<String>,
+    mode: HostRunMode,
 ) -> i32 {
     let mut c_strings: Vec<CString> = Vec::with_capacity(jvm_options.len() + 1);
     for opt in &jvm_options {
         match CString::new(opt.as_str()) {
             Ok(cs) => c_strings.push(cs),
             Err(e) => {
-                eprintln!("Invalid JVM option containing NUL byte: {e}");
+                log::err_line(&format!("Invalid JVM option containing NUL byte: {e}"));
                 return 1;
             }
         }
@@ -461,18 +477,19 @@ fn run_java_main_on_thread(
         )
     };
     if rc != JNI_OK || vm_ptr.is_null() || env_ptr.is_null() {
-        eprintln!("JNI_CreateJavaVM failed with code {rc}");
+        log::err_line(&format!("JNI_CreateJavaVM failed with code {rc}"));
         return 1;
     }
 
-    let exit_code = invoke_hosted_java(vm_ptr, env_ptr.cast::<JNIEnv>(), &app_args);
+    let exit_code = invoke_hosted_java(vm_ptr, mode);
+    crate::log_tee::flush();
 
     // SAFETY: Detach current thread then DestroyJavaVM per JNI Invocation API spec.
     unsafe {
         let vm_iface = &**vm_ptr;
         let drc = (vm_iface.v1_4.DetachCurrentThread)(vm_ptr);
         if drc != JNI_OK && drc != JNI_EDETACHED {
-            eprintln!("DetachCurrentThread returned {drc}");
+            log::err_line(&format!("DetachCurrentThread returned {drc}"));
         }
         let _ = (vm_iface.v1_4.DestroyJavaVM)(vm_ptr);
     }
@@ -480,56 +497,265 @@ fn run_java_main_on_thread(
     exit_code
 }
 
-fn invoke_hosted_java(
-    vm_ptr: *mut RawJavaVM,
-    _env_ptr: *mut JNIEnv,
-    app_args: &[String],
-) -> i32 {
+fn make_string_array<'local>(
+    env: &mut jni::Env<'local>,
+    items: &[String],
+) -> Result<JObjectArray<'local>, jni::errors::Error> {
+    let str_class = env.find_class(jni::jni_str!("java/lang/String"))?;
+    let arr = env.new_object_array(items.len() as i32, &str_class, JObject::null())?;
+    for (i, item) in items.iter().enumerate() {
+        let jstr = env.new_string(item)?;
+        arr.set_element(env, i, &jstr)?;
+        env.delete_local_ref(jstr);
+    }
+    env.delete_local_ref(str_class);
+    Ok(arr)
+}
+
+fn make_byte_matrix<'local>(
+    env: &mut jni::Env<'local>,
+    rows: &[&[u8]],
+) -> Result<JObjectArray<'local>, jni::errors::Error> {
+    let byte_arr_class = env.find_class(jni::jni_str!("[B"))?;
+    let outer = env.new_object_array(rows.len() as i32, &byte_arr_class, JObject::null())?;
+    for (i, row) in rows.iter().enumerate() {
+        let inner = vitalite_jni::transfer::new_byte_array(env, row)?;
+        let obj: JObject<'_> = inner.into();
+        outer.set_element(env, i, &obj)?;
+        env.delete_local_ref(obj);
+    }
+    env.delete_local_ref(byte_arr_class);
+    Ok(outer)
+}
+
+fn check_java_exception(env: &mut jni::Env<'_>) -> bool {
+    if env.exception_check() {
+        env.exception_describe();
+        true
+    } else {
+        false
+    }
+}
+
+fn invoke_hosted_java(vm_ptr: *mut RawJavaVM, mode: HostRunMode) -> i32 {
     // SAFETY: vm_ptr was just created by JNI_CreateJavaVM on this thread.
     let java_vm = unsafe { jni::JavaVM::from_raw(vm_ptr) };
 
     let res = java_vm.attach_current_thread(|env| -> Result<i32, jni::errors::Error> {
         if let Err(err) = vitalite_jni::register_all(env) {
-            eprintln!("Native registration failed: {err}");
+            log::err_line(&format!("Native registration failed: {err}"));
             return Ok(1);
         }
 
-        let str_class = env.find_class(jni::jni_str!("java/lang/String"))?;
-        let j_args = env.new_object_array(
-            app_args.len() as i32,
-            &str_class,
-            jni::objects::JObject::null(),
-        )?;
-        for (i, arg) in app_args.iter().enumerate() {
-            let jstr = env.new_string(arg)?;
-            j_args.set_element(env, i, &jstr)?;
+        let hosted_cls = env.find_class(jni::jni_str!("com/tonic/vitalite/HostedMain"))?;
+
+        match mode {
+            HostRunMode::Dialog {
+                dialog,
+                after_stderr,
+            } => {
+                let call_res = match dialog {
+                    UpdateDialog::UpdateAvailable {
+                        current,
+                        target,
+                        vita,
+                    } => {
+                        let jcur = env.new_string(&current)?;
+                        let jtgt = env.new_string(&target)?;
+                        env.call_static_method(
+                            &hosted_cls,
+                            jni::jni_str!("showUpdateAvailableDialog"),
+                            jni::jni_sig!("(Ljava/lang/String;Ljava/lang/String;Z)V"),
+                            &[
+                                JValue::Object(&jcur),
+                                JValue::Object(&jtgt),
+                                JValue::Bool(vita),
+                            ],
+                        )
+                    }
+                    UpdateDialog::WaitForUpdate { rl_version } => {
+                        let jver = env.new_string(&rl_version)?;
+                        env.call_static_method(
+                            &hosted_cls,
+                            jni::jni_str!("showWaitForUpdateDialog"),
+                            jni::jni_sig!("(Ljava/lang/String;)V"),
+                            &[JValue::Object(&jver)],
+                        )
+                    }
+                    UpdateDialog::OutOfDate => env.call_static_method(
+                        &hosted_cls,
+                        jni::jni_str!("showOutOfDateDialog"),
+                        jni::jni_sig!("()V"),
+                        &[],
+                    ),
+                };
+                if check_java_exception(env) {
+                    return Ok(1);
+                }
+                if let Err(err) = call_res {
+                    log::err_line(&format!("Failed to show update dialog: {err}"));
+                    return Ok(1);
+                }
+                if let Some(msg) = after_stderr {
+                    log::err_line(&msg);
+                }
+                Ok(0)
+            }
+            HostRunMode::Startup {
+                jar_path,
+                vita_dir,
+                hosted_args,
+            } => {
+                let j_args = make_string_array(env, &hosted_args)?;
+                let begin_res = env.call_static_method(
+                    &hosted_cls,
+                    jni::jni_str!("begin"),
+                    jni::jni_sig!("([Ljava/lang/String;)Ljava/lang/String;"),
+                    &[JValue::Object(&j_args)],
+                );
+                if check_java_exception(env) {
+                    return Ok(1);
+                }
+                let handoff_obj = match begin_res {
+                    Ok(v) => v.l()?,
+                    Err(err) => {
+                        log::err_line(&format!("Failed to invoke HostedMain.begin: {err}"));
+                        return Ok(1);
+                    }
+                };
+
+                // `VITALITE_STARTUP=java`: `begin` already ran `Main.legacy` and returned null.
+                if handoff_obj.is_null() {
+                    return Ok(0);
+                }
+                let handoff_jstr = env.cast_local::<JString>(handoff_obj)?;
+                let handoff_json = handoff_jstr.try_to_string(env)?;
+                env.delete_local_ref(handoff_jstr);
+                let handoff: Handoff = match serde_json::from_str(&handoff_json) {
+                    Ok(h) => h,
+                    Err(e) => {
+                        log::err_line(&format!("Invalid HostedMain.begin handoff JSON: {e}"));
+                        return Ok(1);
+                    }
+                };
+
+                let prepared = match startup::run_middle(&vita_dir, &jar_path, handoff) {
+                    Ok(p) => p,
+                    Err(code) => return Ok(code),
+                };
+
+                let PreparedStartup {
+                    jar_urls,
+                    runelite,
+                    gamepack,
+                    certs,
+                    signer_blacklist,
+                    run_injector,
+                    launcher_port,
+                    passthru,
+                } = prepared;
+
+                let j_jar_urls = make_string_array(env, &jar_urls)?;
+                let rl_names: Vec<String> = runelite.iter().map(|(k, _)| k.clone()).collect();
+                let rl_slices: Vec<&[u8]> = runelite.iter().map(|(_, v)| v.as_slice()).collect();
+                let j_rl_names = make_string_array(env, &rl_names)?;
+                let j_rl_bytes = make_byte_matrix(env, &rl_slices)?;
+                drop(rl_names);
+                drop(rl_slices);
+                drop(runelite);
+
+                let gp_names: Vec<String> = gamepack.iter().map(|(k, _)| k.clone()).collect();
+                let gp_slices: Vec<&[u8]> = gamepack.iter().map(|(_, v)| v.as_slice()).collect();
+                let j_gp_names = make_string_array(env, &gp_names)?;
+                let j_gp_bytes = make_byte_matrix(env, &gp_slices)?;
+                drop(gp_names);
+                drop(gp_slices);
+                drop(gamepack);
+
+                let cert_classes: Vec<String> = certs.iter().map(|(c, _, _)| c.clone()).collect();
+                let cert_urls: Vec<String> = certs.iter().map(|(_, u, _)| u.clone()).collect();
+                let cert_counts: Vec<i32> = certs.iter().map(|(_, _, d)| d.len() as i32).collect();
+                let cert_der_slices: Vec<&[u8]> = certs
+                    .iter()
+                    .flat_map(|(_, _, d)| d.iter().map(Vec::as_slice))
+                    .collect();
+                let j_cert_classes = make_string_array(env, &cert_classes)?;
+                let j_cert_urls = make_string_array(env, &cert_urls)?;
+                let j_cert_counts = vitalite_jni::transfer::new_int_array(env, &cert_counts)?;
+                let j_cert_ders = make_byte_matrix(env, &cert_der_slices)?;
+                drop(cert_classes);
+                drop(cert_urls);
+                drop(cert_counts);
+                drop(cert_der_slices);
+                drop(certs);
+
+                let j_blacklist = make_string_array(env, &signer_blacklist)?;
+                let j_port: JObject<'_> = match &launcher_port {
+                    Some(p) => env.new_string(p)?.into(),
+                    None => JObject::null(),
+                };
+
+                let prepare_res = env.call_static_method(
+                    &hosted_cls,
+                    jni::jni_str!("prepare"),
+                    jni::jni_sig!(
+                        "([Ljava/lang/String;[Ljava/lang/String;[[B[Ljava/lang/String;[[B[Ljava/lang/String;[Ljava/lang/String;[I[[B[Ljava/lang/String;ZLjava/lang/String;)I"
+                    ),
+                    &[
+                        JValue::Object(&j_jar_urls),
+                        JValue::Object(&j_rl_names),
+                        JValue::Object(&j_rl_bytes),
+                        JValue::Object(&j_gp_names),
+                        JValue::Object(&j_gp_bytes),
+                        JValue::Object(&j_cert_classes),
+                        JValue::Object(&j_cert_urls),
+                        JValue::Object(&j_cert_counts),
+                        JValue::Object(&j_cert_ders),
+                        JValue::Object(&j_blacklist),
+                        JValue::Bool(run_injector),
+                        JValue::Object(&j_port),
+                    ],
+                );
+                if check_java_exception(env) {
+                    return Ok(1);
+                }
+                let ready_port = match prepare_res {
+                    Ok(v) => v.i()?,
+                    Err(err) => {
+                        log::err_line(&format!("Failed to invoke HostedMain.prepare: {err}"));
+                        return Ok(1);
+                    }
+                };
+
+                // Process model step 12: send Done ready signal before launching RuneLite.
+                if ready_port >= 0 {
+                    startup::ready_signal::send_ready_signal(ready_port);
+                }
+
+                let j_passthru = make_string_array(env, &passthru)?;
+                let start_res = env.call_static_method(
+                    &hosted_cls,
+                    jni::jni_str!("start"),
+                    jni::jni_sig!("([Ljava/lang/String;)V"),
+                    &[JValue::Object(&j_passthru)],
+                );
+                if check_java_exception(env) {
+                    return Ok(1);
+                }
+                if let Err(err) = start_res {
+                    log::err_line(&format!("Failed to invoke HostedMain.start: {err}"));
+                    return Ok(1);
+                }
+
+                Ok(0)
+            }
         }
-
-        let entry_class = env.find_class(jni::jni_str!("com/tonic/VitaLite"))?;
-        let call_res = env.call_static_method(
-            &entry_class,
-            jni::jni_str!("runHosted"),
-            jni::jni_sig!("([Ljava/lang/String;)V"),
-            &[jni::objects::JValue::Object(&j_args)],
-        );
-
-        if env.exception_check() {
-            env.exception_describe();
-            return Ok(1);
-        }
-
-        if let Err(err) = call_res {
-            eprintln!("Failed to invoke com.tonic.VitaLite.runHosted: {err}");
-            return Ok(1);
-        }
-
-        Ok(0)
     });
 
     match res {
         Ok(code) => code,
         Err(err) => {
-            eprintln!("JVM invocation error: {err}");
+            log::err_line(&format!("JVM invocation error: {err}"));
             1
         }
     }

@@ -175,14 +175,16 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb libxrender1 libxtst6 libxi6 libfreetype6 fontconfig libasound2
-      - name: Smoke client (Linux xvfb)
+      - name: Smoke client and badport (Linux xvfb)
         if: matrix.use_xvfb
         run: |
           chmod +x smoke-run/${{ matrix.exe }}
           xvfb-run -a ${{ matrix.python }} rust/tools/smoke.py client --exe smoke-run/${{ matrix.exe }} --jar smoke-run/VitaLite.jar
-      - name: Smoke client (Windows/macOS)
+          xvfb-run -a ${{ matrix.python }} rust/tools/smoke.py badport --exe smoke-run/${{ matrix.exe }} --jar smoke-run/VitaLite.jar
+      - name: Smoke client and badport (Windows/macOS)
         if: "!matrix.use_xvfb"
         shell: bash
         run: |
           chmod +x smoke-run/${{ matrix.exe }} || true
           ${{ matrix.python }} rust/tools/smoke.py client --exe smoke-run/${{ matrix.exe }} --jar smoke-run/VitaLite.jar
+          ${{ matrix.python }} rust/tools/smoke.py badport --exe smoke-run/${{ matrix.exe }} --jar smoke-run/VitaLite.jar

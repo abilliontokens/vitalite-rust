@@ -32,12 +32,17 @@ import static com.tonic.vitalite.Versioning.isRunningFromShadedJar;
 
 public class Main {
     public static final Path REPOSITORY_DIR = Path.of(Static.VITA_DIR.toString(), "repository2");
-    private static URL[] URLS = null;
+    static URL[] URLS = null;
     public static Libs LIBS;
     public static RLClassLoader CLASSLOADER;
     public static RLClassLoader CTX_CLASSLOADER;
 
     public static void main(String[] args) throws Exception
+    {
+        legacy(args);
+    }
+
+    public static void legacy(String[] args) throws Exception
     {
         LogFileManager.initialize();
         VitaLiteOptions optionsParser = Static.getCliArgs();
@@ -136,7 +141,7 @@ public class Main {
         }
     }
 
-    private static void loadClassLoader() {
+    static void loadClassLoader() {
         CLASSLOADER = new RLClassLoader(URLS);
         CTX_CLASSLOADER = new RLClassLoader(URLS);
         if(!isRunningFromShadedJar())

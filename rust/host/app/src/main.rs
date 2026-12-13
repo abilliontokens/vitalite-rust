@@ -3,6 +3,9 @@ mod jvm;
 mod log;
 mod log_tee;
 mod startup;
+
+use jvm::HostRunMode;
+use startup::version_gate::{GateAction, run_version_gate};
 use std::path::PathBuf;
 
 #[global_allocator]
@@ -19,8 +22,8 @@ fn resolve_jar_path() -> Result<PathBuf, String> {
         return Err(format!("VitaLite.jar not found at {}", p.display()));
     }
 
-    let exe = std::env::current_exe()
-        .map_err(|e| format!("Failed to locate executable path: {e}"))?;
+    let exe =
+        std::env::current_exe().map_err(|e| format!("Failed to locate executable path: {e}"))?;
     let Some(dir) = exe.parent() else {
         return Err(format!("VitaLite.jar not found next to {}", exe.display()));
     };
@@ -69,21 +72,74 @@ fn main() {
         .map(|v| v == "java")
         .unwrap_or(false);
 
+    // Step 6: Pre-JVM version gate (unlogged; skipped in direct `-safeLaunch` or `VITALITE_STARTUP=java`).
+    if !startup_java && !split.direct {
+        match run_version_gate(&jar_path, &split.jvm_opts, &split.app_args) {
+            GateAction::Proceed => {}
+            GateAction::Exit(code) => std::process::exit(code),
+            GateAction::ShowDialogAndExit0 {
+                dialog,
+                after_stderr,
+            } => {
+                let dialog_opts = jvm::build_jvm_options(
+                    &jar_path,
+                    &split.app_args,
+                    true,
+                    &split.jvm_opts,
+                    false,
+                    false,
+                );
+                let _ = jvm::run_embedded(
+                    &jdk_dir,
+                    platform,
+                    dialog_opts,
+                    HostRunMode::Dialog {
+                        dialog,
+                        after_stderr,
+                    },
+                    &split.jvm_opts,
+                );
+                std::process::exit(0);
+            }
+        }
+    }
+
+    // Step 5: Install fd-level stdout/stderr tee before JVM creation unless `VITALITE_STARTUP=java`.
+    let log_tee_rust = if startup_java {
+        false
+    } else {
+        log_tee::install(&vita_dir)
+    };
+
+    let hosted_args = if split.direct {
+        split.app_args.clone()
+    } else {
+        let mut v = Vec::with_capacity(split.app_args.len() + 1);
+        v.push("-safeLaunch".to_string());
+        v.extend(split.app_args.iter().cloned());
+        v
+    };
+
     let jvm_options = jvm::build_jvm_options(
         &jar_path,
-        &split.app_args,
+        &hosted_args,
         split.direct,
         &split.jvm_opts,
         startup_java,
-        false,
+        log_tee_rust,
     );
 
     let code = jvm::run_embedded(
         &jdk_dir,
         platform,
         jvm_options,
-        split.app_args,
+        HostRunMode::Startup {
+            jar_path,
+            vita_dir,
+            hosted_args,
+        },
         &split.jvm_opts,
     );
+    log_tee::flush();
     std::process::exit(code);
 }

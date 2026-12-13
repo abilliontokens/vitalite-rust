@@ -11,6 +11,12 @@ path = "src/main.rs"
 [dependencies]
 vitalite-jni = { path = "../jni" }
 log-tee-rs = { path = "../../log-tee-rs", default-features = false }
+options-parser-rs = { path = "../../options-parser-rs", default-features = false }
+versioning-rs = { path = "../../versioning-rs", default-features = false }
+signer-mapper-rs = { path = "../../signer-mapper-rs", default-features = false }
+bootstrap-updater-rs = { path = "../../bootstrap-updater-rs", default-features = false }
+patch-applier-rs = { path = "../../patch-applier-rs", default-features = false }
+artifact-loader-rs = { path = "../../artifact-loader-rs", default-features = false }
 jni = { version = "0.22.4", features = ["invocation"] }
 libloading = "0.8"
 reqwest = { version = "0.13.5", default-features = false, features = ["blocking", "rustls", "socks", "cookies"] }

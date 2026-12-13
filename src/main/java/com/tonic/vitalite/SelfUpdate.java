@@ -139,7 +139,7 @@ public final class SelfUpdate {
      * Shows a dialog when no VitaLite release exists for the current RuneLite version.
      * @param rlVersion the RuneLite version
      */
-    private void showWaitForUpdateDialog(final String rlVersion) {
+    public static void showWaitForUpdateDialog(final String rlVersion) {
         try {
             JOptionPane.showMessageDialog(
                 null,
@@ -165,7 +165,7 @@ public final class SelfUpdate {
     /**
      * Shows a dialog when client is out of date (unable to check for updates).
      */
-    private void showOutOfDateDialog() {
+    public static void showOutOfDateDialog() {
         try {
             JOptionPane.showMessageDialog(
                 null,
