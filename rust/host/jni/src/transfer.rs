@@ -182,10 +182,7 @@ pub fn new_primitive_array<'local, T: TypeArray>(
 }
 
 /// Allocates a `byte[]` and fills it from `data` via `SetByteArrayRegion`.
-pub fn new_byte_array<'local>(
-    env: &mut Env<'local>,
-    data: &[u8],
-) -> JniResult<JByteArray<'local>> {
+pub fn new_byte_array<'local>(env: &mut Env<'local>, data: &[u8]) -> JniResult<JByteArray<'local>> {
     let arr = JByteArray::new(env, data.len())?;
     if !data.is_empty() {
         let mut raw = scratch_i8(data.len());

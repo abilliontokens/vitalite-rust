@@ -78,6 +78,8 @@ Approved seam units:
 - `src/main/java/com/tonic/seams/PatchApplierSeam.java` (max `6.6`: `PatchApplier.java`, `BytecodePatcher.java`).
 - `src/main/java/com/tonic/seams/RLUpdaterSeam.java` (max `5.7`: `RLUpdater.java`, `bootstrap/beans/*`, `HashUtil.java`).
 - `src/main/java/com/tonic/seams/ArtifactLoaderSeam.java` (max `7.5`: `ArtifactReader.java`, `Main.java`, `Libs.java`, `Artifact.java`).
+- `api/src/main/java/com/tonic/seams/SharedMapFileSeam.java` (max `4.2`: `SharedMapFile.java`).
+- `api/src/main/java/com/tonic/seams/SceneReachSeam.java` (max `56.6`: `SceneFlood.java`, `WalkDistances.java`, `LiveCollision.java`, `StrategicPathing.java`, `LocalCollisionMap.java`, `MovementFlag.java`).
 
 ## ADR-018 — Seam contract
 

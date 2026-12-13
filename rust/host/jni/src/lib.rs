@@ -1,8 +1,8 @@
-pub mod registry;
-pub mod transfer;
 mod cache_client;
+pub mod registry;
 mod scene_reach;
 mod totp;
+pub mod transfer;
 use std::ffi::c_void;
 
 /// Structured Java exception to throw back across JNI.

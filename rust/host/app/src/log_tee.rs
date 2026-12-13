@@ -234,9 +234,15 @@ fn writer_loop<W1, W2, F>(
         match rx.recv_timeout(wait) {
             Ok(LogMsg::Chunk { is_err, bytes }) => {
                 let console_ok = if is_err {
-                    orig_err.write_all(&bytes).and_then(|_| orig_err.flush()).is_ok()
+                    orig_err
+                        .write_all(&bytes)
+                        .and_then(|_| orig_err.flush())
+                        .is_ok()
                 } else {
-                    orig_out.write_all(&bytes).and_then(|_| orig_out.flush()).is_ok()
+                    orig_out
+                        .write_all(&bytes)
+                        .and_then(|_| orig_out.flush())
+                        .is_ok()
                 };
                 if console_ok {
                     let _ = sink.write_timestamped(&bytes);

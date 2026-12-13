@@ -387,8 +387,8 @@ fn park_macos_event_loop() {
     use core_foundation::base::TCFType;
     use core_foundation::date::CFAbsoluteTime;
     use core_foundation::runloop::{
-        CFRunLoop, CFRunLoopRunInMode, CFRunLoopRunResult, CFRunLoopTimer,
-        CFRunLoopTimerContext, kCFRunLoopDefaultMode,
+        CFRunLoop, CFRunLoopRunInMode, CFRunLoopRunResult, CFRunLoopTimer, CFRunLoopTimerContext,
+        kCFRunLoopDefaultMode,
     };
     use std::ptr;
 
@@ -806,10 +806,7 @@ mod tests {
             parse_xss_bytes(&["-Xss1G".to_string()]),
             Some(1024 * 1024 * 1024)
         );
-        assert_eq!(
-            parse_xss_bytes(&["-Xss131072".to_string()]),
-            Some(131072)
-        );
+        assert_eq!(parse_xss_bytes(&["-Xss131072".to_string()]), Some(131072));
     }
 
     #[test]
@@ -826,7 +823,10 @@ mod tests {
         assert_eq!(opts[0], format!("-Djava.class.path={}", jar.display()));
         assert_eq!(opts[1], "-Dvitalite.hosted=true");
         assert_eq!(opts[2], "-Dsun.java.launcher=SUN_STANDARD");
-        assert_eq!(opts[3], "-Dsun.java.command=com.tonic.vitalite.Main -world 301");
+        assert_eq!(
+            opts[3],
+            "-Dsun.java.command=com.tonic.vitalite.Main -world 301"
+        );
         assert_eq!(opts[4], "-XX:+DisableAttachMechanism");
         assert_eq!(opts.last().map(String::as_str), Some("-Xmx1g"));
         assert!(!opts.iter().any(|o| o.starts_with("-Djava.home=")));

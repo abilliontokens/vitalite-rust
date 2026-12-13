@@ -129,7 +129,7 @@ public final class FacadeReplay {
                     System.err.println("NativeBridge not available for bench");
                     System.exit(1);
                 }
-                runBench(unitId, exports, cases);
+                runBench(unitId, exports, cases, args.length >= 3 ? args[2] : null);
                 break;
             default:
                 System.err.println("Unknown mode: " + mode);
@@ -433,11 +433,11 @@ public final class FacadeReplay {
         }
     }
 
-    private static void runBench(String unitId, Map<String, ExportSpec> exports, List<CaseRecord> allCases)
+    private static void runBench(String unitId, Map<String, ExportSpec> exports, List<CaseRecord> allCases, String fnFilter)
             throws Exception {
         List<CaseRecord> okCases = new ArrayList<>();
         for (CaseRecord c : allCases) {
-            if (!c.expectError) {
+            if (!c.expectError && (fnFilter == null || fnFilter.equals(c.fn))) {
                 okCases.add(c);
             }
         }
@@ -470,9 +470,10 @@ public final class FacadeReplay {
         double ratio = nativeMed / javaMed;
         double deltaPct = (ratio - 1.0) * 100.0;
         String verdict = ratio <= 1.02 ? "PASS (keep wired)" : "SLOWER >2% (recheck / ADR-007)";
+        String label = fnFilter == null ? unitId : (unitId + "." + fnFilter);
         System.out.printf(
                 "BENCH (%s): java_median=%.1f ns/call, native_median=%.1f ns/call, delta=%+.2f%%, speedup=%.2fx — %s%n",
-                unitId, javaMed, nativeMed, deltaPct, javaMed / nativeMed, verdict
+                label, javaMed, nativeMed, deltaPct, javaMed / nativeMed, verdict
         );
     }
 

@@ -252,7 +252,11 @@ mod tests {
     #[test]
     fn up_to_date_shaded_jar_proceeds() {
         let (base, h) = start_mock_http(vec![
-            ("/bootstrap.json".into(), 200, r#"{"version":"1.13.10"}"#.into()),
+            (
+                "/bootstrap.json".into(),
+                200,
+                r#"{"version":"1.13.10"}"#.into(),
+            ),
             ("/latest".into(), 200, r#"{"tag_name":"1.13.10_4"}"#.into()),
         ]);
         let manifest = b"Manifest-Version: 1.0\r\nImplementation-Version: 1.13.10_4\r\n\r\n";
@@ -273,7 +277,11 @@ mod tests {
     #[test]
     fn outdated_vitalite_tag_with_help_exits_0_without_dialog() {
         let (base, h) = start_mock_http(vec![
-            ("/bootstrap.json".into(), 200, r#"{"version":"1.13.10"}"#.into()),
+            (
+                "/bootstrap.json".into(),
+                200,
+                r#"{"version":"1.13.10"}"#.into(),
+            ),
             ("/latest".into(), 200, r#"{"tag_name":"1.13.10_5"}"#.into()),
         ]);
         let manifest = b"Manifest-Version: 1.0\r\nImplementation-Version: 1.13.10_4\r\n\r\n";
@@ -294,7 +302,11 @@ mod tests {
     #[test]
     fn outdated_vitalite_tag_shows_vita_update_dialog() {
         let (base, h) = start_mock_http(vec![
-            ("/bootstrap.json".into(), 200, r#"{"version":"1.13.10"}"#.into()),
+            (
+                "/bootstrap.json".into(),
+                200,
+                r#"{"version":"1.13.10"}"#.into(),
+            ),
             ("/latest".into(), 200, r#"{"tag_name":"1.13.10_5"}"#.into()),
         ]);
         let manifest = b"Manifest-Version: 1.0\r\nImplementation-Version: 1.13.10_4\r\n\r\n";
@@ -325,9 +337,17 @@ mod tests {
     #[test]
     fn outdated_runelite_version_missing_release_shows_wait_dialog() {
         let (base, h) = start_mock_http(vec![
-            ("/bootstrap.json".into(), 200, r#"{"version":"1.14.0"}"#.into()),
+            (
+                "/bootstrap.json".into(),
+                200,
+                r#"{"version":"1.14.0"}"#.into(),
+            ),
             ("/latest".into(), 200, r#"{"tag_name":"1.13.10_4"}"#.into()),
-            ("/bootstrap.json".into(), 200, r#"{"version":"1.14.0"}"#.into()),
+            (
+                "/bootstrap.json".into(),
+                200,
+                r#"{"version":"1.14.0"}"#.into(),
+            ),
             ("/tags/1.14.0".into(), 404, "{}".into()),
         ]);
         let manifest = b"Manifest-Version: 1.0\r\nImplementation-Version: 1.13.10_4\r\n\r\n";

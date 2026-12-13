@@ -116,11 +116,7 @@ fn host_os_arch() -> &'static str {
     {
         "x86"
     }
-    #[cfg(not(any(
-        target_arch = "x86_64",
-        target_arch = "aarch64",
-        target_arch = "x86"
-    )))]
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64", target_arch = "x86")))]
     {
         "unknown"
     }
@@ -308,10 +304,7 @@ mod tests {
             parse_socks_proxy("127.0.0.1:1080"),
             Some("socks5h://127.0.0.1:1080".to_string())
         );
-        assert_eq!(
-            parse_socks_proxy("1.2.3.4:1080:user@a:p:w"),
-            None
-        );
+        assert_eq!(parse_socks_proxy("1.2.3.4:1080:user@a:p:w"), None);
         assert_eq!(
             parse_socks_proxy("1.2.3.4:1080:alice@x:s3cr#t"),
             Some("socks5h://alice%40x:s3cr%23t@1.2.3.4:1080".to_string())

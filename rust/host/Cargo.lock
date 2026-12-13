@@ -1600,6 +1600,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "scene-reach-rs"
+version = "0.1.0"
+dependencies = [
+ "jni 0.21.1",
+ "mimalloc",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "schannel"
 version = "0.1.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2160,6 +2170,7 @@ version = "0.1.0"
 dependencies = [
  "cache-client-rs",
  "jni 0.22.4",
+ "scene-reach-rs",
  "slab",
  "totp-rs",
 ]

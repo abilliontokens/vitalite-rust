@@ -54,7 +54,9 @@ fn send_ready_signal_inner(port: i32, message: &str) -> Result<(), String> {
     let mut payload = Vec::with_capacity(message.len() + READY_LINE_ENDING.len());
     payload.extend_from_slice(message.as_bytes());
     payload.extend_from_slice(READY_LINE_ENDING);
-    stream.write_all(&payload).map_err(|e| format_io_error(&e))?;
+    stream
+        .write_all(&payload)
+        .map_err(|e| format_io_error(&e))?;
     stream.flush().map_err(|e| format_io_error(&e))?;
     Ok(())
 }

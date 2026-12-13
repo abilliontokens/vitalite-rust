@@ -200,8 +200,12 @@ pub fn ensure_jdk(vita_dir: &Path, platform: Platform) -> Result<PathBuf, String
     if staging_dir.exists() {
         let _ = fs::remove_dir_all(&staging_dir);
     }
-    fs::create_dir_all(&staging_dir)
-        .map_err(|e| format!("Failed to create staging dir {}: {e}", staging_dir.display()))?;
+    fs::create_dir_all(&staging_dir).map_err(|e| {
+        format!(
+            "Failed to create staging dir {}: {e}",
+            staging_dir.display()
+        )
+    })?;
 
     let extract_res = if platform.is_zip() {
         extract_zip_strip_one(&download_tmp, &staging_dir)
@@ -236,8 +240,7 @@ pub fn ensure_jdk(vita_dir: &Path, platform: Platform) -> Result<PathBuf, String
         if old_dir.exists() {
             let _ = fs::remove_dir_all(&old_dir);
         }
-        fs::rename(&jdk_dir, &old_dir)
-            .map_err(|e| format!("Failed to move old JDK aside: {e}"))?;
+        fs::rename(&jdk_dir, &old_dir).map_err(|e| format!("Failed to move old JDK aside: {e}"))?;
         let _ = fs::remove_dir_all(&old_dir);
     }
 
@@ -273,8 +276,8 @@ fn download_with_sha256(url: &str, dest: &Path) -> Result<String, String> {
         ));
     }
 
-    let mut file = File::create(dest)
-        .map_err(|e| format!("Failed to create {}: {e}", dest.display()))?;
+    let mut file =
+        File::create(dest).map_err(|e| format!("Failed to create {}: {e}", dest.display()))?;
     let mut hasher = Sha256::new();
     let mut buf = [0u8; 64 * 1024];
     loop {
@@ -495,7 +498,10 @@ OS_ARCH="x86_64"
 OS_NAME="Linux"
 "#;
         let parsed = parse_release_file(sample);
-        assert_eq!(parsed.get("JAVA_VERSION").map(String::as_str), Some("11.0.19"));
+        assert_eq!(
+            parsed.get("JAVA_VERSION").map(String::as_str),
+            Some("11.0.19")
+        );
         assert_eq!(parsed.get("OS_ARCH").map(String::as_str), Some("x86_64"));
         assert!(is_release_usable(sample, Platform::LinuxX64));
         assert!(!is_release_usable(sample, Platform::MacosArm64));
@@ -514,7 +520,10 @@ OS_NAME="Linux"
             strip_first_component(Path::new("jdk-11.0.19+7/bin/java")).ok(),
             Some(Some(PathBuf::from("bin/java")))
         );
-        assert_eq!(strip_first_component(Path::new("jdk-11.0.19+7")).ok(), Some(None));
+        assert_eq!(
+            strip_first_component(Path::new("jdk-11.0.19+7")).ok(),
+            Some(None)
+        );
         assert!(strip_first_component(Path::new("jdk-11.0.19+7/../evil")).is_err());
     }
 }

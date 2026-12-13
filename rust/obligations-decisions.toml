@@ -60,3 +60,17 @@ unit = "src/main/java/com/tonic/seams/ArtifactLoaderSeam.java"
 max = 7.5
 date = "2026-12-12"
 reason = "port of ArtifactReader.java, Main.java, Libs.java, Artifact.java (437 code lines); the bridged file is a 183-line seam"
+
+[[size]]
+adr = "ADR-017"
+unit = "api/src/main/java/com/tonic/seams/SharedMapFileSeam.java"
+max = 4.2
+date = "2026-12-13"
+reason = "port of SharedMapFile.java (289 code lines); the bridged file is a 220-line seam"
+
+[[size]]
+adr = "ADR-017"
+unit = "api/src/main/java/com/tonic/seams/SceneReachSeam.java"
+max = 56.6
+date = "2026-12-13"
+reason = "port of SceneFlood.java, WalkDistances.java, LiveCollision.java, StrategicPathing.java, LocalCollisionMap.java, MovementFlag.java (1133 code lines); the bridged file is a 61-line seam"
