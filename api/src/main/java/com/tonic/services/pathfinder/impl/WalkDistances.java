@@ -96,7 +96,7 @@ public final class WalkDistances
 
     public static int[] searchFlags(int[][] flags, int sizeX, int sizeY, int startX, int startY)
     {
-        if (NativeBridge.use("scene-reach"))
+        if (NativeBridge.use("scene-reach") && sizeX > 0 && sizeY > 0 && flags.length == sizeX && java.util.Arrays.stream(flags).allMatch(f -> f != null && f.length >= sizeY))
         {
             int[] flat = new int[sizeX * sizeY];
             for (int x = 0; x < sizeX; x++)
