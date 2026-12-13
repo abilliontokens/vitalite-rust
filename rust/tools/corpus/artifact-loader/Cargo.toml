@@ -1,0 +1,12 @@
+[package]
+name = "artifact-loader-corpus"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Compares artifact-loader-rs's load_artifact_maps with the answers ArtifactCorpus.java recorded from ArtifactReader.readRepoAndGamepackFlat over a real repository folder"
+
+[dependencies]
+artifact-loader-rs = { path = "../../../artifact-loader-rs", default-features = false }
+sha2 = "0.11.3"
+
+[workspace]

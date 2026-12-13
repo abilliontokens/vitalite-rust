@@ -1,0 +1,49 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/main/java/com/tonic/seams/ArtifactLoaderSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "artifact-loader-rs",
+  "exports": [
+    {
+      "name": "loadScenario",
+      "file": "src/main/java/com/tonic/seams/ArtifactLoaderSeam.java",
+      "line": 22,
+      "params": [
+        {
+          "name": "seedJarsJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "forcedVersionOrEmpty",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "gamepackScriptJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.ArtifactLoaderSeam.loadScenario(String seedJarsJson, String forcedVersionOrEmpty, String gamepackScriptJson)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
