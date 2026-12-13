@@ -1,0 +1,35 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/main/java/com/tonic/seams/SignerMapperSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "signer-mapper-rs",
+  "exports": [
+    {
+      "name": "scan",
+      "file": "src/main/java/com/tonic/seams/SignerMapperSeam.java",
+      "line": 20,
+      "params": [
+        {
+          "name": "jarBase64",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.SignerMapperSeam.scan(String jarBase64)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

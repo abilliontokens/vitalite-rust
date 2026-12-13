@@ -1,0 +1,11 @@
+[package]
+name = "signer-mapper-corpus"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Compares signer-mapper-rs's scan_class_bytes with the answers SignerCorpus.java recorded from SignerMapper.scanClassBytes"
+
+[dependencies]
+signer-mapper-rs = { path = "../../../signer-mapper-rs", default-features = false }
+
+[workspace]

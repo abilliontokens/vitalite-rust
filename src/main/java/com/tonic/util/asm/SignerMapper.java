@@ -21,38 +21,61 @@ public class SignerMapper
         return blacklist.contains(className);
     }
 
+    public static void installBlacklist(String[] classes)
+    {
+        blacklist.clear();
+        if (classes != null)
+        {
+            for (String c : classes)
+            {
+                if (c != null)
+                {
+                    blacklist.add(c);
+                }
+            }
+        }
+    }
+
+    public static String[] scanClassBytes(byte[] classBytes)
+    {
+        Set<String> found = new HashSet<>();
+        ClassNode node = ClassNodeUtil.toNode(classBytes);
+        for (MethodNode mn : node.methods)
+        {
+            scan(mn, found);
+        }
+        return found.toArray(new String[0]);
+    }
+
     public static void map()
     {
         blacklist.add("net.runelite.api.hooks.Callbacks");
         blacklist.add("net.runelite.client.callback.Hooks");
         for(var entry : Main.LIBS.getRunelite().classes.entrySet())
         {
-            ClassNode node = ClassNodeUtil.toNode(entry.getValue());
-            for(MethodNode mn : node.methods)
+            for (String c : scanClassBytes(entry.getValue()))
             {
-                scan(mn);
+                blacklist.add(c);
             }
         }
 
         for(var entry : Main.LIBS.getGamepack().classes.entrySet())
         {
-            ClassNode node = ClassNodeUtil.toNode(entry.getValue());
-            for(MethodNode mn : node.methods)
+            for (String c : scanClassBytes(entry.getValue()))
             {
-                scan(mn);
+                blacklist.add(c);
             }
         }
 
         for(var entry : Main.LIBS.getOther().classes.entrySet())
         {
-            ClassNode node = ClassNodeUtil.toNode(entry.getValue());
-            for(MethodNode mn : node.methods)
+            for (String c : scanClassBytes(entry.getValue()))
             {
-                scan(mn);
+                blacklist.add(c);
             }
         }
     }
-    private static void scan(MethodNode mn)
+    private static void scan(MethodNode mn, Set<String> out)
     {
         AbstractInsnNode target;
         for(AbstractInsnNode insn : mn.instructions)
@@ -68,7 +91,7 @@ public class SignerMapper
                 {
                     FieldInsnNode fin = (FieldInsnNode) target;
                     String clazz = Type.getType(fin.desc).getClassName();
-                    blacklist.add(clazz);
+                    out.add(clazz);
                 }
             }
         }

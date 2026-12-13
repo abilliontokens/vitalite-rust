@@ -9,11 +9,11 @@ Tracks every unit across Phases 0–7, its status, files, size allowances (`ADR-
 | 1 | `versioning` | `rust/versioning-rs` | gated (reviewed; 5 prod findings fixed) | `VersioningSeam` / `Versioning.java`, `SelfUpdate.java` (HTTP), `RuneliteConfigUtil.java`, `LauncherVersionUtil.java` | `ADR-017` `max = 5.6` (actual `5.7x` / 1442 Rust / 251 seam lines, within `5.6x+50`) | `Gate passed.` (2922/2922 exact, `--messages`, 6 tests; 5 reviewer findings fixed) | host smoke `help` + version gate (Phase 1) | n/a | n/a (called from Rust host) |
 | 1 | `options-parser` | `rust/options-parser-rs` | gated (reviewed: NO FINDINGS) | `OptionsParserSeam` / `OptionsParser.java`, `VitaLiteOptions.java` | `ADR-017` `max = 6.3` (actual `4.7x`, 582 Rust / 123 seam lines) | `Gate passed.` (864/864 exact, `--messages`, 11 tests; reviewer: NO FINDINGS) | smoke `help` & `badint` (Phase 1) | n/a | n/a (called from Rust host) |
 | 1 | `log-tee` | `rust/log-tee-rs` | gated (host fd tee in Integration) | `LogTeeSeam` / `LogFileManager.java`, `TimestampedOutputStream.java`, `TeeOutputStream.java` | `ADR-017` `max = 43.6` (actual `19.5x`, 331 Rust / 17 seam lines) | `Gate passed.` (1404/1404 exact, `--messages`, 12 tests; reviewer: NO FINDINGS) | host integration test (Phase 1) | n/a | n/a (called from Rust host) |
-| 1 | `bootstrap-updater` | `rust/bootstrap-updater-rs` | pending | `RLUpdaterSeam` / `RLUpdater.java`, `bootstrap/beans/*`, `HashUtil.java` | — | — | — | — | — |
-| 1 | `artifact-loader` | `rust/artifact-loader-rs` | pending | `ArtifactLoaderSeam` / `ArtifactReader.java`, `Main.loadArtifacts` | — | — | — | — | — |
-| 1 | `signer-mapper` | `rust/signer-mapper-rs` | gated (in review) | `SignerMapperSeam` / `SignerMapper.java`, `ClassNodeUtil.java` | `ADR-017` `max = 11.9` (actual `11.7x`, 689 Rust / 59 seam lines) | `Gate passed.` (290/290 exact, `--messages`, 2 tests) | host startup (Phase 1) | 9,525/9,525 real `repository2` classes exact (0 mismatches) | n/a (called from Rust host) |
-| 1 | `patch-applier` | `rust/patch-applier-rs` | pending | `PatchApplierSeam` / `PatchApplier.java`, `BytecodePatcher.java` (apply) | — | — | — | — | — |
-| 1 | `cache-client` | `rust/cache-client-rs` | planned | `CacheClientSeam` / `CacheClient.fetchMasterIndex`, `UpdateCheckHandler`, `JS5Decoder` (JNI-wired) | — | — | — | — | — |
+| 1 | `bootstrap-updater` | `rust/bootstrap-updater-rs` | bridged (Wave 4 queued) | `RLUpdaterSeam` / `RLUpdater.java`, `bootstrap/beans/*`, `HashUtil.java` | `ADR-017` `max = 5.7` | — | — | — | — |
+| 1 | `artifact-loader` | `rust/artifact-loader-rs` | bridged (Wave 4 queued) | `ArtifactLoaderSeam` / `ArtifactReader.java`, `Main.loadArtifacts` | `ADR-017` `max = 7.5` | — | — | — | — |
+| 1 | `signer-mapper` | `rust/signer-mapper-rs` | gated (reviewed; TypeAnnotation 0x40/0x41 fix verified) | `SignerMapperSeam` / `SignerMapper.java`, `ClassNodeUtil.java` | `ADR-017` `max = 11.9` (actual `12.0x` / 710 Rust / 59 seam lines, within `11.9x+50`) | `Gate passed.` (293/293 exact, `--messages`, 2 tests; reviewer P1 fixed & recorded) | host startup (Phase 1) | 9,525/9,525 real `repository2` classes exact (0 mismatches) | n/a (called from Rust host) |
+| 1 | `patch-applier` | `rust/patch-applier-rs` | in progress (Wave 3) | `PatchApplierSeam` / `PatchApplier.java`, `BytecodePatcher.java` (apply) | `ADR-017` `max = 6.6` | — | — | — | — |
+| 1 | `cache-client` | `rust/cache-client-rs` | in progress (Wave 3) | `CacheClientSeam` / `CacheClient.fetchMasterIndex`, `UpdateCheckHandler`, `JS5Decoder` (JNI-wired) | `ADR-017` `max = 3.7` | — | — | — | — |
 | 2 | `shared-map-file` | `rust/shared-map-file-rs` | pending | `SharedMapFileSeam` / `SharedMapFile.java` | — | — | — | — | — |
 | 2 | `collision-map` | `rust/collision-map-rs` | pending | `CollisionMapSeam` / `VcolCodec.java`, `GlobalCollisionMap.java`, `SparseBitSet.java` | — | — | — | — | — |
 | 2 | `object-map` | `rust/object-map-rs` | pending | `ObjectMapSeam` / `ObjectMap.java` | — | — | — | — | — |
@@ -40,4 +40,4 @@ Tracks every unit across Phases 0–7, its status, files, size allowances (`ADR-
 
 ## Active Claims
 
-- Reviewing `signer-mapper`; preparing Wave 3 (`cache-client`, `patch-applier`) and Wave 4 (`bootstrap-updater`, `artifact-loader`).
+- Wave 3 active: `cache-client` (`rust/cache-client-rs`), `patch-applier` (`rust/patch-applier-rs`); reviewing `signer-mapper`; Wave 4 queued: `bootstrap-updater`, `artifact-loader`.
