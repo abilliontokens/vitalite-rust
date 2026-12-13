@@ -38,9 +38,10 @@
 //! - an availability mask shorter than the transport arrays lets the transports beyond it be taken, as
 //!   `TransportAvailability` allows whatever it was not told to block (the seam always gives a transport one
 //!   entry);
-//! - the seam's JSON is read with `serde_json`, which refuses a document nested more than 128 levels deep, or
-//!   holding a number beyond the range of a `double` (`1e999`), as `json`, where the seam's own reader takes both
-//!   (until it runs out of stack); no recorded document nests deeper than four levels or holds such a number.
+//! - the seam's JSON is read with `serde_json`, which refuses a document nested more than 128 levels deep,
+//!   holding a number beyond the range of a `double` (`1e999`), or holding an unpaired UTF-16 surrogate escape
+//!   (`\uD800`..`\uDFFF`) as `json`, where the seam's own reader accepts all three (until it runs out of stack);
+//!   no recorded document nests deeper than four levels, holds such a number, or contains a lone surrogate.
 
 #![forbid(unsafe_code)]
 
@@ -598,8 +599,14 @@ impl LiveSnapshot {
                         }
                         let (local_x, local_y) =
                             forward(x & CHUNK_MASK, y & CHUNK_MASK, (chunk >> 1) & 3);
-                        let copy_x = self.inst_base_x + column * CHUNK_SIZE + local_x;
-                        let copy_y = self.inst_base_y + row * CHUNK_SIZE + local_y;
+                        let copy_x = self
+                            .inst_base_x
+                            .wrapping_add(column.wrapping_mul(CHUNK_SIZE))
+                            .wrapping_add(local_x);
+                        let copy_y = self
+                            .inst_base_y
+                            .wrapping_add(row.wrapping_mul(CHUNK_SIZE))
+                            .wrapping_add(local_y);
                         let copy_plane = at as i32;
                         if self.covers(copy_x, copy_y, copy_plane) {
                             keys.push(compress(copy_x, copy_y, copy_plane));
@@ -2054,5 +2061,39 @@ mod tests {
         let side = tile(3214, 3201);
         assert_eq!(go(&[side], 8).packed, vec![side, tile(3215, 3200)]);
         assert_eq!(go(&[side], 12).packed, walked.packed);
+    }
+
+    /// `InstanceMap.toLive` adds `baseX + x * 8 + localX` in wrapping Java `int` arithmetic;
+    /// `live_keys` must not panic in debug builds when `inst_base_x`/`inst_base_y` are near `i32::MAX`.
+    #[test]
+    fn live_keys_wraps_near_int_max() {
+        let chunk = ((3200 / 8) << 14) | ((3200 / 8) << 3);
+        let snap = LiveSnapshot {
+            base_x: i32::MIN,
+            base_y: 6400,
+            size_x: 8,
+            size_y: 8,
+            margins: [0, 0, 0, 0],
+            flags: vec![0xFF; 4 * 64],
+            solid: vec![0; 4 * 64],
+            instanced: true,
+            inst_base_x: i32::MAX,
+            inst_base_y: 6400,
+            chunk_dims: vec![(1, 1)],
+            chunks: vec![chunk],
+        };
+        // local_x = 1 => copy_x = i32::MAX.wrapping_add(1) = i32::MIN, which `covers` accepts.
+        let keys = snap.live_keys(tile(3201, 3200));
+        assert_eq!(keys, vec![compress(i32::MIN, 6400, 0)]);
+
+        let snap_y = LiveSnapshot {
+            base_x: 6400,
+            base_y: 6400,
+            inst_base_x: 6400,
+            inst_base_y: i32::MAX,
+            ..snap
+        };
+        // local_y = 1 => copy_y wraps to i32::MIN, outside base_y=6400, so template key is returned.
+        assert_eq!(snap_y.live_keys(tile(3200, 3201)), vec![tile(3200, 3201)]);
     }
 }

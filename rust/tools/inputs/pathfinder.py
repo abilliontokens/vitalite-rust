@@ -686,6 +686,72 @@ def hand_cases():
     hand_reach(corner, (1, 1, 0), [(6, 6, 0)], west=0, south=0, size=8)
     hand_reach(corner, (1, 1, 0), [(6, 6, 0)], west=0, south=0, size=6)
     hand_reach(corner, (0, 0, 0), [(7, 7, 0)], west=-3, south=-3, size=20)
+    # Instance base near INT_MAX wraps cleanly in Java's InstanceMap.toLive arithmetic.
+    wrap_w = World((3200, 3200, 3207, 3207), (0,), default_open=True)
+    wrap_flags = [bytearray([0xFF] * 64), None, None, None]
+    hand(
+        "instance base_x INT_MAX wraps outside",
+        find_doc(
+            wrap_w,
+            (3200, 3200, 0),
+            [(3201, 3200, 0)],
+            live=live_doc(
+                6400,
+                6400,
+                8,
+                8,
+                wrap_flags,
+                margins=(0, 0, 0, 0),
+                instanced=True,
+                inst_base=(INT_MAX, 6400),
+                chunk_dims=[(1, 1)],
+                chunks=[chunk(3200, 3200, 0, 0)],
+            ),
+            most=100,
+        ),
+    )
+    hand(
+        "instance base_x INT_MAX wraps into covered INT_MIN",
+        find_doc(
+            wrap_w,
+            (3200, 3200, 0),
+            [(3201, 3200, 0)],
+            live=live_doc(
+                INT_MIN,
+                6400,
+                8,
+                8,
+                wrap_flags,
+                margins=(0, 0, 0, 0),
+                instanced=True,
+                inst_base=(INT_MAX, 6400),
+                chunk_dims=[(1, 1)],
+                chunks=[chunk(3200, 3200, 0, 0)],
+            ),
+            most=100,
+        ),
+    )
+    hand(
+        "instance base_y INT_MAX wraps",
+        find_doc(
+            wrap_w,
+            (3200, 3200, 0),
+            [(3200, 3201, 0)],
+            live=live_doc(
+                6400,
+                6400,
+                8,
+                8,
+                wrap_flags,
+                margins=(0, 0, 0, 0),
+                instanced=True,
+                inst_base=(6400, INT_MAX),
+                chunk_dims=[(1, 1)],
+                chunks=[chunk(3200, 3200, 0, 0)],
+            ),
+            most=100,
+        ),
+    )
 
 
 def hand_reach(world, start, goals, **kw):

@@ -1,6 +1,7 @@
 mod cache_client;
 mod collision_map;
 mod object_map;
+mod pathfinder;
 pub mod registry;
 mod scene_reach;
 mod shared_map;
@@ -50,6 +51,7 @@ pub fn register_all(env: &mut jni::Env<'_>) -> Result<(), RegistrationError> {
     cache_client::register(env)?;
     scene_reach::register(env)?;
     collision_map::register(env)?;
+    pathfinder::register(env)?;
     object_map::register(env)?;
     Ok(())
 }

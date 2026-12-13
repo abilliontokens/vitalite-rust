@@ -15,6 +15,7 @@ scene-reach-rs = { path = "../../scene-reach-rs", default-features = false }
 shared-map-file-rs = { path = "../../shared-map-file-rs", default-features = false }
 collision-map-rs = { path = "../../collision-map-rs", default-features = false }
 object-map-rs = { path = "../../object-map-rs", default-features = false }
+pathfinder-rs = { path = "../../pathfinder-rs", default-features = false }
 jni = "0.22.4"
 memmap2 = "0.9"
 slab = "0.4"

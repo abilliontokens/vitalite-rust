@@ -4,6 +4,7 @@ import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -23,6 +24,7 @@ public final class InstanceMap
     private final int baseX;
     private final int baseY;
     private final int[][][] chunks;
+    private volatile int[][] flat;
 
     private InstanceMap(int baseX, int baseY, int[][][] chunks)
     {
@@ -62,6 +64,76 @@ public final class InstanceMap
     public boolean instanced()
     {
         return chunks != null;
+    }
+
+    /**
+     * @return the scene's base x, 0 outside an instance
+     */
+    int baseX()
+    {
+        return baseX;
+    }
+
+    /**
+     * @return the scene's base y, 0 outside an instance
+     */
+    int baseY()
+    {
+        return baseY;
+    }
+
+    /**
+     * The template chunks laid out for the native search: {@code {dims, chunks}}, where dims holds a column count and a row count for each plane and chunks holds every plane's chunks one column at a time ({@code column * rows + row}), -1 where a column is shorter than the plane's rows. Empty arrays outside an instance. Taken once: the map never changes.
+     *
+     * @return the dims and the chunks, or null when the chunks are too many to lay out
+     */
+    int[][] flattened()
+    {
+        int[][] taken = flat;
+        if (taken == null)
+        {
+            taken = flatten();
+            flat = taken;
+        }
+        return taken;
+    }
+
+    private int[][] flatten()
+    {
+        if (chunks == null)
+        {
+            return new int[][] {new int[0], new int[0]};
+        }
+        int[] dims = new int[chunks.length * 2];
+        long total = 0;
+        for (int plane = 0; plane < chunks.length; plane++)
+        {
+            int rows = 0;
+            for (int[] column : chunks[plane])
+            {
+                rows = Math.max(rows, column.length);
+            }
+            dims[plane * 2] = chunks[plane].length;
+            dims[plane * 2 + 1] = rows;
+            total += (long) chunks[plane].length * rows;
+        }
+        if (total > Integer.MAX_VALUE)
+        {
+            return null;
+        }
+        int[] laid = new int[(int) total];
+        Arrays.fill(laid, -1);
+        int at = 0;
+        for (int plane = 0; plane < chunks.length; plane++)
+        {
+            int rows = dims[plane * 2 + 1];
+            for (int x = 0; x < chunks[plane].length; x++)
+            {
+                System.arraycopy(chunks[plane][x], 0, laid, at + x * rows, chunks[plane][x].length);
+            }
+            at += chunks[plane].length * rows;
+        }
+        return new int[][] {dims, laid};
     }
 
     /**

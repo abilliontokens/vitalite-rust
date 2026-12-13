@@ -364,12 +364,25 @@ public final class FacadeReplay {
         }
     }
 
+    /**
+     * Runs every line of a JSONL file through both routes in one JVM and requires equal outcomes. A line is
+     * {@code {"fn": ..., "args": [...]}} as in {@code cases.jsonl}, with an optional {@code "kind"} naming the family
+     * of scenario it belongs to; the verdict is followed by the tally of each kind and the time each route took.
+     * {@code -Dvitalite.shadow.results=<file>} also writes one tab-separated line per input (line number, kind,
+     * {@code equal} or {@code DIFFERENT}, what the Java route answered), for counting what the scenarios found.
+     */
     private static void runShadow(String unitId, Map<String, ExportSpec> exports, Path inputPath,
                                   boolean checkMessages, double floatTol) throws IOException {
         int total = 0;
         int matched = 0;
         int failed = 0;
-        try (BufferedReader br = Files.newBufferedReader(inputPath, StandardCharsets.UTF_8)) {
+        long javaNanos = 0;
+        long nativeNanos = 0;
+        Map<String, int[]> kinds = new java.util.TreeMap<>();
+        String resultsPath = System.getProperty("vitalite.shadow.results");
+        try (BufferedReader br = Files.newBufferedReader(inputPath, StandardCharsets.UTF_8);
+             java.io.PrintWriter results = resultsPath == null ? null
+                     : new java.io.PrintWriter(Files.newBufferedWriter(Paths.get(resultsPath), StandardCharsets.UTF_8))) {
             String line;
             int lineNo = 0;
             while ((line = br.readLine()) != null) {
@@ -378,6 +391,7 @@ public final class FacadeReplay {
                 total++;
                 JsonObject obj = JsonParser.parseString(line).getAsJsonObject();
                 String fn = obj.get("fn").getAsString();
+                String kind = obj.has("kind") ? obj.get("kind").getAsString() : "";
                 ExportSpec spec = exports.get(fn);
                 JsonArray rawArgs = obj.getAsJsonArray("args");
                 Object[] decoded = new Object[spec.paramTypes.length];
@@ -388,6 +402,7 @@ public final class FacadeReplay {
                 System.setProperty("vitalite.unit." + unitId, "java");
                 Object javaVal = null;
                 Throwable javaErr = null;
+                long began = System.nanoTime();
                 try {
                     javaVal = spec.method.invoke(null, cloneArgs(decoded));
                 } catch (InvocationTargetException ite) {
@@ -395,10 +410,12 @@ public final class FacadeReplay {
                 } catch (IllegalAccessException e) {
                     throw new RuntimeException(e);
                 }
+                javaNanos += System.nanoTime() - began;
 
                 System.clearProperty("vitalite.unit." + unitId);
                 Object nativeVal = null;
                 Throwable nativeErr = null;
+                began = System.nanoTime();
                 try {
                     nativeVal = spec.method.invoke(null, cloneArgs(decoded));
                 } catch (InvocationTargetException ite) {
@@ -406,6 +423,7 @@ public final class FacadeReplay {
                 } catch (IllegalAccessException e) {
                     throw new RuntimeException(e);
                 }
+                nativeNanos += System.nanoTime() - began;
 
                 boolean eq;
                 if (javaErr != null || nativeErr != null) {
@@ -415,8 +433,11 @@ public final class FacadeReplay {
                 } else {
                     eq = valuesEqual(nativeVal, javaVal, floatTol);
                 }
+                int[] tally = kinds.computeIfAbsent(kind, k -> new int[2]);
+                tally[0]++;
                 if (eq) {
                     matched++;
+                    tally[1]++;
                 } else {
                     failed++;
                     if (failed <= 10) {
@@ -425,9 +446,20 @@ public final class FacadeReplay {
                                 + " native=" + (nativeErr != null ? nativeErr : formatVal(nativeVal)));
                     }
                 }
+                if (results != null) {
+                    results.println(lineNo + "\t" + kind + "\t" + (eq ? "equal" : "DIFFERENT") + "\t"
+                            + (javaErr != null ? "error " + javaErr : formatVal(javaVal)));
+                }
             }
         }
         System.out.println("SHADOW (" + unitId + "): " + matched + "/" + total + " matched");
+        if (kinds.size() > 1 || !kinds.containsKey("")) {
+            for (Map.Entry<String, int[]> entry : kinds.entrySet()) {
+                System.out.println("  kind " + (entry.getKey().isEmpty() ? "(untagged)" : entry.getKey()) + ": "
+                        + entry.getValue()[1] + "/" + entry.getValue()[0]);
+            }
+        }
+        System.out.printf("  time: java %.1f s, native %.1f s%n", javaNanos / 1e9, nativeNanos / 1e9);
         if (failed > 0) {
             System.exit(1);
         }

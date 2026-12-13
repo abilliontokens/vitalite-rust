@@ -34,6 +34,16 @@ public interface CollisionMap {
     }
 
     /**
+     * The native view a search runs over: the handle of this map in the native collision registry, or of a table
+     * registered there. Opening it is the implementation's business; a map reads through Java when it has none.
+     *
+     * @return the native view a search runs over, 0 when there is none
+     */
+    default long nativeView() {
+        return 0;
+    }
+
+    /**
      * Finds the nearest walkable point using Euclidean distance priority.
      * @param start The starting WorldPoint
      * @param maxRadius Maximum distance to search

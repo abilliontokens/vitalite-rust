@@ -47,6 +47,7 @@ public final class LiveLayer
     private final boolean[][] solid;
     private final InstanceMap map;
     private final WorldPoint origin;
+    private volatile Flat flat;
 
     private LiveLayer(int baseX, int baseY, int sizeX, int sizeY, Margins margins, byte[][] flags, boolean[][] solid, InstanceMap map, WorldPoint origin)
     {
@@ -505,5 +506,101 @@ public final class LiveLayer
         }
         WorldPoint copy = map.nearestLive(tile, origin);
         return copy == null ? tile : copy;
+    }
+
+    /**
+     * The layer as the native search reads it, laid out once on first use: a layer never changes after it is built.
+     *
+     * @return the layout, or null when the layer is not four planes of flags and solids of the scene's size, which the native search cannot read
+     */
+    Flat flat()
+    {
+        Flat taken = flat;
+        if (taken == null)
+        {
+            taken = Flat.of(this);
+            flat = taken;
+        }
+        return taken;
+    }
+
+    /**
+     * A layer laid out for the native search: the flags and solids of the four planes one after another, each indexed {@code x * sizeY + y}, and the template chunks of an instance as InstanceMap lays them out. The arrays are made once and never changed.
+     */
+    static final class Flat
+    {
+        private static final Flat EMPTY = new Flat(0, 0, 0, 0, 0, 0, 0, 0, new byte[0], new byte[0], false, 0, 0, new int[0], new int[0]);
+
+        final int baseX;
+        final int baseY;
+        final int sizeX;
+        final int sizeY;
+        final int marginWest;
+        final int marginSouth;
+        final int marginEast;
+        final int marginNorth;
+        final byte[] flags;
+        final byte[] solid;
+        final boolean instanced;
+        final int instanceBaseX;
+        final int instanceBaseY;
+        final int[] chunkDims;
+        final int[] chunkFlat;
+
+        private Flat(int baseX, int baseY, int sizeX, int sizeY, int marginWest, int marginSouth, int marginEast, int marginNorth, byte[] flags, byte[] solid, boolean instanced, int instanceBaseX, int instanceBaseY, int[] chunkDims, int[] chunkFlat)
+        {
+            this.baseX = baseX;
+            this.baseY = baseY;
+            this.sizeX = sizeX;
+            this.sizeY = sizeY;
+            this.marginWest = marginWest;
+            this.marginSouth = marginSouth;
+            this.marginEast = marginEast;
+            this.marginNorth = marginNorth;
+            this.flags = flags;
+            this.solid = solid;
+            this.instanced = instanced;
+            this.instanceBaseX = instanceBaseX;
+            this.instanceBaseY = instanceBaseY;
+            this.chunkDims = chunkDims;
+            this.chunkFlat = chunkFlat;
+        }
+
+        /**
+         * A layer without planes plans no tile (covers is false for all), whatever its sizes and instance map say, so it reads as the empty layout.
+         */
+        private static Flat of(LiveLayer layer)
+        {
+            if (layer.flags.length == 0)
+            {
+                return EMPTY;
+            }
+            long cells = (long) layer.sizeX * layer.sizeY;
+            if (layer.flags.length != PLANES || layer.solid.length != PLANES || layer.sizeX < 0 || layer.sizeY < 0 || cells * PLANES > Integer.MAX_VALUE)
+            {
+                return null;
+            }
+            int[][] chunks = layer.map.flattened();
+            if (chunks == null)
+            {
+                return null;
+            }
+            int size = (int) cells;
+            byte[] flags = new byte[PLANES * size];
+            byte[] solid = new byte[PLANES * size];
+            for (int plane = 0; plane < PLANES; plane++)
+            {
+                if (layer.flags[plane].length != size || layer.solid[plane].length != size)
+                {
+                    return null;
+                }
+                System.arraycopy(layer.flags[plane], 0, flags, plane * size, size);
+                for (int i = 0; i < size; i++)
+                {
+                    solid[plane * size + i] = (byte) (layer.solid[plane][i] ? 1 : 0);
+                }
+            }
+            return new Flat(layer.baseX, layer.baseY, layer.sizeX, layer.sizeY, layer.margins.west, layer.margins.south, layer.margins.east, layer.margins.north, flags, solid, layer.map.instanced(), layer.map.baseX(), layer.map.baseY(), chunks[0], chunks[1]);
+        }
     }
 }

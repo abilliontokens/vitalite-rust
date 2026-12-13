@@ -113,26 +113,41 @@ fn validate(payload: &[u8]) -> Result<(), JavaException> {
         .map_err(|text| JavaException::from_text(&text))
 }
 
+/// The handle names no open map.
+pub(crate) struct UnknownHandle;
+
+/// Lends the map of `handle` to `lend`. `Err` when the handle is not open, and `Ok(None)` when the map no longer
+/// opens: `openCollision` validated the payload, so that can only mean the mapped file was corrupted in place, where
+/// the original reads whatever the file holds.
+pub(crate) fn with_map<T>(
+    handle: jlong,
+    lend: impl FnOnce(&CollisionMap<'_>) -> T,
+) -> Result<Option<T>, UnknownHandle> {
+    let mapped = MAPS.get(handle).ok_or(UnknownHandle)?;
+    let payload = mapped.get(HEADER_LEN..).unwrap_or_default();
+    Ok(open_payload(payload).ok().map(|map| lend(&map)))
+}
+
 /// Answers `query` from the map of `handle`. `None` after throwing `IllegalStateException` when the handle is not
-/// open, and `None` without an exception when the map no longer opens: `openCollision` validated the payload, so that
-/// can only mean the mapped file was corrupted in place, where the original reads whatever the file holds. The natives
-/// that call this declare no checked exception, so that case answers the type's default instead of throwing the
-/// `IOException` that opening the payload reports.
+/// open, and `None` without an exception when the map no longer opens (see `with_map`). The natives that call this
+/// declare no checked exception, so that case answers the type's default instead of throwing the `IOException` that
+/// opening the payload reports.
 fn query<T>(
     env: &mut Env<'_>,
     handle: jlong,
     query: impl FnOnce(&CollisionMap<'_>) -> T,
 ) -> Option<T> {
-    let Some(mapped) = MAPS.get(handle) else {
-        JavaException::new(
-            "java.lang.IllegalStateException",
-            Some("Unknown collision map handle".to_string()),
-        )
-        .throw(env);
-        return None;
-    };
-    let payload = mapped.get(HEADER_LEN..).unwrap_or_default();
-    open_payload(payload).ok().map(|map| query(&map))
+    match with_map(handle, query) {
+        Ok(answer) => answer,
+        Err(UnknownHandle) => {
+            JavaException::new(
+                "java.lang.IllegalStateException",
+                Some("Unknown collision map handle".to_string()),
+            )
+            .throw(env);
+            None
+        }
+    }
 }
 
 extern "system" fn native_open_collision<'local>(

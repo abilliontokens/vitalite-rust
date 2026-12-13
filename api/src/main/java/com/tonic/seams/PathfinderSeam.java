@@ -195,6 +195,9 @@ public final class PathfinderSeam {
             if (field != null) {
                 field.set(null, previous);
             }
+            if (collision.map != null) {
+                collision.map.close();
+            }
         }
 
         Class<?> stepClass = Class.forName(PF + "impl.Step");
@@ -268,7 +271,14 @@ public final class PathfinderSeam {
         for (int goal : goals) {
             targets.add(create(areaConstructor, goal & 0x3FFF, (goal >>> 14) & 0x7FFF, 1, 1, (goal >>> 29) & 7));
         }
-        Object reached = invoke(reachClass.getMethod("anyReachable", Class.forName(POINT), List.class), bounded, point(start), targets);
+        Object reached;
+        try {
+            reached = invoke(reachClass.getMethod("anyReachable", Class.forName(POINT), List.class), bounded, point(start), targets);
+        } finally {
+            if (collision.map != null) {
+                collision.map.close();
+            }
+        }
         return "{\"reached\":" + reached + "}";
     }
 
@@ -341,6 +351,58 @@ public final class PathfinderSeam {
         @Override
         public byte e(short x, short y, byte z) {
             return (byte) (entry(x | y << 14 | z << 29) >> 4 & 1);
+        }
+
+        /** The table as registered with the native search, 0 until it is asked for. */
+        private long view;
+        private java.lang.ref.Cleaner.Cleanable cleanable;
+        /** Registers the table with the native search the first time it is asked for, so a run that reads it in Java never does. */
+        @Override
+        public long nativeView() {
+            if (view == 0) {
+                int count = entries.size();
+                int[] packed = new int[count];
+                byte[] all = new byte[count];
+                boolean[] walkable = new boolean[count];
+                int at = 0;
+                for (Map.Entry<Integer, Integer> entry : entries.entrySet()) {
+                    packed[at] = entry.getKey();
+                    all[at] = (byte) (int) entry.getValue();
+                    walkable[at] = (entry.getValue() >> 8) != 0;
+                    at++;
+                }
+                view = com.tonic.nativebridge.NativePathfinder.registerCollisionTable(packed, all, walkable, (byte) defaultAll, defaultWalkable != 0);
+                cleanable = Cleaning.CLEANER.register(this, new Release(view));
+            }
+            return view;
+        }
+
+        /** Frees the registered table when the seam is done with it; the cleaner frees one nothing closed. */
+        void close() {
+            if (cleanable != null) {
+                cleanable.clean();
+                cleanable = null;
+            }
+            view = 0;
+        }
+
+        /** Holds the cleaner, made with the first registered table, so a run that never registers one starts no thread. */
+        private static final class Cleaning {
+            static final java.lang.ref.Cleaner CLEANER = java.lang.ref.Cleaner.create();
+        }
+
+        /** What the cleaner does for one table: it holds the handle and nothing else, and freeing a handle twice is harmless. */
+        private static final class Release implements Runnable {
+            private final long handle;
+
+            Release(long handle) {
+                this.handle = handle;
+            }
+
+            @Override
+            public void run() {
+                com.tonic.nativebridge.NativePathfinder.freeCollisionTable(handle);
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package com.tonic.services.pathfinder.collision;
 
+import com.tonic.Logger;
 import com.tonic.nativebridge.NativeCollision;
 import com.tonic.services.pathfinder.SharedMapFile;
 import com.tonic.services.pathfinder.Walker;
@@ -52,6 +53,7 @@ public class GlobalCollisionMap implements CollisionMap
     private static final int TABLE_OPEN = 1;
     private static final int TABLE_SHUT = 2;
     private static final int TABLE_FIRST = 3;
+    private static final long UNOPENED = -1;
 
     private final int slots;
     private final IntBuffer index;
@@ -63,6 +65,11 @@ public class GlobalCollisionMap implements CollisionMap
      * The native map this one answers from, 0 when its file is read by Java.
      */
     private final long handle;
+
+    /**
+     * What {@link #nativeView} opened over this map's shared file: UNOPENED before it ran, 0 when the file could not be opened.
+     */
+    private volatile long view = UNOPENED;
 
     private GlobalCollisionMap(ByteBuffer data)
     {
@@ -224,6 +231,50 @@ public class GlobalCollisionMap implements CollisionMap
             return NativeCollision.nearestWalkable(handle, x, y, z, maxRadius);
         }
         return CollisionMap.super.nearestWalkableXY(x, y, z, maxRadius);
+    }
+
+    /**
+     * The native view of this map: the handle it answers from when its file is read natively, else a native view of the
+     * shared file it was mapped from, opened the first time it is asked for and kept.
+     *
+     * @return the native view a search runs over, 0 when the file cannot be opened natively
+     */
+    @Override
+    public long nativeView()
+    {
+        if (handle != 0)
+        {
+            return handle;
+        }
+        long opened = view;
+        return opened == UNOPENED ? openView() : opened;
+    }
+
+    /**
+     * Opens the shared file as a native view. This map's load built the file and mapped it, so the native open finds it
+     * complete and reads no resource; a file that is not complete leaves the map without a view rather than building it.
+     */
+    private synchronized long openView()
+    {
+        if (view == UNOPENED)
+        {
+            long opened = 0;
+            try
+            {
+                opened = SharedMapFile.openNative(RESOURCE, FORMAT, (key, directory, nowMillis, jarPath, bytes) ->
+                    jarPath == null && bytes == null ? NativeCollision.openCollision(key, directory, nowMillis, null, null) : 0);
+            }
+            catch (IOException e)
+            {
+                Logger.warn("[Pathfinder] Could not open the native collision view: " + e.getMessage());
+            }
+            if (opened != 0)
+            {
+                Cleaning.CLEANER.register(this, new Release(opened));
+            }
+            view = opened;
+        }
+        return view;
     }
 
     private byte open(int bit)

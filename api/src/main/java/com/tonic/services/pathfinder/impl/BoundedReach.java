@@ -1,5 +1,7 @@
 package com.tonic.services.pathfinder.impl;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativePathfinder;
 import com.tonic.services.pathfinder.collision.CollisionMap;
 import com.tonic.services.pathfinder.collision.Flags;
 import com.tonic.services.pathfinder.transports.Transport;
@@ -55,6 +57,14 @@ public final class BoundedReach
      */
     public boolean anyReachable(WorldPoint start, List<WorldArea> targets)
     {
+        if (map != null && transports != null && availability != null && NativeBridge.use("pathfinder"))
+        {
+            long view = map.nativeView();
+            if (view != 0)
+            {
+                return reachNatively(view, start, targets);
+            }
+        }
         IntOpenHashSet goals = new IntOpenHashSet();
         for (int goal : WorldPointUtil.toCompressedPoints(targets.toArray(new WorldArea[0])))
         {
@@ -104,6 +114,41 @@ public final class BoundedReach
             }
         }
         return false;
+    }
+
+    /**
+     * The search of anyReachable in Rust, over the same transports and the availability asked now.
+     */
+    private boolean reachNatively(long view, WorldPoint start, List<WorldArea> targets)
+    {
+        int[] goals = WorldPointUtil.toCompressedPoints(targets.toArray(new WorldArea[0]));
+        int first = WorldPointUtil.compress(start);
+        if (!inside(first))
+        {
+            return false;
+        }
+        boolean anyInside = false;
+        for (int goal : goals)
+        {
+            if (inside(goal))
+            {
+                anyInside = true;
+                break;
+            }
+        }
+        if (!anyInside)
+        {
+            return false;
+        }
+        Pathfinder.Graph graph = Pathfinder.Graph.acquire(transports);
+        try
+        {
+            return NativePathfinder.boundedReach(view, graph.handle, graph.mask(availability), westX, southY, size, first, goals);
+        }
+        finally
+        {
+            Pathfinder.Graph.release(graph);
+        }
     }
 
     private void visit(int tile, IntOpenHashSet visited, IntArrayFIFOQueue queue)

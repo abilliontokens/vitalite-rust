@@ -1,6 +1,8 @@
 package com.tonic.services.pathfinder.impl;
 
 import com.tonic.Logger;
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativePathfinder;
 import com.tonic.services.pathfinder.Walker;
 import com.tonic.services.pathfinder.abstractions.IPathfinder;
 import com.tonic.services.pathfinder.collections.BFSCache;
@@ -10,6 +12,7 @@ import com.tonic.services.pathfinder.teleports.Teleport;
 import com.tonic.services.pathfinder.transports.Transport;
 import com.tonic.services.pathfinder.transports.TransportAvailability;
 import com.tonic.util.WorldPointUtil;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMap;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntIterator;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
@@ -18,6 +21,7 @@ import net.runelite.api.coords.WorldArea;
 import net.runelite.api.coords.WorldPoint;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -41,6 +45,8 @@ public class Pathfinder implements IPathfinder
      */
     public static final int MOST_TILES = 10_000_000;
 
+    private static final int[] NO_GOALS = new int[0];
+
     private final Int2ObjectOpenHashMap<ObjectArrayList<Transport>> transports;
     private final TransportAvailability availability;
     private final List<Teleport> teleports;
@@ -48,6 +54,7 @@ public class Pathfinder implements IPathfinder
     private final LiveLayer live;
     private int mostTiles = MOST_TILES;
     private IntOpenHashSet goals;
+    private int[] rawGoals = NO_GOALS;
     private SearchWorkspace work;
     private Teleport teleport;
     private int tilesReached;
@@ -108,13 +115,15 @@ public class Pathfinder implements IPathfinder
             Logger.warn("[Pathfinder] Cannot plan a route to a blocked tile " + target);
             this.goals = new IntOpenHashSet();
         }
+        this.rawGoals = goals.isEmpty() ? NO_GOALS : new int[] {WorldPointUtil.compress(target)};
         return find(start);
     }
 
     @Override
     public List<Step> find(WorldPoint start, WorldArea... worldAreas)
     {
-        this.goals = goalsAt(WorldPointUtil.toCompressedPoints(worldAreas));
+        this.rawGoals = WorldPointUtil.toCompressedPoints(worldAreas);
+        this.goals = null;
         return find(start);
     }
 
@@ -159,6 +168,19 @@ public class Pathfinder implements IPathfinder
         {
             return new ArrayList<>();
         }
+        if (NativeBridge.use("pathfinder"))
+        {
+            long view = Walker.getCollisionMap().nativeView();
+            LiveLayer.Flat flat = view == 0 ? null : live.flat();
+            if (flat != null)
+            {
+                return findNatively(start, view, flat);
+            }
+        }
+        if (this.goals == null)
+        {
+            this.goals = goalsAt(rawGoals);
+        }
         try
         {
             int first = WorldPointUtil.compress(start);
@@ -180,6 +202,55 @@ public class Pathfinder implements IPathfinder
                 tilesReached = work.visited.size();
                 SearchWorkspaces.release(work);
                 work = null;
+            }
+        }
+    }
+
+    /**
+     * The search of find(WorldPoint) in Rust: the targets the caller named go over as they are (the search puts their copies in an instance itself), and the route comes back as tiles with the index of the transport taken from each.
+     */
+    private List<Step> findNatively(WorldPoint start, long view, LiveLayer.Flat flat)
+    {
+        Graph graph = null;
+        try
+        {
+            tilesReached = 0;
+            int first = WorldPointUtil.compress(start);
+            graph = Graph.acquire(transports);
+            int[] landings = new int[teleports.size()];
+            int landing = 0;
+            for (Teleport candidate : teleports)
+            {
+                landings[landing++] = WorldPointUtil.compress(candidate.getDestination());
+            }
+            Object[] found = NativePathfinder.findPath(view, graph.handle, first, rawGoals, graph.mask(availability), landings, teleportPenalty, mostTiles,
+                flat.baseX, flat.baseY, flat.sizeX, flat.sizeY, flat.marginWest, flat.marginSouth, flat.marginEast, flat.marginNorth,
+                flat.flags, flat.solid, flat.instanced, flat.instanceBaseX, flat.instanceBaseY, flat.chunkDims, flat.chunkFlat);
+            if (found == null)
+            {
+                return new ArrayList<>();
+            }
+            int[] tiles = (int[]) found[0];
+            int[] taken = (int[]) found[1];
+            tilesReached = ((int[]) found[2])[0];
+            List<Step> path = new ArrayList<>(tiles.length);
+            for (int i = 0; i < tiles.length; i++)
+            {
+                path.add(new Step(tiles[i], taken[i] < 0 ? null : graph.byIndex[taken[i]], live));
+            }
+            this.teleport = teleportStarting(path, first);
+            return path;
+        }
+        catch (Exception e)
+        {
+            Logger.error(e, "[Pathfinder] %e");
+            return new ArrayList<>();
+        }
+        finally
+        {
+            if (graph != null)
+            {
+                Graph.release(graph);
             }
         }
     }
@@ -467,5 +538,124 @@ public class Pathfinder implements IPathfinder
         }
         Arrival held = work.pending.get(tile);
         return held != null && held.level <= level;
+    }
+
+    /**
+     * The transport graph as the native search holds it: every transport of the map the engines are built with, flattened in the order of its tiles' keys (a tile's own transports in the order of its list) and registered once. It stays registered while that map object is the one searched, and is freed when another replaces it and no search still uses it. The map is replaced whole when the transports change, so its identity says whether the registered copy is current.
+     */
+    static final class Graph
+    {
+        private static Graph current;
+
+        private final Object source;
+        final Transport[] byIndex;
+        final long handle;
+        private volatile boolean[] allowed;
+        private int users;
+        private boolean retired;
+
+        private Graph(Object source, Transport[] byIndex, long handle)
+        {
+            this.source = source;
+            this.byIndex = byIndex;
+            this.handle = handle;
+        }
+
+        /**
+         * Takes the graph of a transport map for a search; release it when the search is done.
+         *
+         * @param transports the transports by the packed tile they leave from
+         * @return the graph registered for this very map
+         */
+        static synchronized Graph acquire(Int2ObjectMap<ObjectArrayList<Transport>> transports)
+        {
+            Graph graph = current;
+            if (graph == null || graph.source != transports)
+            {
+                Graph next = register(transports);
+                current = next;
+                if (graph != null)
+                {
+                    graph.retired = true;
+                    if (graph.users == 0)
+                    {
+                        NativePathfinder.freeTransports(graph.handle);
+                    }
+                }
+                graph = next;
+            }
+            graph.users++;
+            return graph;
+        }
+
+        static synchronized void release(Graph graph)
+        {
+            graph.users--;
+            if (graph.retired && graph.users == 0)
+            {
+                NativePathfinder.freeTransports(graph.handle);
+            }
+        }
+
+        private static Graph register(Int2ObjectMap<ObjectArrayList<Transport>> transports)
+        {
+            int[] keys = transports.keySet().toIntArray();
+            Arrays.sort(keys);
+            int count = 0;
+            for (int key : keys)
+            {
+                ObjectArrayList<Transport> leaving = transports.get(key);
+                count += leaving == null ? 0 : leaving.size();
+            }
+            int[] from = new int[count];
+            int[] to = new int[count];
+            int[] duration = new int[count];
+            Transport[] byIndex = new Transport[count];
+            int at = 0;
+            for (int key : keys)
+            {
+                ObjectArrayList<Transport> leaving = transports.get(key);
+                if (leaving == null)
+                {
+                    continue;
+                }
+                for (Transport transport : leaving)
+                {
+                    from[at] = key;
+                    to[at] = transport.getDestination().getPacked();
+                    duration[at] = transport.getDuration();
+                    byIndex[at++] = transport;
+                }
+            }
+            return new Graph(transports, byIndex, NativePathfinder.registerTransports(from, to, duration));
+        }
+
+        /**
+         * Which transports the search may take, one entry per transport of the graph, asked of the availability now: it holds no state a search could change, and its answer for a transport is the same wherever it is asked.
+         *
+         * @param availability which transports may be taken
+         * @return the mask, by index into the graph; not to be changed
+         */
+        boolean[] mask(TransportAvailability availability)
+        {
+            boolean[] mask;
+            if (availability == TransportAvailability.ALL)
+            {
+                mask = allowed;
+                if (mask == null)
+                {
+                    mask = new boolean[byIndex.length];
+                    Arrays.fill(mask, true);
+                    allowed = mask;
+                }
+                return mask;
+            }
+            mask = new boolean[byIndex.length];
+            for (int i = 0; i < mask.length; i++)
+            {
+                mask[i] = availability.allows(byIndex[i]);
+            }
+            return mask;
+        }
     }
 }
