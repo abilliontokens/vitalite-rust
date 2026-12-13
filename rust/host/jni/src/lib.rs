@@ -2,6 +2,7 @@ mod cache_client;
 mod collision_map;
 mod mouse_packet;
 mod object_map;
+mod packet_map;
 mod pathfinder;
 mod rapids;
 pub mod registry;
@@ -61,6 +62,7 @@ pub fn register_all(env: &mut jni::Env<'_>) -> Result<(), RegistrationError> {
     sea_graph::register(env)?;
     rapids::register(env)?;
     mouse_packet::register(env)?;
+    packet_map::register(env)?;
     Ok(())
 }
 /// Entry point when loaded via `System.load` (`-Dvitalite.native.lib=...`).

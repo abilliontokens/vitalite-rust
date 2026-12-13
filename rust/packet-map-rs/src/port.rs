@@ -88,11 +88,22 @@ impl PacketStore {
         })
     }
 
+    /// The definition at `index`, counting in the order they were given to [`PacketStore::new`] (the order of
+    /// `PacketMapReader.defs`): the numbering [`PacketStore::entry_index_by_id`] answers in, and the one a binding
+    /// passes across.
+    pub fn entry(&self, index: usize) -> Option<&Entry> {
+        self.entries.get(index)
+    }
+
+    /// The index of the entry `analyze` and `prettify` use for a packet id: the first of its id, whatever its versions.
+    pub fn entry_index_by_id(&self, id: i32) -> Option<usize> {
+        self.first_by_id.get(&id).copied()
+    }
+
     /// The entry `analyze` and `prettify` use for a packet id: the first of its id, whatever its versions.
     pub fn by_id(&self, id: i32) -> Option<&Entry> {
-        self.first_by_id
-            .get(&id)
-            .and_then(|&index| self.entries.get(index))
+        self.entry_index_by_id(id)
+            .and_then(|index| self.entry(index))
     }
 }
 

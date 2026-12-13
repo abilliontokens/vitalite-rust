@@ -1216,6 +1216,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "packet-map-rs"
+version = "0.1.0"
+dependencies = [
+ "flate2",
+ "jni 0.21.1",
+ "mimalloc",
+ "serde",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "patch-applier-rs"
 version = "0.1.0"
 dependencies = [
@@ -2272,6 +2284,7 @@ dependencies = [
  "memmap2",
  "mouse-packet-rs",
  "object-map-rs",
+ "packet-map-rs",
  "pathfinder-rs",
  "rapids-rs",
  "scene-reach-rs",
