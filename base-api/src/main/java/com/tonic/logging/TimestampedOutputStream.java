@@ -37,8 +37,14 @@ public class TimestampedOutputStream extends FilterOutputStream {
         }
     }
 
+    public static String formatTimestampAt(long epochMillis) {
+        LocalDateTime dt = java.time.Instant.ofEpochMilli(epochMillis).atOffset(java.time.ZoneOffset.UTC).toLocalDateTime();
+        return "[" + dt.format(FORMATTER) + "] ";
+    }
+
     private void writeTimestamp() throws IOException {
-        String timestamp = "[" + LocalDateTime.now().format(FORMATTER) + "] ";
+        long epochMillis = LocalDateTime.now().toInstant(java.time.ZoneOffset.UTC).toEpochMilli();
+        String timestamp = formatTimestampAt(epochMillis);
         out.write(timestamp.getBytes(StandardCharsets.UTF_8));
     }
 }

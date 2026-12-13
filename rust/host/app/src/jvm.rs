@@ -124,6 +124,7 @@ pub fn build_jvm_options(
 /// HotSpot `exit` hook registered via `JavaVMOption { optionString: "exit", extraInfo }`.
 /// Must not return.
 extern "C" fn jvm_exit_hook(code: c_int) -> ! {
+    crate::log_tee::flush();
     std::process::exit(code)
 }
 

@@ -212,11 +212,16 @@ fn apply_diff_bytes(original: &[u8], diff: &[u8]) -> Result<Vec<u8>, PatchError>
     Ok(new_buf)
 }
 
+/// Typed byte-slice entry point for Rust callers (`patch-applier-rs`).
+pub fn apply_diff_raw(original: &[u8], diff: &[u8]) -> Result<Vec<u8>, String> {
+    apply_diff_bytes(original, diff).map_err(PatchError::into_message)
+}
+
 /// Port of `applyDiff` (`src/main/java/com/tonic/patch/BytecodePatcher.java:45`).
 pub fn apply_diff(original: Vec<i64>, diff: Vec<i64>) -> Result<Vec<i64>, String> {
     let orig_bytes: Vec<u8> = original.into_iter().map(|b| b as i8 as u8).collect();
     let diff_bytes: Vec<u8> = diff.into_iter().map(|b| b as i8 as u8).collect();
-    let out = apply_diff_bytes(&orig_bytes, &diff_bytes).map_err(PatchError::into_message)?;
+    let out = apply_diff_raw(&orig_bytes, &diff_bytes)?;
     Ok(out.into_iter().map(|b| i64::from(b as i8)).collect())
 }
 

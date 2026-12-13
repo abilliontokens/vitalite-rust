@@ -1,0 +1,98 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "base-api/src/main/java/com/tonic/seams/LogTeeSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "log-tee-rs",
+  "exports": [
+    {
+      "name": "fileName",
+      "file": "base-api/src/main/java/com/tonic/seams/LogTeeSeam.java",
+      "line": 10,
+      "params": [
+        {
+          "name": "epochMillis",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        },
+        {
+          "name": "rotation",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.LogTeeSeam.fileName(long epochMillis, int rotation)"
+    },
+    {
+      "name": "timestamp",
+      "file": "base-api/src/main/java/com/tonic/seams/LogTeeSeam.java",
+      "line": 14,
+      "params": [
+        {
+          "name": "epochMillis",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.LogTeeSeam.timestamp(long epochMillis)"
+    },
+    {
+      "name": "rotateNeeded",
+      "file": "base-api/src/main/java/com/tonic/seams/LogTeeSeam.java",
+      "line": 18,
+      "params": [
+        {
+          "name": "size",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        },
+        {
+          "name": "lastRotationMillis",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        },
+        {
+          "name": "nowMillis",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.LogTeeSeam.rotateNeeded(long size, long lastRotationMillis, long nowMillis)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

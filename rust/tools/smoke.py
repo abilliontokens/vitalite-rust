@@ -2,8 +2,8 @@
 """Launch smoke tests for the vitalite native host executable.
 
 Usage:
-    python rust/tools/smoke.py --exe <path> [--jar <path>] help|badint|client
-    python rust/tools/smoke.py help|badint|client --exe <path> [--jar <path>]
+    python rust/tools/smoke.py --exe <path> [--jar <path>] [--app-args "..."] [--expect-log <regex>] help|badint|badport|client
+    python rust/tools/smoke.py help|badint|badport|client --exe <path> [--jar <path>] [--app-args "..."] [--expect-log <regex>]
 """
 
 from __future__ import annotations
@@ -11,6 +11,8 @@ from __future__ import annotations
 import argparse
 import datetime
 import os
+import re
+import shlex
 import signal
 import socket
 import subprocess
@@ -89,6 +91,31 @@ def run_badint(exe: str, jar: str | None) -> int:
         return fail(f"stderr missing 'needs a whole number': {proc.stderr!r}")
     return ok("badint")
 
+def run_badport(exe: str, jar: str | None, app_args: list[str]) -> int:
+    cmd = [exe, "-safeLaunch", "--launcherCom", "abc", *app_args]
+    try:
+        proc = subprocess.run(
+            cmd,
+            env=make_env(jar),
+            capture_output=True,
+            text=True,
+            timeout=300,
+        )
+    except subprocess.TimeoutExpired:
+        return fail("badport timed out after 300s")
+    except OSError as exc:
+        return fail(f"failed to start executable: {exc}")
+
+    if proc.returncode != 1:
+        return fail(
+            f"exit code {proc.returncode} (expected 1); stdout={proc.stdout!r} stderr={proc.stderr!r}"
+        )
+    expected = 'java.lang.NumberFormatException: For input string: "abc"'
+    if expected not in proc.stderr:
+        return fail(f"stderr missing {expected!r}: {proc.stderr!r}")
+    return ok("badport")
+
+
 
 def terminate_tree(proc: subprocess.Popen[bytes]) -> None:
     if proc.poll() is not None:
@@ -116,12 +143,17 @@ def terminate_tree(proc: subprocess.Popen[bytes]) -> None:
         pass
 
 
-def candidate_log_paths() -> list[Path]:
+def vitalite_today_log_path() -> Path:
     home = Path.home()
     today = datetime.date.today().strftime("%Y-%m-%d")
+    return home / ".runelite" / "vitalite" / "logs" / f"vitalite-{today}.log"
+
+
+def candidate_log_paths() -> list[Path]:
+    home = Path.home()
     return [
         home / ".runelite" / "logs" / "client.log",
-        home / ".runelite" / "vitalite" / "logs" / f"vitalite-{today}.log",
+        vitalite_today_log_path(),
     ]
 
 
@@ -132,34 +164,55 @@ def file_size_or_zero(path: Path) -> int:
         return 0
 
 
+def read_new_text(path: Path, initial_offsets: dict[Path, int]) -> str:
+    if not path.exists():
+        return ""
+    try:
+        size = path.stat().st_size
+        start_off = initial_offsets.get(path, 0)
+        if size < start_off:
+            start_off = 0
+            initial_offsets[path] = 0
+        if size == start_off:
+            return ""
+        with path.open("rb") as fh:
+            fh.seek(start_off)
+            data = fh.read()
+        return data.decode("utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
 def check_log_for_init(
     paths: list[Path], initial_offsets: dict[Path, int]
 ) -> Path | None:
     needle = "Client initialization took"
     for p in paths:
-        if not p.exists():
-            continue
-        try:
-            size = p.stat().st_size
-            start_off = initial_offsets.get(p, 0)
-            if size < start_off:
-                # Log file was truncated / rotated since start
-                start_off = 0
-                initial_offsets[p] = 0
-            if size == start_off:
-                continue
-            with p.open("rb") as fh:
-                fh.seek(start_off)
-                data = fh.read()
-            text = data.decode("utf-8", errors="replace")
-            if needle in text:
-                return p
-        except OSError:
-            continue
+        text = read_new_text(p, initial_offsets)
+        if needle in text:
+            return p
     return None
 
 
-def run_client(exe: str, jar: str | None) -> int:
+def check_log_for_regex(
+    path: Path, initial_offsets: dict[Path, int], pattern: re.Pattern[str]
+) -> bool:
+    text = read_new_text(path, initial_offsets)
+    if not text:
+        return False
+    for line in text.splitlines():
+        if pattern.search(line):
+            return True
+    return False
+
+
+def run_client(
+    exe: str,
+    jar: str | None,
+    app_args: list[str],
+    expect_log: str | None,
+) -> int:
+    expect_pattern = re.compile(expect_log) if expect_log is not None else None
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     sock.bind(("127.0.0.1", 0))
@@ -204,6 +257,7 @@ def run_client(exe: str, jar: str | None) -> int:
     listener = threading.Thread(target=accept_loop, daemon=True)
     listener.start()
 
+    vitalite_log = vitalite_today_log_path()
     log_paths = candidate_log_paths()
     initial_offsets = {p: file_size_or_zero(p) for p in log_paths}
     start_time = time.monotonic()
@@ -214,11 +268,9 @@ def run_client(exe: str, jar: str | None) -> int:
     if sys.platform != "win32":
         popen_kwargs["start_new_session"] = True
 
+    cmd = [exe, "-safeLaunch", "--launcherCom", str(port), *app_args]
     try:
-        proc = subprocess.Popen(
-            [exe, "-safeLaunch", "--launcherCom", str(port)],
-            **popen_kwargs,
-        )
+        proc = subprocess.Popen(cmd, **popen_kwargs)
     except OSError as exc:
         stop_listener.set()
         sock.close()
@@ -228,6 +280,7 @@ def run_client(exe: str, jar: str | None) -> int:
         deadline = start_time + 300.0
         init_log: Path | None = None
         init_seen_at: float | None = None
+        expect_seen_at: float | None = None if expect_pattern is not None else 0.0
 
         while time.monotonic() < deadline:
             if proc.poll() is not None:
@@ -238,8 +291,18 @@ def run_client(exe: str, jar: str | None) -> int:
                 if init_log is not None:
                     init_seen_at = time.monotonic()
 
-            if done_event.is_set() and init_log is not None and init_seen_at is not None:
-                remaining_stay = 15.0 - (time.monotonic() - init_seen_at)
+            if expect_pattern is not None and expect_seen_at is None:
+                if check_log_for_regex(vitalite_log, initial_offsets, expect_pattern):
+                    expect_seen_at = time.monotonic()
+
+            if (
+                done_event.is_set()
+                and init_log is not None
+                and init_seen_at is not None
+                and expect_seen_at is not None
+            ):
+                last_awaited = max(init_seen_at, expect_seen_at)
+                remaining_stay = 15.0 - (time.monotonic() - last_awaited)
                 if remaining_stay > 0:
                     end_wait = time.monotonic() + remaining_stay
                     while time.monotonic() < end_wait:
@@ -261,6 +324,8 @@ def run_client(exe: str, jar: str | None) -> int:
             missing.append("Done on --launcherCom listener")
         if init_log is None:
             missing.append("'Client initialization took' in client/vitalite log")
+        if expect_pattern is not None and expect_seen_at is None:
+            missing.append(f"pattern {expect_log!r} in {vitalite_log.name}")
         return fail(f"timed out after 300s waiting for: {', '.join(missing)}")
     finally:
         stop_listener.set()
@@ -273,20 +338,35 @@ def run_client(exe: str, jar: str | None) -> int:
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="VitaLite Rust host launch smoke tests")
-    parser.add_argument("mode", choices=["help", "badint", "client"], help="Smoke test mode")
+    parser.add_argument(
+        "mode",
+        choices=["help", "badint", "badport", "client"],
+        help="Smoke test mode",
+    )
     parser.add_argument("--exe", required=True, help="Path to vitalite executable")
     parser.add_argument("--jar", default=None, help="Path to VitaLite jar (sets VITALITE_JAR)")
+    parser.add_argument(
+        "--app-args",
+        default="",
+        help="Extra arguments appended to client and badport invocations",
+    )
+    parser.add_argument(
+        "--expect-log",
+        default=None,
+        help="Regex that must also match a new line in vitalite-<today>.log during client smoke",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str]) -> int:
     args = parse_args(argv)
+    extra_args = shlex.split(args.app_args) if args.app_args else []
     if args.mode == "help":
         return run_help(args.exe, args.jar)
     if args.mode == "badint":
         return run_badint(args.exe, args.jar)
-    return run_client(args.exe, args.jar)
-
-
+    if args.mode == "badport":
+        return run_badport(args.exe, args.jar, extra_args)
+    return run_client(args.exe, args.jar, extra_args, args.expect_log)
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))

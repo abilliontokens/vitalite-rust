@@ -33,7 +33,7 @@ public class LogFileManager {
      * Initializes logging redirection. Call once at JVM startup before other initialization.
      */
     public static synchronized void initialize() {
-        if (initialized) {
+        if (initialized || "rust".equals(System.getProperty("vitalite.log.tee"))) {
             return;
         }
 
@@ -77,13 +77,30 @@ public class LogFileManager {
         fileStream = new FileOutputStream(logPath.toFile(), true);
     }
 
-    private static Path getLogFilePath() {
-        String filename = "vitalite-" + currentDate.format(DATE_FORMATTER);
-        if (rotationIndex > 0) {
-            filename += "-" + rotationIndex;
+    public static String formatLogFileNameAt(long epochMillis, int rotation) {
+        LocalDate date = java.time.Instant.ofEpochMilli(epochMillis).atOffset(java.time.ZoneOffset.UTC).toLocalDate();
+        String filename = "vitalite-" + date.format(DATE_FORMATTER);
+        if (rotation > 0) {
+            filename += "-" + rotation;
         }
-        filename += ".log";
-        return LOGS_DIR.resolve(filename);
+        return filename + ".log";
+    }
+
+    public static int checkRotationActionAt(long fileSizeBytes, long lastRotationMillis, long nowMillis) {
+        LocalDate lastDate = java.time.Instant.ofEpochMilli(lastRotationMillis).atOffset(java.time.ZoneOffset.UTC).toLocalDate();
+        LocalDate nowDate = java.time.Instant.ofEpochMilli(nowMillis).atOffset(java.time.ZoneOffset.UTC).toLocalDate();
+        if (!nowDate.equals(lastDate)) {
+            return 1;
+        }
+        if (fileSizeBytes > MAX_FILE_SIZE_BYTES) {
+            return 2;
+        }
+        return 0;
+    }
+
+    private static Path getLogFilePath() {
+        long epochMillis = currentDate.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+        return LOGS_DIR.resolve(formatLogFileNameAt(epochMillis, rotationIndex));
     }
 
     private static void startFlushScheduler() {
@@ -108,14 +125,14 @@ public class LogFileManager {
     }
 
     private static void checkRotation() throws IOException {
-        LocalDate now = LocalDate.now();
-        if (!now.equals(currentDate)) {
+        long lastMillis = currentDate.atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+        long nowMillis = LocalDate.now().atStartOfDay(java.time.ZoneOffset.UTC).toInstant().toEpochMilli();
+        long size = fileStream != null ? fileStream.getChannel().size() : 0L;
+        int action = checkRotationActionAt(size, lastMillis, nowMillis);
+        if (action == 1) {
             rotationIndex = 0;
             rotateFile();
-            return;
-        }
-
-        if (fileStream != null && fileStream.getChannel().size() > MAX_FILE_SIZE_BYTES) {
+        } else if (action == 2) {
             rotationIndex++;
             rotateFile();
         }

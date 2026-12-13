@@ -1,6 +1,8 @@
 mod jdk;
 mod jvm;
-
+mod log;
+mod log_tee;
+mod startup;
 use std::path::PathBuf;
 
 #[global_allocator]
