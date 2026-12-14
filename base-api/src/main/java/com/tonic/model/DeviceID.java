@@ -3,6 +3,7 @@ package com.tonic.model;
 import com.tonic.services.ConfigManager;
 
 import java.io.*;
+import java.util.function.Function;
 
 public class DeviceID
 {
@@ -21,6 +22,16 @@ public class DeviceID
 
     public static String vanillaGetDeviceID(int osType)
     {
+        return vanillaWith(osType, DeviceID::exec);
+    }
+
+    /**
+     * The device id for an OS from the output of its command, the command run by {@code run}: it is given the words
+     * of the command line (as {@code Runtime.exec(String)} splits them) and returns the output lines joined with a
+     * newline, one per line read, or {@code null} when the command could not run.
+     */
+    public static String vanillaWith(int osType, Function<String[], String> run)
+    {
         String command = "";
         String deviceId = UNKNOWN_DEVICE_ID;
         switch(osType) {
@@ -37,8 +48,71 @@ public class DeviceID
                 return "Unknown";
         }
 
-        BufferedReader outputReader = null;
+        String output = run.apply(command.trim().split(" "));
+        if (output != null) {
+            if (osType == 1) {
+                deviceId = parseWindows(output);
+            } else if (osType == 2) {
+                deviceId = parseMac(output);
+            } else {
+                deviceId = parseLinux(output);
+            }
+        }
 
+        if (osType == 1 && (deviceId.isEmpty() || deviceId.equals(UNKNOWN_DEVICE_ID))) {
+            deviceId = windowsProductUuid();
+        }
+
+        return deviceId;
+    }
+
+    /**
+     * The UUID line of {@code wmic csproduct get UUID}'s output (its first line is the header), trimmed; a string
+     * without a line break throws as {@code substring} does.
+     */
+    public static String parseWindows(String output)
+    {
+        return output.substring(output.indexOf("\n"), output.length()).trim();
+    }
+
+    /**
+     * The UUID of {@code system_profiler SPHardwareDataType}'s output: 36 characters from {@code "UUID: "}; a missing
+     * marker throws as {@code substring(-1, ...)} does.
+     */
+    public static String parseMac(String output)
+    {
+        int uuidEndIndex = output.indexOf("UUID: ") + 36;
+        return output.substring(output.indexOf("UUID: "), uuidEndIndex).replace("UUID: ", "");
+    }
+
+    /**
+     * The machine id as a UUID: a 33-character file (with its newline) loses its last character, a 32-character one
+     * gains the four dashes; anything else is the unknown id.
+     */
+    public static String parseLinux(String output)
+    {
+        StringBuilder machineId = new StringBuilder(output);
+        if (machineId.length() == 33) {
+            machineId = new StringBuilder(machineId.substring(0, machineId.length() - 1));
+        }
+
+        if (machineId.length() == 32) {
+            machineId.insert(20, "-");
+            machineId.insert(16, "-");
+            machineId.insert(12, "-");
+            machineId.insert(8, "-");
+            return machineId.toString();
+        }
+        return UNKNOWN_DEVICE_ID;
+    }
+
+    /**
+     * Runs a command line the way {@code Runtime.exec(String)} does (no shell, split on spaces), returning its output
+     * lines each followed by a newline, or {@code null} when it cannot run.
+     */
+    private static String exec(String[] command)
+    {
+        BufferedReader outputReader = null;
         try {
             Process cmdProcess = Runtime.getRuntime().exec(command);
             outputReader = new BufferedReader(new InputStreamReader(cmdProcess.getInputStream()));
@@ -48,28 +122,9 @@ public class DeviceID
             while ((line = outputReader.readLine()) != null) {
                 output.append(line).append("\n");
             }
-
-            if (osType == 1) {
-                deviceId = output.substring(output.indexOf("\n"), output.length()).trim();
-            } else if (osType == 2) {
-                int uuidEndIndex = output.indexOf("UUID: ") + 36;
-                deviceId = output.substring(output.indexOf("UUID: "), uuidEndIndex).replace("UUID: ", "");
-            } else {
-                if (output.length() == 33) {
-                    output = new StringBuilder(output.substring(0, output.length() - 1));
-                }
-
-                if (output.length() == 32) {
-                    output.insert(20, "-");
-                    output.insert(16, "-");
-                    output.insert(12, "-");
-                    output.insert(8, "-");
-                    deviceId = output.toString();
-                } else {
-                    deviceId = UNKNOWN_DEVICE_ID;
-                }
-            }
+            return output.toString();
         } catch (Exception ignored) {
+            return null;
         } finally {
             try {
                 if (outputReader != null) {
@@ -77,14 +132,7 @@ public class DeviceID
                 }
             } catch (IOException ignored) {
             }
-
         }
-
-        if (osType == 1 && (deviceId.isEmpty() || deviceId.equals(UNKNOWN_DEVICE_ID))) {
-            deviceId = windowsProductUuid();
-        }
-
-        return deviceId;
     }
 
     private static String windowsProductUuid()

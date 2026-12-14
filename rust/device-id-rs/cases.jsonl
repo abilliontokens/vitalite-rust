@@ -1,0 +1,1192 @@
+{"fn":"parseWindows","args":["a..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 4, length 4\"}}","post":true}
+{"fn":"parseWindows","args":["key_name-1"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["a.b.c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
+{"fn":"parseWindows","args":[".leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 8, length 8\"}}","post":true}
+{"fn":"parseWindows","args":["hello world"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["İstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 8, length 8\"}}","post":true}
+{"fn":"parseWindows","args":["ab  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["a:b:c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
+{"fn":"parseWindows","args":["ΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"parseWindows","args":["日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 8, length 8\"}}","post":true}
+{"fn":"parseWindows","args":["İstanbul日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 16, length 16\"}}","post":true}
+{"fn":"parseWindows","args":["  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["src/a/b.ts"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["Hello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["HELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
+{"fn":"parseWindows","args":["é"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 2, length 2\"}}","post":true}
+{"fn":"parseWindows","args":["a"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 1, length 1\"}}","post":true}
+{"fn":"parseWindows","args":["abc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 3, length 3\"}}","post":true}
+{"fn":"parseWindows","args":["tab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":[":"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 1, length 1\"}}","post":true}
+{"fn":"parseWindows","args":["straßehello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["./x/**/*.json"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":["éİstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["abc\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
+{"fn":"parseWindows","args":["src/a/b.ts{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 34, length 34\"}}","post":true}
+{"fn":"parseWindows","args":["ab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 2, length 2\"}}","post":true}
+{"fn":"parseWindows","args":["{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 24, length 24\"}}","post":true}
+{"fn":"parseWindows","args":["ünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"parseWindows","args":["emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 14, length 14\"}}","post":true}
+{"fn":"parseWindows","args":["straßea..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["line1\nline2emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"line2emoji \\ud83d\\udc4d\\ud83c\\udffd mix\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["\ud83d\ude00ab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 4, length 4\"}}","post":true}
+{"fn":"parseWindows","args":["ns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["hello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
+{"fn":"parseWindows","args":["key_name-1ab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["line1\nline2straße"],"ok":"{\"value\":\"line2stra\\u00dfe\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["ünïcödéHello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 18, length 18\"}}","post":true}
+{"fn":"parseWindows","args":["﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 4, length 4\"}}","post":true}
+{"fn":"parseWindows","args":["helloa:b:c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["HELLOhello world"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 16, length 16\"}}","post":true}
+{"fn":"parseWindows","args":["trailing."],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 9, length 9\"}}","post":true}
+{"fn":"parseWindows","args":["hellosrc/a/b.ts"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 15, length 15\"}}","post":true}
+{"fn":"parseWindows","args":["line1\nline2"],"ok":"{\"value\":\"line2\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["straße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 6, length 6\"}}","post":true}
+{"fn":"parseWindows","args":["\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 2, length 2\"}}","post":true}
+{"fn":"parseWindows","args":[""],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 0, length 0\"}}","post":true}
+{"fn":"parseWindows","args":["trailing.a:b:c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 14, length 14\"}}","post":true}
+{"fn":"parseWindows","args":["a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"parseWindows","args":["ünïcödéa:b:c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["  padded  ﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 14, length 14\"}}","post":true}
+{"fn":"parseWindows","args":["HELLO\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"parseWindows","args":["ΣΊΣΥΦΟΣHELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["src/a/b.tsa"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["﻿boma\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["éline1\nline2"],"ok":"{\"value\":\"line2\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["éHELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"parseWindows","args":["ünïcödéünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 14, length 14\"}}","post":true}
+{"fn":"parseWindows","args":["astraße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"parseWindows","args":["hello worldHELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 16, length 16\"}}","post":true}
+{"fn":"parseWindows","args":["a:b:cabc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 8, length 8\"}}","post":true}
+{"fn":"parseWindows","args":["key_name-1日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 18, length 18\"}}","post":true}
+{"fn":"parseWindows","args":["line1\nline2abc"],"ok":"{\"value\":\"line2abc\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["Hello Worldhello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 16, length 16\"}}","post":true}
+{"fn":"parseWindows","args":["Hello World:"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["straßeΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":["a.b.c日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":["\ud83d\ude00İstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["İstanbul﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["tab\tseparated\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 15, length 15\"}}","post":true}
+{"fn":"parseWindows","args":["hello worldHello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 22, length 22\"}}","post":true}
+{"fn":"parseWindows","args":["HELLOa\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["  padded  .leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 18, length 18\"}}","post":true}
+{"fn":"parseWindows","args":["a:b:cline1\nline2"],"ok":"{\"value\":\"line2\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["key_name-1line1\nline2"],"ok":"{\"value\":\"line2\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["HELLOé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"parseWindows","args":["line1\nline2ünïcödé"],"ok":"{\"value\":\"line2\\u00fcn\\u00efc\\u00f6d\\u00e9\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["tab\tseparateda"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 14, length 14\"}}","post":true}
+{"fn":"parseWindows","args":["a..b{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 28, length 28\"}}","post":true}
+{"fn":"parseWindows","args":["a\ud83d\ude00b\ud83d\ude00cabc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["a..b:"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
+{"fn":"parseWindows","args":["absrc/a/b.ts"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":[".leadinga..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["src/a/b.tsa\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 17, length 17\"}}","post":true}
+{"fn":"parseWindows","args":["ahello world"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["a日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 9, length 9\"}}","post":true}
+{"fn":"parseWindows","args":["日本語のテキストhello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":["hello worldé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":["a.leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 9, length 9\"}}","post":true}
+{"fn":"parseWindows","args":["a\ud83d\ude00b\ud83d\ude00cΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 14, length 14\"}}","post":true}
+{"fn":"parseWindows","args":["日本語のテキスト  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 18, length 18\"}}","post":true}
+{"fn":"parseWindows","args":["key_name-1\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["hello﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 9, length 9\"}}","post":true}
+{"fn":"parseWindows","args":["a..bemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 18, length 18\"}}","post":true}
+{"fn":"parseWindows","args":["trailing.straße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 15, length 15\"}}","post":true}
+{"fn":"parseWindows","args":["{name} has {count} itemsΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 31, length 31\"}}","post":true}
+{"fn":"parseWindows","args":["abc.leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["Hello World{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 35\"}}","post":true}
+{"fn":"parseWindows","args":["﻿bom日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["emoji \ud83d\udc4d\ud83c\udffd mixabc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 17, length 17\"}}","post":true}
+{"fn":"parseWindows","args":["HELLOkey_name-1"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 15, length 15\"}}","post":true}
+{"fn":"parseWindows","args":["  padded  a.b.c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 15, length 15\"}}","post":true}
+{"fn":"parseWindows","args":["a\ud83d\ude00b\ud83d\ude00cHELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["  padded  a..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 14, length 14\"}}","post":true}
+{"fn":"parseWindows","args":[":a.b.c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 6, length 6\"}}","post":true}
+{"fn":"parseWindows","args":["\ud83d\ude00.leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["src/a/b.ts.leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 18, length 18\"}}","post":true}
+{"fn":"parseWindows","args":["a..btab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 17, length 17\"}}","post":true}
+{"fn":"parseWindows","args":["emoji \ud83d\udc4d\ud83c\udffd mix{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 38, length 38\"}}","post":true}
+{"fn":"parseWindows","args":["a:b:c.leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":["HELLOHELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["ns:key.patha"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["é./x/**/*.json"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 15, length 15\"}}","post":true}
+{"fn":"parseWindows","args":["﻿bomİstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["ΣΊΣΥΦΟΣa.b.c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["abemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 16, length 16\"}}","post":true}
+{"fn":"parseWindows","args":["é{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 26, length 26\"}}","post":true}
+{"fn":"parseWindows","args":[":trailing."],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["ΣΊΣΥΦΟΣa..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["line1\nline2Hello World"],"ok":"{\"value\":\"line2Hello World\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["  padded  abc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":["line1\nline2\ud83d\ude00"],"ok":"{\"value\":\"line2\\ud83d\\ude00\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["aba\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 9, length 9\"}}","post":true}
+{"fn":"parseWindows","args":["a:b:c\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"parseWindows","args":["ünïcödé日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 15, length 15\"}}","post":true}
+{"fn":"parseWindows","args":["key_name-1{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 34, length 34\"}}","post":true}
+{"fn":"parseWindows","args":["ünïcödéstraße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":[".leadingHello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 19, length 19\"}}","post":true}
+{"fn":"parseWindows","args":["a\ud83d\ude00b\ud83d\ude00c./x/**/*.json"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 20, length 20\"}}","post":true}
+{"fn":"parseWindows","args":["a:b:c./x/**/*.json"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 18, length 18\"}}","post":true}
+{"fn":"parseWindows","args":["emoji \ud83d\udc4d\ud83c\udffd mixa\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 21, length 21\"}}","post":true}
+{"fn":"parseWindows","args":["abc  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":["straßeHELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["./x/**/*.jsonHello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 24, length 24\"}}","post":true}
+{"fn":"parseWindows","args":["HELLO:"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 6, length 6\"}}","post":true}
+{"fn":"parseWindows","args":["tab\tseparated﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 17, length 17\"}}","post":true}
+{"fn":"parseWindows","args":["ns:key.pathemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 25, length 25\"}}","post":true}
+{"fn":"parseWindows","args":["src/a/b.tsemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 24, length 24\"}}","post":true}
+{"fn":"parseWindows","args":["İstanbultab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 21, length 21\"}}","post":true}
+{"fn":"parseWindows","args":["src/a/b.tsé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["a..bhello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 9, length 9\"}}","post":true}
+{"fn":"parseWindows","args":["a..b\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 6, length 6\"}}","post":true}
+{"fn":"parseWindows","args":["ns:key.pathhello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 16, length 16\"}}","post":true}
+{"fn":"parseWindows","args":["a.b.cab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"parseWindows","args":["abstraße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 8, length 8\"}}","post":true}
+{"fn":"parseWindows","args":["ΣΊΣΥΦΟΣtab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 20, length 20\"}}","post":true}
+{"fn":"parseWindows","args":["ünïcödéabc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["日本語のテキストhello world"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 19, length 19\"}}","post":true}
+{"fn":"parseWindows","args":["tab\tseparatedΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 20, length 20\"}}","post":true}
+{"fn":"parseWindows","args":["aa.b.c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 6, length 6\"}}","post":true}
+{"fn":"parseWindows","args":[":é"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 3, length 3\"}}","post":true}
+{"fn":"parseWindows","args":["{name} has {count} items﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 28, length 28\"}}","post":true}
+{"fn":"parseWindows","args":["éHello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":["abİstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["éünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 9, length 9\"}}","post":true}
+{"fn":"parseWindows","args":["éé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 4, length 4\"}}","post":true}
+{"fn":"parseWindows","args":["trailing.\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["\ud83d\ude00ünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 9, length 9\"}}","post":true}
+{"fn":"parseWindows","args":["a:b:ca:b:c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["﻿bomkey_name-1"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 14, length 14\"}}","post":true}
+{"fn":"parseWindows","args":["emoji \ud83d\udc4d\ud83c\udffd mix.leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 22, length 22\"}}","post":true}
+{"fn":"parseWindows","args":[".leadingabc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["ns:key.pathtrailing."],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 20, length 20\"}}","post":true}
+{"fn":"parseWindows","args":["trailing.src/a/b.ts"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 19, length 19\"}}","post":true}
+{"fn":"parseWindows","args":["tab\tseparatedtab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 26, length 26\"}}","post":true}
+{"fn":"parseWindows","args":["abckey_name-1"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":["tab\tseparatedemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 27, length 27\"}}","post":true}
+{"fn":"parseWindows","args":[".leading\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["./x/**/*.jsonstraße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 19, length 19\"}}","post":true}
+{"fn":"parseWindows","args":["ΣΊΣΥΦΟΣsrc/a/b.ts"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 17, length 17\"}}","post":true}
+{"fn":"parseWindows","args":["line1\nline2{name} has {count} items"],"ok":"{\"value\":\"line2{name} has {count} items\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":[".leadingsrc/a/b.ts"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 18, length 18\"}}","post":true}
+{"fn":"parseWindows","args":["ab:"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 3, length 3\"}}","post":true}
+{"fn":"parseWindows","args":["tab\tseparated{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 37, length 37\"}}","post":true}
+{"fn":"parseWindows","args":["  padded    padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 20, length 20\"}}","post":true}
+{"fn":"parseWindows","args":["tab\tseparatedünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 20, length 20\"}}","post":true}
+{"fn":"parseWindows","args":["src/a/b.tsns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 21, length 21\"}}","post":true}
+{"fn":"parseWindows","args":["hello worldkey_name-1"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 21, length 21\"}}","post":true}
+{"fn":"parseWindows","args":["\ud83d\ude00line1\nline2"],"ok":"{\"value\":\"line2\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["{name} has {count} itemsa:b:c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 29, length 29\"}}","post":true}
+{"fn":"parseWindows","args":["abHELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"parseWindows","args":["ns:key.pathΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 18, length 18\"}}","post":true}
+{"fn":"parseWindows","args":["trailing.hello world"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 20, length 20\"}}","post":true}
+{"fn":"parseWindows","args":["tab\tseparatedns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 24, length 24\"}}","post":true}
+{"fn":"parseWindows","args":[":ab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 3, length 3\"}}","post":true}
+{"fn":"parseWindows","args":["{name} has {count} items:"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 25, length 25\"}}","post":true}
+{"fn":"parseWindows","args":["abcΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["İstanbulstraße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 14, length 14\"}}","post":true}
+{"fn":"parseWindows","args":["a:b:cstraße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["ΣΊΣΥΦΟΣé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 9, length 9\"}}","post":true}
+{"fn":"parseWindows","args":["line1\nline2tab\tseparated"],"ok":"{\"value\":\"line2tab\\u0009separated\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["日本語のテキストabc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["trailing.é"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["a\ud83d\ude00b\ud83d\ude00ca:b:c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["straße./x/**/*.json"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 19, length 19\"}}","post":true}
+{"fn":"parseWindows","args":["emoji \ud83d\udc4d\ud83c\udffd mix:"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 15, length 15\"}}","post":true}
+{"fn":"parseWindows","args":[":ΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 8, length 8\"}}","post":true}
+{"fn":"parseWindows","args":["tab\tseparatedkey_name-1"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 23, length 23\"}}","post":true}
+{"fn":"parseWindows","args":["a..b日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["hello world{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 35\"}}","post":true}
+{"fn":"parseWindows","args":["straßeünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 13, length 13\"}}","post":true}
+{"fn":"parseWindows","args":["héllo wörld"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["\ud83d\udc4d\ud83c\udffd thumbs"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"parseWindows","args":["日本語"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 3, length 3\"}}","post":true}
+{"fn":"parseWindows","args":["ılık ırmak"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["\ud83d\udc68‍\ud83d\udc69‍\ud83d\udc67 family"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 15, length 15\"}}","post":true}
+{"fn":"parseWindows","args":["a b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 3, length 3\"}}","post":true}
+{"fn":"parseWindows","args":["a\ud83d\ude00b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 4, length 4\"}}","post":true}
+{"fn":"parseWindows","args":["a²b x½ y①"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 9, length 9\"}}","post":true}
+{"fn":"parseWindows","args":["aⅠb Ⅻ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
+{"fn":"parseWindows","args":["a\ud801\udc00b \ud835\udc00bc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 9, length 9\"}}","post":true}
+{"fn":"parseWindows","args":["कि ٣٤"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
+{"fn":"parseWindows","args":["Iı İi"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
+{"fn":"parseWindows","args":["K K k"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
+{"fn":"parseWindows","args":["ſ s S"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
+{"fn":"parseWindows","args":["x‍y \ud83d\udc68‍\ud83d\udc69‍\ud83d\udc67"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 12, length 12\"}}","post":true}
+{"fn":"parseWindows","args":["a b c　d"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"parseWindows","args":["١٢٣ ٤٥"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 6, length 6\"}}","post":true}
+{"fn":"parseWindows","args":["\ud835\udfd8\ud835\udfd9 ²³"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"parseWindows","args":["snake_case foo-bar o'neil"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 25, length 25\"}}","post":true}
+{"fn":"parseWindows","args":["ǅungla Ǆ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 8, length 8\"}}","post":true}
+{"fn":"parseWindows","args":["one\r\ntwo threefour"],"ok":"{\"value\":\"two\\u2028three\\u0085four\",\"error\":null}","post":true}
+{"fn":"parseWindows","args":["café café"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 10, length 10\"}}","post":true}
+{"fn":"parseWindows","args":["ΣΑΣ σας ς"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 9, length 9\"}}","post":true}
+{"fn":"parseMac","args":["line1\nline2日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 19\"}}","post":true}
+{"fn":"parseMac","args":["abc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 3\"}}","post":true}
+{"fn":"parseMac","args":["ünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["hello world"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 11\"}}","post":true}
+{"fn":"parseMac","args":["src/a/b.ts"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 14\"}}","post":true}
+{"fn":"parseMac","args":["tab\tseparatedünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 20\"}}","post":true}
+{"fn":"parseMac","args":[""],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 0\"}}","post":true}
+{"fn":"parseMac","args":["a"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 1\"}}","post":true}
+{"fn":"parseMac","args":["HELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true}
+{"fn":"parseMac","args":["key_name-1"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["\ud83d\ude00straße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true}
+{"fn":"parseMac","args":["{name} has {count} itemsa:b:c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 29\"}}","post":true}
+{"fn":"parseMac","args":["日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true}
+{"fn":"parseMac","args":["ΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["abctab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 16\"}}","post":true}
+{"fn":"parseMac","args":["key_name-1trailing."],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 19\"}}","post":true}
+{"fn":"parseMac","args":["line1\nline2"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 11\"}}","post":true}
+{"fn":"parseMac","args":["日本語のテキスト日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 16\"}}","post":true}
+{"fn":"parseMac","args":["a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["Hello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 11\"}}","post":true}
+{"fn":"parseMac","args":["ΣΊΣΥΦΟΣİstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["a.b.c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true}
+{"fn":"parseMac","args":["emoji \ud83d\udc4d\ud83c\udffd mixemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 28\"}}","post":true}
+{"fn":"parseMac","args":["./x/**/*.json"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 13\"}}","post":true}
+{"fn":"parseMac","args":["tab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 13\"}}","post":true}
+{"fn":"parseMac","args":["İstanbulstraße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 14\"}}","post":true}
+{"fn":"parseMac","args":["  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["a:b:c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true}
+{"fn":"parseMac","args":[":ΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true}
+{"fn":"parseMac","args":[".leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true}
+{"fn":"parseMac","args":["é"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 2\"}}","post":true}
+{"fn":"parseMac","args":["emoji \ud83d\udc4d\ud83c\udffd mix.leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 22\"}}","post":true}
+{"fn":"parseMac","args":["straße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 6\"}}","post":true}
+{"fn":"parseMac","args":["\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 2\"}}","post":true}
+{"fn":"parseMac","args":["a:b:ca\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["İstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true}
+{"fn":"parseMac","args":["﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 4\"}}","post":true}
+{"fn":"parseMac","args":[":é"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 3\"}}","post":true}
+{"fn":"parseMac","args":["trailing.hello world"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 20\"}}","post":true}
+{"fn":"parseMac","args":["src/a/b.tsa..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 14\"}}","post":true}
+{"fn":"parseMac","args":["a..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 4\"}}","post":true}
+{"fn":"parseMac","args":["hellons:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 16\"}}","post":true}
+{"fn":"parseMac","args":["ab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 2\"}}","post":true}
+{"fn":"parseMac","args":["a..bstraße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["\ud83d\ude00tab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["a:b:ctab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 18\"}}","post":true}
+{"fn":"parseMac","args":["ΣΊΣΥΦΟΣns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 18\"}}","post":true}
+{"fn":"parseMac","args":["﻿bomstraße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":[":"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 1\"}}","post":true}
+{"fn":"parseMac","args":["hello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true}
+{"fn":"parseMac","args":["{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 24\"}}","post":true}
+{"fn":"parseMac","args":["hellohello world"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 16\"}}","post":true}
+{"fn":"parseMac","args":["./x/**/*.jsonünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 20\"}}","post":true}
+{"fn":"parseMac","args":["hello﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["a:b:c﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["HELLOtab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 18\"}}","post":true}
+{"fn":"parseMac","args":["\ud83d\ude00key_name-1"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["trailing."],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["İstanbula..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["HELLOhello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["\ud83d\ude00hello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["ünïcödétab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 20\"}}","post":true}
+{"fn":"parseMac","args":["ns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 11\"}}","post":true}
+{"fn":"parseMac","args":["helloab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":[".leadinga..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["tab\tseparated./x/**/*.json"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 26\"}}","post":true}
+{"fn":"parseMac","args":["éΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["straßea:b:c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 11\"}}","post":true}
+{"fn":"parseMac","args":["Hello Worldhello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 16\"}}","post":true}
+{"fn":"parseMac","args":["aba\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["a:b:ca..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["a\ud83d\ude00b\ud83d\ude00cHello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 18\"}}","post":true}
+{"fn":"parseMac","args":["atab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 14\"}}","post":true}
+{"fn":"parseMac","args":["key_name-1src/a/b.ts"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 20\"}}","post":true}
+{"fn":"parseMac","args":["a:b:c\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["./x/**/*.jsonHello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 24\"}}","post":true}
+{"fn":"parseMac","args":["./x/**/*.json  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 23\"}}","post":true}
+{"fn":"parseMac","args":["hello worldhello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 16\"}}","post":true}
+{"fn":"parseMac","args":["line1\nline2a.b.c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 16\"}}","post":true}
+{"fn":"parseMac","args":["a:b:cHELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["a\ud83d\ude00b\ud83d\ude00cns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 18\"}}","post":true}
+{"fn":"parseMac","args":["line1\nline2\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 13\"}}","post":true}
+{"fn":"parseMac","args":[":hello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 6\"}}","post":true}
+{"fn":"parseMac","args":["a..b  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 14\"}}","post":true}
+{"fn":"parseMac","args":["Hello Worldİstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 19\"}}","post":true}
+{"fn":"parseMac","args":["a..babc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["trailing.tab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 22\"}}","post":true}
+{"fn":"parseMac","args":["straße日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 14\"}}","post":true}
+{"fn":"parseMac","args":["HELLO{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 29\"}}","post":true}
+{"fn":"parseMac","args":["éa\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["﻿bomab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 6\"}}","post":true}
+{"fn":"parseMac","args":["aemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["trailing.  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 19\"}}","post":true}
+{"fn":"parseMac","args":[".leadingtrailing."],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 17\"}}","post":true}
+{"fn":"parseMac","args":[":ab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 3\"}}","post":true}
+{"fn":"parseMac","args":["﻿bom日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["a..bhello world"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["é  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["HELLOa..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["\ud83d\ude00ünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["a.b.ctab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 18\"}}","post":true}
+{"fn":"parseMac","args":["{name} has {count} itemsabc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 27\"}}","post":true}
+{"fn":"parseMac","args":["a.b.ca\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["Hello WorldHello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 22\"}}","post":true}
+{"fn":"parseMac","args":["İstanbulé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["abcΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["::"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 2\"}}","post":true}
+{"fn":"parseMac","args":["hello worldline1\nline2"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 22\"}}","post":true}
+{"fn":"parseMac","args":["a..ba..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true}
+{"fn":"parseMac","args":["\ud83d\ude00line1\nline2"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 13\"}}","post":true}
+{"fn":"parseMac","args":[":a"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 2\"}}","post":true}
+{"fn":"parseMac","args":["ΣΊΣΥΦΟΣé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["{name} has {count} itemstab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 37\"}}","post":true}
+{"fn":"parseMac","args":["./x/**/*.jsonstraße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 19\"}}","post":true}
+{"fn":"parseMac","args":["hello worldabc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 14\"}}","post":true}
+{"fn":"parseMac","args":["a..bHELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["  padded  ΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 17\"}}","post":true}
+{"fn":"parseMac","args":["hello worldhello world"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 22\"}}","post":true}
+{"fn":"parseMac","args":["abns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 13\"}}","post":true}
+{"fn":"parseMac","args":["abé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 4\"}}","post":true}
+{"fn":"parseMac","args":["abca"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 4\"}}","post":true}
+{"fn":"parseMac","args":["a:b:chello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["tab\tseparatedns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 24\"}}","post":true}
+{"fn":"parseMac","args":["a..btab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 17\"}}","post":true}
+{"fn":"parseMac","args":["tab\tseparated﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 17\"}}","post":true}
+{"fn":"parseMac","args":["a.b.c\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["line1\nline2key_name-1"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 21\"}}","post":true}
+{"fn":"parseMac","args":["ünïcödéΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 14\"}}","post":true}
+{"fn":"parseMac","args":["straßeabc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["a.b.cab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["Hello World:"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["ns:key.pathHELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 16\"}}","post":true}
+{"fn":"parseMac","args":["ahello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 6\"}}","post":true}
+{"fn":"parseMac","args":["abca..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["a\ud83d\ude00b\ud83d\ude00c﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 11\"}}","post":true}
+{"fn":"parseMac","args":["日本語のテキストns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 19\"}}","post":true}
+{"fn":"parseMac","args":["helloabc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true}
+{"fn":"parseMac","args":["a:b:cab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["﻿bomé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 6\"}}","post":true}
+{"fn":"parseMac","args":["İstanbul:"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["abca\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["  padded  tab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 23\"}}","post":true}
+{"fn":"parseMac","args":["﻿bom  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 14\"}}","post":true}
+{"fn":"parseMac","args":["HELLO﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["a\ud83d\ude00b\ud83d\ude00c:"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true}
+{"fn":"parseMac","args":["a.b.c  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["tab\tseparated:"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 14\"}}","post":true}
+{"fn":"parseMac","args":["straßea\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 13\"}}","post":true}
+{"fn":"parseMac","args":["a..bns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["key_name-1hello world"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 21\"}}","post":true}
+{"fn":"parseMac","args":["trailing.a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 16\"}}","post":true}
+{"fn":"parseMac","args":["{name} has {count} items\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 26\"}}","post":true}
+{"fn":"parseMac","args":[".leadinga\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["a.leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["helloΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["\ud83d\ude00.leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["key_name-1hello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["日本語のテキストHello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 19\"}}","post":true}
+{"fn":"parseMac","args":["emoji \ud83d\udc4d\ud83c\udffd mix  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 24\"}}","post":true}
+{"fn":"parseMac","args":["tab\tseparatedline1\nline2"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 24\"}}","post":true}
+{"fn":"parseMac","args":["emoji \ud83d\udc4d\ud83c\udffd mixé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 16\"}}","post":true}
+{"fn":"parseMac","args":["atrailing."],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["key_name-1İstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 18\"}}","post":true}
+{"fn":"parseMac","args":["ΣΊΣΥΦΟΣkey_name-1"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 17\"}}","post":true}
+{"fn":"parseMac","args":["Hello World﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["ab:"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 3\"}}","post":true}
+{"fn":"parseMac","args":["a.b.ca..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["hellokey_name-1"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["\ud83d\ude00src/a/b.ts"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["helloHELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["emoji \ud83d\udc4d\ud83c\udffd mix\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 16\"}}","post":true}
+{"fn":"parseMac","args":["tab\tseparatedtrailing."],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 22\"}}","post":true}
+{"fn":"parseMac","args":["ΣΊΣΥΦΟΣtab\tseparated"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 20\"}}","post":true}
+{"fn":"parseMac","args":["a..bİstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["ΣΊΣΥΦΟΣ\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["a:b:c.leading"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 13\"}}","post":true}
+{"fn":"parseMac","args":["key_name-1straße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 16\"}}","post":true}
+{"fn":"parseMac","args":["a..b./x/**/*.json"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 17\"}}","post":true}
+{"fn":"parseMac","args":["trailing../x/**/*.json"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 22\"}}","post":true}
+{"fn":"parseMac","args":["İstanbul﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["İstanbula"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["hello worlda\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 18\"}}","post":true}
+{"fn":"parseMac","args":["hello worlda..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["src/a/b.tsa\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 17\"}}","post":true}
+{"fn":"parseMac","args":["İstanbulünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["src/a/b.ts{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 34\"}}","post":true}
+{"fn":"parseMac","args":["aba.b.c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["éab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 4\"}}","post":true}
+{"fn":"parseMac","args":["a.b.ca.b.c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["abc\ud83d\ude00"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true}
+{"fn":"parseMac","args":[".leadingsrc/a/b.ts"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 18\"}}","post":true}
+{"fn":"parseMac","args":["Hello Worldstraße"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 17\"}}","post":true}
+{"fn":"parseMac","args":["src/a/b.tstrailing."],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 19\"}}","post":true}
+{"fn":"parseMac","args":["\ud83d\ude00  padded  "],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["src/a/b.tsé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["{name} has {count} itemskey_name-1"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 34\"}}","post":true}
+{"fn":"parseMac","args":["{name} has {count} itemsHELLO"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 29\"}}","post":true}
+{"fn":"parseMac","args":["hello worldİstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 19\"}}","post":true}
+{"fn":"parseMac","args":["key_name-1a"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 11\"}}","post":true}
+{"fn":"parseMac","args":["héllo wörld"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 11\"}}","post":true}
+{"fn":"parseMac","args":["\ud83d\udc4d\ud83c\udffd thumbs"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 11\"}}","post":true}
+{"fn":"parseMac","args":["日本語"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 3\"}}","post":true}
+{"fn":"parseMac","args":["ılık ırmak"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["\ud83d\udc68‍\ud83d\udc69‍\ud83d\udc67 family"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 15\"}}","post":true}
+{"fn":"parseMac","args":["a b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 3\"}}","post":true}
+{"fn":"parseMac","args":["a\ud83d\ude00b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 4\"}}","post":true}
+{"fn":"parseMac","args":["a²b x½ y①"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["aⅠb Ⅻ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true}
+{"fn":"parseMac","args":["a\ud801\udc00b \ud835\udc00bc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseMac","args":["कि ٣٤"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true}
+{"fn":"parseMac","args":["Iı İi"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true}
+{"fn":"parseMac","args":["K K k"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true}
+{"fn":"parseMac","args":["ſ s S"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true}
+{"fn":"parseMac","args":["x‍y \ud83d\udc68‍\ud83d\udc69‍\ud83d\udc67"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 12\"}}","post":true}
+{"fn":"parseMac","args":["a b c　d"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["١٢٣ ٤٥"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 6\"}}","post":true}
+{"fn":"parseMac","args":["\ud835\udfd8\ud835\udfd9 ²³"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"parseMac","args":["snake_case foo-bar o'neil"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 25\"}}","post":true}
+{"fn":"parseMac","args":["ǅungla Ǆ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true}
+{"fn":"parseMac","args":["one\r\ntwo threefour"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 19\"}}","post":true}
+{"fn":"parseMac","args":["café café"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 10\"}}","post":true}
+{"fn":"parseMac","args":["ΣΑΣ σας ς"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"parseLinux","args":["a\ud83d\ude00b\ud83d\ude00ca.b.c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["İstanbul"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["﻿bom"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["src/a/b.ts"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["key_name-1"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["  padded  "],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a:b:c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["line1\nline2"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["straße"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["{name} has {count} itemstab\tseparated"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a.b.c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["HELLO"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ab"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["tab\tseparated"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ünïcödé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a..b./x/**/*.json"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ünïcödéa..b"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[":a.b.c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["straßesrc/a/b.ts"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ΣΊΣΥΦΟΣ./x/**/*.json"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a..b"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["Hello Worldünïcödé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["éé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["abns:key.path"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ns:key.path"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["  padded  src/a/b.ts"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[".leading"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["\ud83d\ude00Hello World"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ns:key.path  padded  "],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello world"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["日本語のテキスト"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["src/a/b.tsa.b.c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["emoji \ud83d\udc4d\ud83c\udffd mixtab\tseparated"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["\ud83d\ude00"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["./x/**/*.json"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["  padded  HELLO"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[""],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[".leadingé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["é"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["{name} has {count} items"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["tab\tseparatedns:key.path"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["line1\nline2é"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["trailing."],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["aba:b:c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["Hello World"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["  padded  tab\tseparated"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ns:key.pathab"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["src/a/b.ts  padded  "],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["{name} has {count} itemsHELLO"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello  padded  "],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[":"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello worldİstanbul"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a..bHello World"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["﻿bomhello"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["abc"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["line1\nline2src/a/b.ts"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["﻿bom\ud83d\ude00"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a:b:ctab\tseparated"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["日本語のテキストa:b:c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["  padded  ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["emoji \ud83d\udc4d\ud83c\udffd mixa"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["tab\tseparateda.b.c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["trailing.ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["src/a/b.tsemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["日本語のテキストa.b.c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["line1\nline2tab\tseparated"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["trailing.hello"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a..bstraße"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["﻿boma..b"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a\ud83d\ude00b\ud83d\ude00c﻿bom"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ΣΊΣΥΦΟΣ﻿bom"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello world:"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["abΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["tab\tseparatedHELLO"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[".leadinga"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["./x/**/*.jsonΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[".leadingHELLO"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["tab\tseparatedemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["日本語のテキストkey_name-1"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["./x/**/*.json\ud83d\ude00"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["éΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello﻿bom"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["Hello World日本語のテキスト"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[":ab"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["tab\tseparated﻿bom"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ns:key.pathHello World"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello world\ud83d\ude00"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a:b:cΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["tab\tseparatedstraße"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ünïcödé  padded  "],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["İstanbulsrc/a/b.ts"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["Hello Worldemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["\ud83d\ude00.leading"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a\ud83d\ude00b\ud83d\ude00cemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello worldab"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ΣΊΣΥΦΟΣHello World"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["tab\tseparatedhello world"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ΣΊΣΥΦΟΣa.b.c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ns:key.pathé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a\ud83d\ude00b\ud83d\ude00cé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["İstanbul{name} has {count} items"],"ok":"{\"value\":\"\\u0130stanbul-{nam-e} h-as {-count} items\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[".leadinghello"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello worlda"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[".leadingünïcödé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["src/a/b.tsİstanbul"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[":  padded  "],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ns:key.path.leading"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[".leading\ud83d\ude00"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["tab\tseparateda..b"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a:b:cstraße"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["{name} has {count} items\ud83d\ude00"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["  padded  ./x/**/*.json"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ns:key.pathabc"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a.leading"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["line1\nline2a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[".leading:"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ΣΊΣΥΦΟΣ  padded  "],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["emoji \ud83d\udc4d\ud83c\udffd mixkey_name-1"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ns:key.pathtrailing."],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[":HELLO"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["Hello Worldé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["src/a/b.tsa:b:c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["Hello World\ud83d\ude00"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["İstanbultrailing."],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["İstanbul.leading"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a\ud83d\ude00b\ud83d\ude00ca:b:c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["line1\nline2.leading"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["abcΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ΣΊΣΥΦΟΣa:b:c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["emoji \ud83d\udc4d\ud83c\udffd mixns:key.path"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["Hello Worlda.b.c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["éa..b"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello world﻿bom"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a\ud83d\ude00b\ud83d\ude00ca"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["HELLO日本語のテキスト"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ünïcödétab\tseparated"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ünïcödéemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["éa:b:c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["src/a/b.tsünïcödé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["{name} has {count} items日本語のテキスト"],"ok":"{\"value\":\"{name} h-as {-coun-t} i-tems\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["trailing.hello world"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ahello"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a\ud83d\ude00b\ud83d\ude00c\ud83d\ude00"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello world./x/**/*.json"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["  padded  {name} has {count} items"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["éİstanbul"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello worldemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["straße./x/**/*.json"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["日本語のテキストa\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["line1\nline2hello world"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["key_name-1key_name-1"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["﻿bomé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["aHello World"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["key_name-1./x/**/*.json"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["﻿bom  padded  "],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello.leading"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello worldΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["./x/**/*.jsonünïcödé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ünïcödéhello"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[".leadingline1\nline2"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["aba\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["key_name-1straße"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["Hello Worldİstanbul"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["\ud83d\ude00tab\tseparated"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a..b:"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ünïcödé.leading"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":[".leadingsrc/a/b.ts"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["HELLO{name} has {count} items"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["line1\nline2key_name-1"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a:b:csrc/a/b.ts"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["İstanbul\ud83d\ude00"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["helloünïcödé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["./x/**/*.jsonhello world"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["tab\tseparatedab"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a..b﻿bom"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a\ud83d\ude00b\ud83d\ude00cHello World"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["abhello"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["  padded  ünïcödé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["helloemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["İstanbul日本語のテキスト"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["straßeab"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a:b:ca.b.c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["﻿boma"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["﻿bomtab\tseparated"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["﻿bom./x/**/*.json"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["hello./x/**/*.json"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["  padded  key_name-1"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["{name} has {count} items./x/**/*.json"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["key_name-1hello"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["key_name-1a"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["straßea..b"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["straße\ud83d\ude00"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ünïcödéa"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a\ud83d\ude00b\ud83d\ude00cHELLO"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["atab\tseparated"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["héllo wörld"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["\ud83d\udc4d\ud83c\udffd thumbs"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["日本語"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ılık ırmak"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["\ud83d\udc68‍\ud83d\udc69‍\ud83d\udc67 family"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a b"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a\ud83d\ude00b"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a²b x½ y①"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["aⅠb Ⅻ"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a\ud801\udc00b \ud835\udc00bc"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["कि ٣٤"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["Iı İi"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["K K k"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ſ s S"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["x‍y \ud83d\udc68‍\ud83d\udc69‍\ud83d\udc67"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["a b c　d"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["١٢٣ ٤٥"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["\ud835\udfd8\ud835\udfd9 ²³"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["snake_case foo-bar o'neil"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ǅungla Ǆ"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["one\r\ntwo threefour"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["café café"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"parseLinux","args":["ΣΑΣ σας ς"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"abc"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"HELLO"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"﻿bom"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-2147483648,"a.b.ckey_name-1"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"helloé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"﻿bom"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2,"ünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"probe","args":[-2147483648,"ünïcödé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,".leading"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"src/a/b.tsline1\nline2"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-2147483648,"﻿bom"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2,"  padded  Hello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 21\"}}","post":true}
+{"fn":"probe","args":[255,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"HELLO.leading"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"probe","args":[100,"hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"\ud83d\ude00"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-2147483648,"emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,".leading"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,"﻿bomHello World"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"straße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2,"emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 14\"}}","post":true}
+{"fn":"probe","args":[-2147483648,".leading"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"abc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 3, length 3\"}}","post":true}
+{"fn":"probe","args":[2147483647,"src/a/b.ts"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,"tab\tseparated"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,"ns:key.path"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,":a"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"  padded  "],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"ns:key.path"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-2147483648,"  padded  "],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,""],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"./x/**/*.json"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,"日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"ab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 2, length 2\"}}","post":true}
+{"fn":"probe","args":[2147483647,"hello"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"src/a/b.ts"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,".leading日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"HELLO./x/**/*.json"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"tab\tseparated"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,"line1\nline2"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"line1\nline2ünïcödé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"﻿bom"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2,"a..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 4\"}}","post":true}
+{"fn":"probe","args":[100,"abc"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"a:b:c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"a..b"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"  padded  "],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"İstanbul"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"a..b"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"Hello World{name} has {count} items"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"straße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2,"ns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 11\"}}","post":true}
+{"fn":"probe","args":[42,"hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"line1\nline2"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"a..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 4, length 4\"}}","post":true}
+{"fn":"probe","args":[-2147483648,"a..b日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"﻿bom"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-2147483648,"a.b.c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"ünïcödé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,""],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,":"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"é"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-2147483648,":"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,".leading"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,"hello"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"Hello Worldkey_name-1"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,"İstanbul"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2,"﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 4\"}}","post":true}
+{"fn":"probe","args":[7,"éünïcödé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,":"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,"İstanbul"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"straße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"src/a/b.ts"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"İstanbul"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"a.b.c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,""],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"a\ud83d\ude00b\ud83d\ude00c日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,"key_name-1straße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 4, length 4\"}}","post":true}
+{"fn":"probe","args":[2147483647,"ns:key.path"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,"a..bHELLO"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"{name} has {count} items"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"line1\nline2"],"ok":"{\"value\":\"line2\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"straße  padded  "],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,"hello"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-2147483648,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"probe","args":[2147483647,"key_name-1ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"a:b:cstraße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"trailing."],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"  padded  a.b.c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2,"hello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true}
+{"fn":"probe","args":[255,"a\ud83d\ude00b\ud83d\ude00c:"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,"a.b.c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"ns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"probe","args":[-1,"﻿bomstraße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"a.b.c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,"{name} has {count} items"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"probe","args":[-100,"a..bé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,""],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"ΣΊΣΥΦΟΣünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 14, length 14\"}}","post":true}
+{"fn":"probe","args":[0,"src/a/b.ts"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"HELLOstraße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"./x/**/*.json"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-2147483648,"src/a/b.ts"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"{name} has {count} items"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"./x/**/*.json"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-2147483648,"a:b:c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"ünïcödé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"hello worldline1\nline2"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,"emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"ünïcödé./x/**/*.json"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"ns:key.pathline1\nline2"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,"./x/**/*.json"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"{name} has {count} itemsstraße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"ns:key.path"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"ΣΊΣΥΦΟΣa.b.c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"tab\tseparated"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"src/a/b.ts"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"İstanbul"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"  padded  ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"abc"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,""],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"\ud83d\ude00"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"ünïcödé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 24, length 24\"}}","post":true}
+{"fn":"probe","args":[1,"İstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 8, length 8\"}}","post":true}
+{"fn":"probe","args":[2147483647,"key_name-1"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,"hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,"a..bΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"hello worldemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"hello worlda:b:c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,""],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"trailing."],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,"key_name-1"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"trailing."],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"a:b:cHello World"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2,"日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true}
+{"fn":"probe","args":[1,"a.b.c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
+{"fn":"probe","args":[1,""],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 0, length 0\"}}","post":true}
+{"fn":"probe","args":[-2147483648,"hello.leading"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,"tab\tseparated"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"a.b.c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"é\ud83d\ude00"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,":"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"hello worldΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"a"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-2147483648,""],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"abc./x/**/*.json"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[100,"a"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"Hello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"probe","args":[2147483647,":hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[255,"ünïcödé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-100,"{name} has {count} items"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"\ud83d\ude00straße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"abline1\nline2"],"ok":"{\"value\":\"line2\",\"error\":null}","post":true}
+{"fn":"probe","args":[2147483647,"ΣΊΣΥΦΟΣ日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[7,"a..bhello"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"é{name} has {count} items"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[2,"a:b:c﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"probe","args":[-7,"abc"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[-1,"abc"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[0,"abc"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"héllo wörld"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"\ud83d\udc4d\ud83c\udffd thumbs"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"日本語"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,""],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"é"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"ılık ırmak"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"\ud83d\udc68‍\ud83d\udc69‍\ud83d\udc67 family"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"a b"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"a\ud83d\ude00b"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"﻿bom"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"a²b x½ y①"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"aⅠb Ⅻ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"a\ud801\udc00b \ud835\udc00bc"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"कि ٣٤"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"Iı İi"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"K K k"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"ſ s S"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"x‍y \ud83d\udc68‍\ud83d\udc69‍\ud83d\udc67"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"a b c　d"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"١٢٣ ٤٥"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"\ud835\udfd8\ud835\udfd9 ²³"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"snake_case foo-bar o'neil"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"ǅungla Ǆ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"one\r\ntwo threefour"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"café café"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"probe","args":[42,"ΣΑΣ σας ς"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
+{"fn":"words","args":["Hello World.leading"],"ok":"[\"Hello\",\"World.leading\"]","post":true}
+{"fn":"words","args":["HELLO"],"ok":"[\"HELLO\"]","post":true}
+{"fn":"words","args":["ünïcödé"],"ok":"[\"\\u00fcn\\u00efc\\u00f6d\\u00e9\"]","post":true}
+{"fn":"words","args":["a:b:c"],"ok":"[\"a:b:c\"]","post":true}
+{"fn":"words","args":["trailing."],"ok":"[\"trailing.\"]","post":true}
+{"fn":"words","args":[":"],"ok":"[\":\"]","post":true}
+{"fn":"words","args":["{name} has {count} items"],"ok":"[\"{name}\",\"has\",\"{count}\",\"items\"]","post":true}
+{"fn":"words","args":["abc"],"ok":"[\"abc\"]","post":true}
+{"fn":"words","args":["é"],"ok":"[\"e\\u0301\"]","post":true}
+{"fn":"words","args":[".leading"],"ok":"[\".leading\"]","post":true}
+{"fn":"words","args":["a"],"ok":"[\"a\"]","post":true}
+{"fn":"words","args":["hello"],"ok":"[\"hello\"]","post":true}
+{"fn":"words","args":["ab"],"ok":"[\"ab\"]","post":true}
+{"fn":"words","args":["日本語のテキストa:b:c"],"ok":"[\"\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8a:b:c\"]","post":true}
+{"fn":"words","args":["﻿bom"],"ok":"[\"\\ufeffbom\"]","post":true}
+{"fn":"words","args":["emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"[\"emoji\",\"\\ud83d\\udc4d\\ud83c\\udffd\",\"mix\"]","post":true}
+{"fn":"words","args":["line1\nline2"],"ok":"[\"line1\\u000aline2\"]","post":true}
+{"fn":"words","args":["straßens:key.path"],"ok":"[\"stra\\u00dfens:key.path\"]","post":true}
+{"fn":"words","args":["straße"],"ok":"[\"stra\\u00dfe\"]","post":true}
+{"fn":"words","args":["hello world"],"ok":"[\"hello\",\"world\"]","post":true}
+{"fn":"words","args":["éemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"[\"e\\u0301emoji\",\"\\ud83d\\udc4d\\ud83c\\udffd\",\"mix\"]","post":true}
+{"fn":"words","args":["a..b"],"ok":"[\"a..b\"]","post":true}
+{"fn":"words","args":["ΣΊΣΥΦΟΣ"],"ok":"[\"\\u03a3\\u038a\\u03a3\\u03a5\\u03a6\\u039f\\u03a3\"]","post":true}
+{"fn":"words","args":["abhello"],"ok":"[\"abhello\"]","post":true}
+{"fn":"words","args":["Hello World"],"ok":"[\"Hello\",\"World\"]","post":true}
+{"fn":"words","args":["hello{name} has {count} items"],"ok":"[\"hello{name}\",\"has\",\"{count}\",\"items\"]","post":true}
+{"fn":"words","args":["日本語のテキスト"],"ok":"[\"\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8\"]","post":true}
+{"fn":"words","args":["a\ud83d\ude00b\ud83d\ude00c"],"ok":"[\"a\\ud83d\\ude00b\\ud83d\\ude00c\"]","post":true}
+{"fn":"words","args":["\ud83d\ude00"],"ok":"[\"\\ud83d\\ude00\"]","post":true}
+{"fn":"words","args":["tab\tseparated"],"ok":"[\"tab\\u0009separated\"]","post":true}
+{"fn":"words","args":["a\ud83d\ude00b\ud83d\ude00c:"],"ok":"[\"a\\ud83d\\ude00b\\ud83d\\ude00c:\"]","post":true}
+{"fn":"words","args":["key_name-1"],"ok":"[\"key_name-1\"]","post":true}
+{"fn":"words","args":["line1\nline2./x/**/*.json"],"ok":"[\"line1\\u000aline2./x/**/*.json\"]","post":true}
+{"fn":"words","args":["./x/**/*.jsonab"],"ok":"[\"./x/**/*.jsonab\"]","post":true}
+{"fn":"words","args":["a:b:ca:b:c"],"ok":"[\"a:b:ca:b:c\"]","post":true}
+{"fn":"words","args":["./x/**/*.json"],"ok":"[\"./x/**/*.json\"]","post":true}
+{"fn":"words","args":["ns:key.path"],"ok":"[\"ns:key.path\"]","post":true}
+{"fn":"words","args":["日本語のテキストHELLO"],"ok":"[\"\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8HELLO\"]","post":true}
+{"fn":"words","args":["  padded  hello world"],"ok":"[\"padded\",\"\",\"hello\",\"world\"]","post":true}
+{"fn":"words","args":[":src/a/b.ts"],"ok":"[\":src/a/b.ts\"]","post":true}
+{"fn":"words","args":["key_name-1tab\tseparated"],"ok":"[\"key_name-1tab\\u0009separated\"]","post":true}
+{"fn":"words","args":["src/a/b.ts"],"ok":"[\"src/a/b.ts\"]","post":true}
+{"fn":"words","args":[".leadingHELLO"],"ok":"[\".leadingHELLO\"]","post":true}
+{"fn":"words","args":["a..bab"],"ok":"[\"a..bab\"]","post":true}
+{"fn":"words","args":["  padded  "],"ok":"[\"padded\"]","post":true}
+{"fn":"words","args":["a\ud83d\ude00b\ud83d\ude00c日本語のテキスト"],"ok":"[\"a\\ud83d\\ude00b\\ud83d\\ude00c\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8\"]","post":true}
+{"fn":"words","args":[""],"ok":"[\"\"]","post":true}
+{"fn":"words","args":["﻿bom:"],"ok":"[\"\\ufeffbom:\"]","post":true}
+{"fn":"words","args":["İstanbul"],"ok":"[\"\\u0130stanbul\"]","post":true}
+{"fn":"words","args":["src/a/b.tsa"],"ok":"[\"src/a/b.tsa\"]","post":true}
+{"fn":"words","args":["emoji \ud83d\udc4d\ud83c\udffd mixns:key.path"],"ok":"[\"emoji\",\"\\ud83d\\udc4d\\ud83c\\udffd\",\"mixns:key.path\"]","post":true}
+{"fn":"words","args":["a..bstraße"],"ok":"[\"a..bstra\\u00dfe\"]","post":true}
+{"fn":"words","args":["  padded  :"],"ok":"[\"padded\",\"\",\":\"]","post":true}
+{"fn":"words","args":["éHELLO"],"ok":"[\"e\\u0301HELLO\"]","post":true}
+{"fn":"words","args":["hello worldHELLO"],"ok":"[\"hello\",\"worldHELLO\"]","post":true}
+{"fn":"words","args":["﻿bomİstanbul"],"ok":"[\"\\ufeffbom\\u0130stanbul\"]","post":true}
+{"fn":"words","args":["İstanbulab"],"ok":"[\"\\u0130stanbulab\"]","post":true}
+{"fn":"words","args":["a..b\ud83d\ude00"],"ok":"[\"a..b\\ud83d\\ude00\"]","post":true}
+{"fn":"words","args":["ns:key.pathΣΊΣΥΦΟΣ"],"ok":"[\"ns:key.path\\u03a3\\u038a\\u03a3\\u03a5\\u03a6\\u039f\\u03a3\"]","post":true}
+{"fn":"words","args":["{name} has {count} items\ud83d\ude00"],"ok":"[\"{name}\",\"has\",\"{count}\",\"items\\ud83d\\ude00\"]","post":true}
+{"fn":"words","args":["  padded  ns:key.path"],"ok":"[\"padded\",\"\",\"ns:key.path\"]","post":true}
+{"fn":"words","args":["astraße"],"ok":"[\"astra\\u00dfe\"]","post":true}
+{"fn":"words","args":["abline1\nline2"],"ok":"[\"abline1\\u000aline2\"]","post":true}
+{"fn":"words","args":[":a:b:c"],"ok":"[\":a:b:c\"]","post":true}
+{"fn":"words","args":["Hello World日本語のテキスト"],"ok":"[\"Hello\",\"World\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8\"]","post":true}
+{"fn":"words","args":["a.b.c"],"ok":"[\"a.b.c\"]","post":true}
+{"fn":"words","args":["Hello Worlda.b.c"],"ok":"[\"Hello\",\"Worlda.b.c\"]","post":true}
+{"fn":"words","args":[":key_name-1"],"ok":"[\":key_name-1\"]","post":true}
+{"fn":"words","args":["hellons:key.path"],"ok":"[\"hellons:key.path\"]","post":true}
+{"fn":"words","args":["line1\nline2ΣΊΣΥΦΟΣ"],"ok":"[\"line1\\u000aline2\\u03a3\\u038a\\u03a3\\u03a5\\u03a6\\u039f\\u03a3\"]","post":true}
+{"fn":"words","args":["abc日本語のテキスト"],"ok":"[\"abc\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8\"]","post":true}
+{"fn":"words","args":["abcsrc/a/b.ts"],"ok":"[\"abcsrc/a/b.ts\"]","post":true}
+{"fn":"words","args":["ünïcödékey_name-1"],"ok":"[\"\\u00fcn\\u00efc\\u00f6d\\u00e9key_name-1\"]","post":true}
+{"fn":"words","args":["aline1\nline2"],"ok":"[\"aline1\\u000aline2\"]","post":true}
+{"fn":"words","args":["ns:key.pathhello world"],"ok":"[\"ns:key.pathhello\",\"world\"]","post":true}
+{"fn":"words","args":["ΣΊΣΥΦΟΣa\ud83d\ude00b\ud83d\ude00c"],"ok":"[\"\\u03a3\\u038a\\u03a3\\u03a5\\u03a6\\u039f\\u03a3a\\ud83d\\ude00b\\ud83d\\ude00c\"]","post":true}
+{"fn":"words","args":["HELLOa:b:c"],"ok":"[\"HELLOa:b:c\"]","post":true}
+{"fn":"words","args":["﻿bomHELLO"],"ok":"[\"\\ufeffbomHELLO\"]","post":true}
+{"fn":"words","args":["日本語のテキスト\ud83d\ude00"],"ok":"[\"\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8\\ud83d\\ude00\"]","post":true}
+{"fn":"words","args":["İstanbulabc"],"ok":"[\"\\u0130stanbulabc\"]","post":true}
+{"fn":"words","args":["  padded  a\ud83d\ude00b\ud83d\ude00c"],"ok":"[\"padded\",\"\",\"a\\ud83d\\ude00b\\ud83d\\ude00c\"]","post":true}
+{"fn":"words","args":["{name} has {count} itemsa.b.c"],"ok":"[\"{name}\",\"has\",\"{count}\",\"itemsa.b.c\"]","post":true}
+{"fn":"words","args":["ns:key.patha..b"],"ok":"[\"ns:key.patha..b\"]","post":true}
+{"fn":"words","args":["a  padded  "],"ok":"[\"a\",\"\",\"padded\"]","post":true}
+{"fn":"words","args":["ns:key.path  padded  "],"ok":"[\"ns:key.path\",\"\",\"padded\"]","post":true}
+{"fn":"words","args":["  padded  \ud83d\ude00"],"ok":"[\"padded\",\"\",\"\\ud83d\\ude00\"]","post":true}
+{"fn":"words","args":["  padded  trailing."],"ok":"[\"padded\",\"\",\"trailing.\"]","post":true}
+{"fn":"words","args":["line1\nline2ünïcödé"],"ok":"[\"line1\\u000aline2\\u00fcn\\u00efc\\u00f6d\\u00e9\"]","post":true}
+{"fn":"words","args":["ünïcödéa:b:c"],"ok":"[\"\\u00fcn\\u00efc\\u00f6d\\u00e9a:b:c\"]","post":true}
+{"fn":"words","args":["tab\tseparatedabc"],"ok":"[\"tab\\u0009separatedabc\"]","post":true}
+{"fn":"words","args":["key_name-1hello world"],"ok":"[\"key_name-1hello\",\"world\"]","post":true}
+{"fn":"words","args":["emoji \ud83d\udc4d\ud83c\udffd mixa"],"ok":"[\"emoji\",\"\\ud83d\\udc4d\\ud83c\\udffd\",\"mixa\"]","post":true}
+{"fn":"words","args":["ab\ud83d\ude00"],"ok":"[\"ab\\ud83d\\ude00\"]","post":true}
+{"fn":"words","args":["src/a/b.tsa:b:c"],"ok":"[\"src/a/b.tsa:b:c\"]","post":true}
+{"fn":"words","args":["日本語のテキストsrc/a/b.ts"],"ok":"[\"\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8src/a/b.ts\"]","post":true}
+{"fn":"words","args":["HELLO{name} has {count} items"],"ok":"[\"HELLO{name}\",\"has\",\"{count}\",\"items\"]","post":true}
+{"fn":"words","args":["HELLOé"],"ok":"[\"HELLOe\\u0301\"]","post":true}
+{"fn":"words","args":["İstanbul.leading"],"ok":"[\"\\u0130stanbul.leading\"]","post":true}
+{"fn":"words","args":["ΣΊΣΥΦΟΣ:"],"ok":"[\"\\u03a3\\u038a\\u03a3\\u03a5\\u03a6\\u039f\\u03a3:\"]","post":true}
+{"fn":"words","args":[".leading﻿bom"],"ok":"[\".leading\\ufeffbom\"]","post":true}
+{"fn":"words","args":["helloabc"],"ok":"[\"helloabc\"]","post":true}
+{"fn":"words","args":["ns:key.path:"],"ok":"[\"ns:key.path:\"]","post":true}
+{"fn":"words","args":["İstanbula:b:c"],"ok":"[\"\\u0130stanbula:b:c\"]","post":true}
+{"fn":"words","args":["日本語のテキストΣΊΣΥΦΟΣ"],"ok":"[\"\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8\\u03a3\\u038a\\u03a3\\u03a5\\u03a6\\u039f\\u03a3\"]","post":true}
+{"fn":"words","args":["straßea.b.c"],"ok":"[\"stra\\u00dfea.b.c\"]","post":true}
+{"fn":"words","args":[":a\ud83d\ude00b\ud83d\ude00c"],"ok":"[\":a\\ud83d\\ude00b\\ud83d\\ude00c\"]","post":true}
+{"fn":"words","args":["line1\nline2日本語のテキスト"],"ok":"[\"line1\\u000aline2\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8\"]","post":true}
+{"fn":"words","args":["İstanbula\ud83d\ude00b\ud83d\ude00c"],"ok":"[\"\\u0130stanbula\\ud83d\\ude00b\\ud83d\\ude00c\"]","post":true}
+{"fn":"words","args":["﻿bomab"],"ok":"[\"\\ufeffbomab\"]","post":true}
+{"fn":"words","args":["ünïcödéünïcödé"],"ok":"[\"\\u00fcn\\u00efc\\u00f6d\\u00e9\\u00fcn\\u00efc\\u00f6d\\u00e9\"]","post":true}
+{"fn":"words","args":["éa:b:c"],"ok":"[\"e\\u0301a:b:c\"]","post":true}
+{"fn":"words","args":["İstanbula"],"ok":"[\"\\u0130stanbula\"]","post":true}
+{"fn":"words","args":["hello.leading"],"ok":"[\"hello.leading\"]","post":true}
+{"fn":"words","args":[":\ud83d\ude00"],"ok":"[\":\\ud83d\\ude00\"]","post":true}
+{"fn":"words","args":["./x/**/*.json./x/**/*.json"],"ok":"[\"./x/**/*.json./x/**/*.json\"]","post":true}
+{"fn":"words","args":["﻿bomhello"],"ok":"[\"\\ufeffbomhello\"]","post":true}
+{"fn":"words","args":["a:b:cünïcödé"],"ok":"[\"a:b:c\\u00fcn\\u00efc\\u00f6d\\u00e9\"]","post":true}
+{"fn":"words","args":["./x/**/*.jsonkey_name-1"],"ok":"[\"./x/**/*.jsonkey_name-1\"]","post":true}
+{"fn":"words","args":["a..bemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"[\"a..bemoji\",\"\\ud83d\\udc4d\\ud83c\\udffd\",\"mix\"]","post":true}
+{"fn":"words","args":["tab\tseparateda:b:c"],"ok":"[\"tab\\u0009separateda:b:c\"]","post":true}
+{"fn":"words","args":["emoji \ud83d\udc4d\ud83c\udffd mixünïcödé"],"ok":"[\"emoji\",\"\\ud83d\\udc4d\\ud83c\\udffd\",\"mix\\u00fcn\\u00efc\\u00f6d\\u00e9\"]","post":true}
+{"fn":"words","args":["trailing.İstanbul"],"ok":"[\"trailing.\\u0130stanbul\"]","post":true}
+{"fn":"words","args":["straßestraße"],"ok":"[\"stra\\u00dfestra\\u00dfe\"]","post":true}
+{"fn":"words","args":["src/a/b.tsline1\nline2"],"ok":"[\"src/a/b.tsline1\\u000aline2\"]","post":true}
+{"fn":"words","args":["line1\nline2trailing."],"ok":"[\"line1\\u000aline2trailing.\"]","post":true}
+{"fn":"words","args":["ns:key.pathkey_name-1"],"ok":"[\"ns:key.pathkey_name-1\"]","post":true}
+{"fn":"words","args":["tab\tseparateda.b.c"],"ok":"[\"tab\\u0009separateda.b.c\"]","post":true}
+{"fn":"words","args":["a.b.ckey_name-1"],"ok":"[\"a.b.ckey_name-1\"]","post":true}
+{"fn":"words","args":["{name} has {count} itemsns:key.path"],"ok":"[\"{name}\",\"has\",\"{count}\",\"itemsns:key.path\"]","post":true}
+{"fn":"words","args":["\ud83d\ude00ünïcödé"],"ok":"[\"\\ud83d\\ude00\\u00fcn\\u00efc\\u00f6d\\u00e9\"]","post":true}
+{"fn":"words","args":["straßea"],"ok":"[\"stra\\u00dfea\"]","post":true}
+{"fn":"words","args":["{name} has {count} itemsemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"[\"{name}\",\"has\",\"{count}\",\"itemsemoji\",\"\\ud83d\\udc4d\\ud83c\\udffd\",\"mix\"]","post":true}
+{"fn":"words","args":["\ud83d\ude00ns:key.path"],"ok":"[\"\\ud83d\\ude00ns:key.path\"]","post":true}
+{"fn":"words","args":["a.b.chello world"],"ok":"[\"a.b.chello\",\"world\"]","post":true}
+{"fn":"words","args":["ΣΊΣΥΦΟΣstraße"],"ok":"[\"\\u03a3\\u038a\\u03a3\\u03a5\\u03a6\\u039f\\u03a3stra\\u00dfe\"]","post":true}
+{"fn":"words","args":[":tab\tseparated"],"ok":"[\":tab\\u0009separated\"]","post":true}
+{"fn":"words","args":["{name} has {count} itemssrc/a/b.ts"],"ok":"[\"{name}\",\"has\",\"{count}\",\"itemssrc/a/b.ts\"]","post":true}
+{"fn":"words","args":["./x/**/*.jsona\ud83d\ude00b\ud83d\ude00c"],"ok":"[\"./x/**/*.jsona\\ud83d\\ude00b\\ud83d\\ude00c\"]","post":true}
+{"fn":"words","args":["a:b:cemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"[\"a:b:cemoji\",\"\\ud83d\\udc4d\\ud83c\\udffd\",\"mix\"]","post":true}
+{"fn":"words","args":["a.b.cHello World"],"ok":"[\"a.b.cHello\",\"World\"]","post":true}
+{"fn":"words","args":["line1\nline2hello world"],"ok":"[\"line1\\u000aline2hello\",\"world\"]","post":true}
+{"fn":"words","args":["é.leading"],"ok":"[\"e\\u0301.leading\"]","post":true}
+{"fn":"words","args":["line1\nline2line1\nline2"],"ok":"[\"line1\\u000aline2line1\\u000aline2\"]","post":true}
+{"fn":"words","args":["line1\nline2﻿bom"],"ok":"[\"line1\\u000aline2\\ufeffbom\"]","post":true}
+{"fn":"words","args":["key_name-1trailing."],"ok":"[\"key_name-1trailing.\"]","post":true}
+{"fn":"words","args":["\ud83d\ude00key_name-1"],"ok":"[\"\\ud83d\\ude00key_name-1\"]","post":true}
+{"fn":"words","args":["a\ud83d\ude00b\ud83d\ude00cé"],"ok":"[\"a\\ud83d\\ude00b\\ud83d\\ude00ce\\u0301\"]","post":true}
+{"fn":"words","args":["\ud83d\ude00ab"],"ok":"[\"\\ud83d\\ude00ab\"]","post":true}
+{"fn":"words","args":["abcHELLO"],"ok":"[\"abcHELLO\"]","post":true}
+{"fn":"words","args":["a.b.c.leading"],"ok":"[\"a.b.c.leading\"]","post":true}
+{"fn":"words","args":["atrailing."],"ok":"[\"atrailing.\"]","post":true}
+{"fn":"words","args":[":.leading"],"ok":"[\":.leading\"]","post":true}
+{"fn":"words","args":["a./x/**/*.json"],"ok":"[\"a./x/**/*.json\"]","post":true}
+{"fn":"words","args":["abctrailing."],"ok":"[\"abctrailing.\"]","post":true}
+{"fn":"words","args":["日本語のテキストa\ud83d\ude00b\ud83d\ude00c"],"ok":"[\"\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8a\\ud83d\\ude00b\\ud83d\\ude00c\"]","post":true}
+{"fn":"words","args":["  padded  日本語のテキスト"],"ok":"[\"padded\",\"\",\"\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8\"]","post":true}
+{"fn":"words","args":["日本語のテキスト./x/**/*.json"],"ok":"[\"\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8./x/**/*.json\"]","post":true}
+{"fn":"words","args":["Hello Worlda\ud83d\ude00b\ud83d\ude00c"],"ok":"[\"Hello\",\"Worlda\\ud83d\\ude00b\\ud83d\\ude00c\"]","post":true}
+{"fn":"words","args":["日本語のテキストünïcödé"],"ok":"[\"\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8\\u00fcn\\u00efc\\u00f6d\\u00e9\"]","post":true}
+{"fn":"words","args":["::"],"ok":"[\"::\"]","post":true}
+{"fn":"words","args":["\ud83d\ude00hello world"],"ok":"[\"\\ud83d\\ude00hello\",\"world\"]","post":true}
+{"fn":"words","args":[".leadingns:key.path"],"ok":"[\".leadingns:key.path\"]","post":true}
+{"fn":"words","args":["ns:key.pathhello"],"ok":"[\"ns:key.pathhello\"]","post":true}
+{"fn":"words","args":["asrc/a/b.ts"],"ok":"[\"asrc/a/b.ts\"]","post":true}
+{"fn":"words","args":["\ud83d\ude00HELLO"],"ok":"[\"\\ud83d\\ude00HELLO\"]","post":true}
+{"fn":"words","args":["a:b:chello"],"ok":"[\"a:b:chello\"]","post":true}
+{"fn":"words","args":["Hello Worldemoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"[\"Hello\",\"Worldemoji\",\"\\ud83d\\udc4d\\ud83c\\udffd\",\"mix\"]","post":true}
+{"fn":"words","args":["日本語のテキストİstanbul"],"ok":"[\"\\u65e5\\u672c\\u8a9e\\u306e\\u30c6\\u30ad\\u30b9\\u30c8\\u0130stanbul\"]","post":true}
+{"fn":"words","args":["a..ba"],"ok":"[\"a..ba\"]","post":true}
+{"fn":"words","args":["a\ud83d\ude00b\ud83d\ude00ca.b.c"],"ok":"[\"a\\ud83d\\ude00b\\ud83d\\ude00ca.b.c\"]","post":true}
+{"fn":"words","args":["ΣΊΣΥΦΟΣtab\tseparated"],"ok":"[\"\\u03a3\\u038a\\u03a3\\u03a5\\u03a6\\u039f\\u03a3tab\\u0009separated\"]","post":true}
+{"fn":"words","args":["{name} has {count} itemsa..b"],"ok":"[\"{name}\",\"has\",\"{count}\",\"itemsa..b\"]","post":true}
+{"fn":"words","args":["hello worldhello world"],"ok":"[\"hello\",\"worldhello\",\"world\"]","post":true}
+{"fn":"words","args":["trailing.a.b.c"],"ok":"[\"trailing.a.b.c\"]","post":true}
+{"fn":"words","args":["ns:key.pathstraße"],"ok":"[\"ns:key.pathstra\\u00dfe\"]","post":true}
+{"fn":"words","args":["a:b:cabc"],"ok":"[\"a:b:cabc\"]","post":true}
+{"fn":"words","args":["{name} has {count} itemshello world"],"ok":"[\"{name}\",\"has\",\"{count}\",\"itemshello\",\"world\"]","post":true}
+{"fn":"words","args":["a..babc"],"ok":"[\"a..babc\"]","post":true}
+{"fn":"words","args":[".leading  padded  "],"ok":"[\".leading\",\"\",\"padded\"]","post":true}
+{"fn":"words","args":["a\ud83d\ude00b\ud83d\ude00c{name} has {count} items"],"ok":"[\"a\\ud83d\\ude00b\\ud83d\\ude00c{name}\",\"has\",\"{count}\",\"items\"]","post":true}
+{"fn":"words","args":["helloa:b:c"],"ok":"[\"helloa:b:c\"]","post":true}
+{"fn":"words","args":["{name} has {count} itemsΣΊΣΥΦΟΣ"],"ok":"[\"{name}\",\"has\",\"{count}\",\"items\\u03a3\\u038a\\u03a3\\u03a5\\u03a6\\u039f\\u03a3\"]","post":true}
+{"fn":"words","args":["hello worldhello"],"ok":"[\"hello\",\"worldhello\"]","post":true}
+{"fn":"words","args":["a.b.chello"],"ok":"[\"a.b.chello\"]","post":true}
+{"fn":"words","args":["trailing..leading"],"ok":"[\"trailing..leading\"]","post":true}
+{"fn":"words","args":["hello worldHello World"],"ok":"[\"hello\",\"worldHello\",\"World\"]","post":true}
+{"fn":"words","args":["{name} has {count} itemskey_name-1"],"ok":"[\"{name}\",\"has\",\"{count}\",\"itemskey_name-1\"]","post":true}
+{"fn":"words","args":["hello./x/**/*.json"],"ok":"[\"hello./x/**/*.json\"]","post":true}
+{"fn":"words","args":["straße./x/**/*.json"],"ok":"[\"stra\\u00dfe./x/**/*.json\"]","post":true}
+{"fn":"words","args":["trailing.a\ud83d\ude00b\ud83d\ude00c"],"ok":"[\"trailing.a\\ud83d\\ude00b\\ud83d\\ude00c\"]","post":true}
+{"fn":"words","args":["Hello Worldkey_name-1"],"ok":"[\"Hello\",\"Worldkey_name-1\"]","post":true}
+{"fn":"words","args":["a:b:c.leading"],"ok":"[\"a:b:c.leading\"]","post":true}
+{"fn":"words","args":["a\ud83d\ude00b\ud83d\ude00cHello World"],"ok":"[\"a\\ud83d\\ude00b\\ud83d\\ude00cHello\",\"World\"]","post":true}
+{"fn":"words","args":[".leadingé"],"ok":"[\".leadinge\\u0301\"]","post":true}
+{"fn":"words","args":[":emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"[\":emoji\",\"\\ud83d\\udc4d\\ud83c\\udffd\",\"mix\"]","post":true}
+{"fn":"words","args":["{name} has {count} itemstrailing."],"ok":"[\"{name}\",\"has\",\"{count}\",\"itemstrailing.\"]","post":true}
+{"fn":"words","args":["ns:key.pathé"],"ok":"[\"ns:key.pathe\\u0301\"]","post":true}
+{"fn":"words","args":["ΣΊΣΥΦΟΣ./x/**/*.json"],"ok":"[\"\\u03a3\\u038a\\u03a3\\u03a5\\u03a6\\u039f\\u03a3./x/**/*.json\"]","post":true}
+{"fn":"words","args":["a\ud83d\ude00b\ud83d\ude00c.leading"],"ok":"[\"a\\ud83d\\ude00b\\ud83d\\ude00c.leading\"]","post":true}
+{"fn":"words","args":[".leadingünïcödé"],"ok":"[\".leading\\u00fcn\\u00efc\\u00f6d\\u00e9\"]","post":true}
+{"fn":"words","args":["héllo wörld"],"ok":"[\"h\\u00e9llo\",\"w\\u00f6rld\"]","post":true}
+{"fn":"words","args":["\ud83d\udc4d\ud83c\udffd thumbs"],"ok":"[\"\\ud83d\\udc4d\\ud83c\\udffd\",\"thumbs\"]","post":true}
+{"fn":"words","args":["日本語"],"ok":"[\"\\u65e5\\u672c\\u8a9e\"]","post":true}
+{"fn":"words","args":["ılık ırmak"],"ok":"[\"\\u0131l\\u0131k\",\"\\u0131rmak\"]","post":true}
+{"fn":"words","args":["\ud83d\udc68‍\ud83d\udc69‍\ud83d\udc67 family"],"ok":"[\"\\ud83d\\udc68\\u200d\\ud83d\\udc69\\u200d\\ud83d\\udc67\",\"family\"]","post":true}
+{"fn":"words","args":["a b"],"ok":"[\"a\\u00a0b\"]","post":true}
+{"fn":"words","args":["a\ud83d\ude00b"],"ok":"[\"a\\ud83d\\ude00b\"]","post":true}
+{"fn":"words","args":["a²b x½ y①"],"ok":"[\"a\\u00b2b\",\"x\\u00bd\",\"y\\u2460\"]","post":true}
+{"fn":"words","args":["aⅠb Ⅻ"],"ok":"[\"a\\u2160b\",\"\\u216b\"]","post":true}
+{"fn":"words","args":["a\ud801\udc00b \ud835\udc00bc"],"ok":"[\"a\\ud801\\udc00b\",\"\\ud835\\udc00bc\"]","post":true}
+{"fn":"words","args":["कि ٣٤"],"ok":"[\"\\u0915\\u093f\",\"\\u0663\\u0664\"]","post":true}
+{"fn":"words","args":["Iı İi"],"ok":"[\"I\\u0131\",\"\\u0130i\"]","post":true}
+{"fn":"words","args":["K K k"],"ok":"[\"K\",\"\\u212a\",\"k\"]","post":true}
+{"fn":"words","args":["ſ s S"],"ok":"[\"\\u017f\",\"s\",\"S\"]","post":true}
+{"fn":"words","args":["x‍y \ud83d\udc68‍\ud83d\udc69‍\ud83d\udc67"],"ok":"[\"x\\u200dy\",\"\\ud83d\\udc68\\u200d\\ud83d\\udc69\\u200d\\ud83d\\udc67\"]","post":true}
+{"fn":"words","args":["a b c　d"],"ok":"[\"a\\u00a0b\\u2009c\\u3000d\"]","post":true}
+{"fn":"words","args":["١٢٣ ٤٥"],"ok":"[\"\\u0661\\u0662\\u0663\",\"\\u0664\\u0665\"]","post":true}
+{"fn":"words","args":["\ud835\udfd8\ud835\udfd9 ²³"],"ok":"[\"\\ud835\\udfd8\\ud835\\udfd9\",\"\\u00b2\\u00b3\"]","post":true}
+{"fn":"words","args":["snake_case foo-bar o'neil"],"ok":"[\"snake_case\",\"foo-bar\",\"o'neil\"]","post":true}
+{"fn":"words","args":["ǅungla Ǆ"],"ok":"[\"\\u01c5ungla\",\"\\u01c4\"]","post":true}
+{"fn":"words","args":["one\r\ntwo threefour"],"ok":"[\"one\\u000d\\u000atwo\\u2028three\\u0085four\"]","post":true}
+{"fn":"words","args":["café café"],"ok":"[\"cafe\\u0301\",\"caf\\u00e9\"]","post":true}
+{"fn":"words","args":["ΣΑΣ σας ς"],"ok":"[\"\\u03a3\\u0391\\u03a3\",\"\\u03c3\\u03b1\\u03c2\",\"\\u03c2\"]","post":true}
+{"fn":"parseWindows","args":["UUID\n4C4C4544-0032-3410-804A-CAC04F4E4733\n"],"ok":"{\"value\":\"4C4C4544-0032-3410-804A-CAC04F4E4733\",\"error\":null}","post":true,"from":{"source":"inputs","line":1,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseWindows","args":["UUID\n  4C4C4544-0032-3410-804A-CAC04F4E4733  \n"],"ok":"{\"value\":\"4C4C4544-0032-3410-804A-CAC04F4E4733\",\"error\":null}","post":true,"from":{"source":"inputs","line":2,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseWindows","args":["UUID\n\n"],"ok":"{\"value\":\"\",\"error\":null}","post":true,"from":{"source":"inputs","line":3,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseWindows","args":["UUID\nabc\n"],"ok":"{\"value\":\"abc\",\"error\":null}","post":true,"from":{"source":"inputs","line":4,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseWindows","args":["UUID\none\ntwo\n"],"ok":"{\"value\":\"one\\u000atwo\",\"error\":null}","post":true,"from":{"source":"inputs","line":5,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseWindows","args":["\n"],"ok":"{\"value\":\"\",\"error\":null}","post":true,"from":{"source":"inputs","line":6,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseWindows","args":["no header\n"],"ok":"{\"value\":\"\",\"error\":null}","post":true,"from":{"source":"inputs","line":7,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseWindows","args":[""],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 0, length 0\"}}","post":true,"from":{"source":"inputs","line":8,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseWindows","args":["UUID\n"],"ok":"{\"value\":\"\",\"error\":null}","post":true,"from":{"source":"inputs","line":9,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseWindows","args":["UUID\r\n4C4C4544-0032-3410-804A-CAC04F4E4733\r\n"],"ok":"{\"value\":\"4C4C4544-0032-3410-804A-CAC04F4E4733\",\"error\":null}","post":true,"from":{"source":"inputs","line":10,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseWindows","args":["UUID\n12345678-0000-0000-0000-123456789012\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":11,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseMac","args":["Hardware:\n    Hardware Overview:\n\n      Model Name: MacBookPro18,3\n      UUID: 00000000-1111-2222-3333-444444444444\n      Serial Number (system): X\n"],"ok":"{\"value\":\"00000000-1111-2222-3333-444444\",\"error\":null}","post":true,"from":{"source":"inputs","line":12,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseMac","args":["UUID: 00000000-1111-2222-3333-444444444444\n"],"ok":"{\"value\":\"00000000-1111-2222-3333-444444\",\"error\":null}","post":true,"from":{"source":"inputs","line":13,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseMac","args":["UUID: short\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin 0, end 36, length 12\"}}","post":true,"from":{"source":"inputs","line":14,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseMac","args":["no uuid here\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 13\"}}","post":true,"from":{"source":"inputs","line":15,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseMac","args":[""],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 0\"}}","post":true,"from":{"source":"inputs","line":16,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseMac","args":["UUID: 00000000-1111-2222-3333-444444444444\nUUID: 55555555-6666-7777-8888-999999999999\n"],"ok":"{\"value\":\"00000000-1111-2222-3333-444444\",\"error\":null}","post":true,"from":{"source":"inputs","line":17,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseMac","args":["UUID: \n\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin 0, end 36, length 8\"}}","post":true,"from":{"source":"inputs","line":18,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseLinux","args":["0123456789abcdef0123456789abcdef\n"],"ok":"{\"value\":\"01234567-89ab-cdef-0123-456789abcdef\",\"error\":null}","post":true,"from":{"source":"inputs","line":19,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseLinux","args":["0123456789abcdef0123456789abcdef"],"ok":"{\"value\":\"01234567-89ab-cdef-0123-456789abcdef\",\"error\":null}","post":true,"from":{"source":"inputs","line":20,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseLinux","args":["0123456789abcdef0123456789abcd"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":21,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseLinux","args":["0123456789abcdef0123456789abcde\n\n"],"ok":"{\"value\":\"01234567-89ab-cdef-0123-456789abcde\\u000a\",\"error\":null}","post":true,"from":{"source":"inputs","line":22,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseLinux","args":[""],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":23,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseLinux","args":["\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":24,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseLinux","args":["zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\n"],"ok":"{\"value\":\"zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz\",\"error\":null}","post":true,"from":{"source":"inputs","line":25,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"parseLinux","args":["éééééééééééééééééééééééééééééééé"],"ok":"{\"value\":\"\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9-\\u00e9\\u00e9\\u00e9\\u00e9-\\u00e9\\u00e9\\u00e9\\u00e9-\\u00e9\\u00e9\\u00e9\\u00e9-\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\",\"error\":null}","post":true,"from":{"source":"inputs","line":26,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[1,"UUID\n4C4C4544-0032-3410-804A-CAC04F4E4733\n"],"ok":"{\"value\":\"4C4C4544-0032-3410-804A-CAC04F4E4733\",\"error\":null}","post":true,"from":{"source":"inputs","line":27,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"UUID\n4C4C4544-0032-3410-804A-CAC04F4E4733\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 42\"}}","post":true,"from":{"source":"inputs","line":28,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"UUID\n\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 6\"}}","post":true,"from":{"source":"inputs","line":29,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"UUID\n12345678-0000-0000-0000-123456789012\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 42\"}}","post":true,"from":{"source":"inputs","line":30,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"      UUID: 00000000-1111-2222-3333-444444444444\n"],"ok":"{\"value\":\"00000000-1111-2222-3333-444444\",\"error\":null}","post":true,"from":{"source":"inputs","line":31,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"no uuid\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true,"from":{"source":"inputs","line":32,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"0123456789abcdef0123456789abcdef\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 33\"}}","post":true,"from":{"source":"inputs","line":33,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"0123456789abcdef0123456789abcdef"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 32\"}}","post":true,"from":{"source":"inputs","line":34,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"short"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true,"from":{"source":"inputs","line":35,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,null],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":36,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[3,"UUID\n4C4C4544-0032-3410-804A-CAC04F4E4733\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":37,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[3,"UUID\n\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":38,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[3,"UUID\n12345678-0000-0000-0000-123456789012\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":39,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[3,"      UUID: 00000000-1111-2222-3333-444444444444\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":40,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[3,"no uuid\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":41,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[3,"0123456789abcdef0123456789abcdef\n"],"ok":"{\"value\":\"01234567-89ab-cdef-0123-456789abcdef\",\"error\":null}","post":true,"from":{"source":"inputs","line":42,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[3,"0123456789abcdef0123456789abcdef"],"ok":"{\"value\":\"01234567-89ab-cdef-0123-456789abcdef\",\"error\":null}","post":true,"from":{"source":"inputs","line":43,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[3,"short"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":44,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[3,null],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":45,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[4,"UUID\n4C4C4544-0032-3410-804A-CAC04F4E4733\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":46,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[4,"UUID\n\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":47,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[4,"UUID\n12345678-0000-0000-0000-123456789012\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":48,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[4,"      UUID: 00000000-1111-2222-3333-444444444444\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":49,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[4,"no uuid\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":50,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[4,"0123456789abcdef0123456789abcdef\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":51,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[4,"0123456789abcdef0123456789abcdef"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":52,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[4,"short"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":53,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[4,null],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":54,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[0,"UUID\n4C4C4544-0032-3410-804A-CAC04F4E4733\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":55,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[0,"UUID\n\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":56,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[0,"UUID\n12345678-0000-0000-0000-123456789012\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":57,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[0,"      UUID: 00000000-1111-2222-3333-444444444444\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":58,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[0,"no uuid\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":59,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[0,"0123456789abcdef0123456789abcdef\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":60,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[0,"0123456789abcdef0123456789abcdef"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":61,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[0,"short"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":62,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[0,null],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":63,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[-1,"UUID\n4C4C4544-0032-3410-804A-CAC04F4E4733\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":64,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[-1,"UUID\n\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":65,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[-1,"UUID\n12345678-0000-0000-0000-123456789012\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":66,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[-1,"      UUID: 00000000-1111-2222-3333-444444444444\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":67,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[-1,"no uuid\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":68,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[-1,"0123456789abcdef0123456789abcdef\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":69,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[-1,"0123456789abcdef0123456789abcdef"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":70,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[-1,"short"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":71,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[-1,null],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":72,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[99,"UUID\n4C4C4544-0032-3410-804A-CAC04F4E4733\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":73,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[99,"UUID\n\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":74,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[99,"UUID\n12345678-0000-0000-0000-123456789012\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":75,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[99,"      UUID: 00000000-1111-2222-3333-444444444444\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":76,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[99,"no uuid\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":77,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[99,"0123456789abcdef0123456789abcdef\n"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":78,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[99,"0123456789abcdef0123456789abcdef"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":79,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[99,"short"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":80,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[99,null],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true,"from":{"source":"inputs","line":81,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"words","args":["wmic csproduct get UUID"],"ok":"[\"wmic\",\"csproduct\",\"get\",\"UUID\"]","post":true,"from":{"source":"inputs","line":82,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"words","args":["system_profiler SPHardwareDataType | awk '/UUID/ { print $3; }'"],"ok":"[\"system_profiler\",\"SPHardwareDataType\",\"|\",\"awk\",\"'/UUID/\",\"{\",\"print\",\"$3;\",\"}'\"]","post":true,"from":{"source":"inputs","line":83,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"words","args":["cat /etc/machine-id"],"ok":"[\"cat\",\"/etc/machine-id\"]","post":true,"from":{"source":"inputs","line":84,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"words","args":["single"],"ok":"[\"single\"]","post":true,"from":{"source":"inputs","line":85,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"words","args":["  padded   words  "],"ok":"[\"padded\",\"\",\"\",\"words\"]","post":true,"from":{"source":"inputs","line":86,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"words","args":["a  b"],"ok":"[\"a\",\"\",\"b\"]","post":true,"from":{"source":"inputs","line":87,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"words","args":[""],"ok":"[\"\"]","post":true,"from":{"source":"inputs","line":88,"file":"rust/inputs/device-id.jsonl"}}

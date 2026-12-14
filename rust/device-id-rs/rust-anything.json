@@ -1,0 +1,126 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "device-id-rs",
+  "exports": [
+    {
+      "name": "parseWindows",
+      "file": "base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java",
+      "line": 22,
+      "params": [
+        {
+          "name": "output",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.DeviceIdSeam.parseWindows(String output)"
+    },
+    {
+      "name": "parseMac",
+      "file": "base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java",
+      "line": 36,
+      "params": [
+        {
+          "name": "output",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.DeviceIdSeam.parseMac(String output)"
+    },
+    {
+      "name": "parseLinux",
+      "file": "base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java",
+      "line": 50,
+      "params": [
+        {
+          "name": "output",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.DeviceIdSeam.parseLinux(String output)"
+    },
+    {
+      "name": "probe",
+      "file": "base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java",
+      "line": 66,
+      "params": [
+        {
+          "name": "osType",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "fakeStdout",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.DeviceIdSeam.probe(int osType, String fakeStdout)"
+    },
+    {
+      "name": "words",
+      "file": "base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java",
+      "line": 82,
+      "params": [
+        {
+          "name": "command",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.DeviceIdSeam.words(String command)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
