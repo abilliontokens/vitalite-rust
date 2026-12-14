@@ -1,9 +1,9 @@
 {
   "unit": "plugins/src/main/java/com/tonic/seams/ProfilesSeam.java",
   "files": 1,
-  "fingerprint": "d55c9ab523f23047",
+  "fingerprint": "f9a42ae59d418d56",
   "file_sha256": {
-    "plugins/src/main/java/com/tonic/seams/ProfilesSeam.java": "c6473633a3b572e9f6cbacf547665de66c220e174718cfed6f55ec2ddead36c0"
+    "plugins/src/main/java/com/tonic/seams/ProfilesSeam.java": "57a8093e6a885d7d4016ef9d1572766db17cdf0162a628c79d11e91ef1863fca"
   },
   "closure": 2,
   "loosened": {
@@ -21,9 +21,9 @@
     "LC_MESSAGES": null,
     "LANG": "C.UTF-8"
   },
-  "cases": 112,
-  "cases_hash": "566d6fbde4b95dcd",
-  "generated": 112,
+  "cases": 158,
+  "cases_hash": "b1bf10018ee312cb",
+  "generated": 158,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],

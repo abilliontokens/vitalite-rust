@@ -278,8 +278,8 @@ def main() -> None:
     ])
 
     # --- odd keys ---------------------------------------------------------------------------------
-    file_case(None, ops=[], key=b64(b"short key"))
-    file_case(None, ops=[], key=b64(b"a key of exactly 24 bytes"))
+    file_case(encrypt(V2_EMPTY, key=bytes(range(16))), ops=[{"op": "addJagex", "account": two}], key=b64(bytes(range(16))))
+    file_case(encrypt(V2_EMPTY, key=bytes(range(24))), ops=[{"op": "addJagex", "account": two}], key=b64(bytes(range(24))))
     file_case(None, ops=[], key="@@@notbase64@@@")
 
     # --- the encryption round trip: encryptWithKey then read --------------------------------
@@ -359,6 +359,94 @@ def main() -> None:
         {"op": "getJagex", "label": "Main"},
         {"op": "addJagex", "account": account("Main")},
         {"op": "getJagexList"}])
+
+
+    # --- review round: character ids, key handling, load errors ------------------------------------
+    empty_id = account("x", "s", [character("", "One", "1234"), character()], "")
+    file_case(encrypt(v2([], [empty_id])), ops=[
+        {"op": "addJagex", "account": two}, {"op": "load"}, {"op": "getJagexList"}])
+    v1_no_char_id = gson([
+        profile(identifier="nochar", isJagexAccount=True, sessionId="s1", characterId="", characterName="NC"),
+        profile(identifier="leg", username="u"),
+    ])
+    file_case(encrypt(v1_no_char_id), ops=[
+        {"op": "removeLegacy", "identifier": "leg"}, {"op": "load"}, {"op": "getJagexList"}, {"op": "refs"}])
+    # Saving twice writes a fresh IV each time; the decrypted plaintext is what must agree.
+    file_case(encrypt(V2_EMPTY), ops=[
+        {"op": "addJagex", "account": two}, {"op": "removeJagex", "label": "Alt"}, {"op": "getJagexList"}])
+    # A read-only file cannot be replaced; a dangling backup symlink cannot be copied over.
+    file_case(encrypt(v2([legacy_a], [])), ops=[
+        {"op": "addJagex", "account": two}, {"op": "getLegacy"}], )
+    add({"file": encrypt(v2([legacy_a], [])), "readonlyFile": True,
+         "ops": [{"op": "addJagex", "account": two}, {"op": "getJagexList"}]})
+    add({"file": encrypt(v1_mixed), "backupDangling": True,
+         "ops": [{"op": "removeLegacy", "identifier": "b2"}, {"op": "getLegacy"}]})
+    # Unicode-insensitive migration ordering (É sorts after ä in Java's folding).
+    v1_unicode = gson([
+        profile(identifier="\u00c9", isJagexAccount=True, sessionId="s1", characterId="c1", characterName="One"),
+        profile(identifier="\u00e4", isJagexAccount=True, sessionId="s1", characterId="c2", characterName="Two"),
+    ])
+    file_case(encrypt(v1_unicode), ops=[{"op": "getJagexList"}, {"op": "refs"}])
+    # Case-insensitive boolean strings.
+    file_case(encrypt('[{"identifier":"x","isJagexAccount":"TRUE","sessionId":"s","characterId":"c1"}]'),
+              ops=[{"op": "getJagexList"}, {"op": "getLegacy"}])
+    # Version binding.
+    for version in ("2.0", "4294967298", '"4294967298"', "true", '"2"'):
+        file_case(encrypt('{"version":' + version + ',"legacy":[],"jagex":[]}'), ops=[{"op": "getLegacy"}])
+    file_case(encrypt('[{"identifier":[]}]'))
+    # Base64 edges (file bodies and keys).
+    file_case("!")
+    file_case("AA==X")
+    file_case("\u00e9\u00e9")
+    file_case("\u4e2d\u4e2d")
+    file_case(encrypt(V2_EMPTY), ops=[{"op": "getLegacy"}], key=KEY + " ")
+    file_case(encrypt(V2_EMPTY), ops=[{"op": "getLegacy"}], key="")
+    file_case("c2hvcnQ=", ops=[{"op": "getLegacy"}], key="@@@notbase64@@@")
+    # Keys that reach encrypt: short and badly encoded ones fail the save, after the
+    # mutation has been applied.
+    file_case(None, ops=[{"op": "addJagex", "account": two}, {"op": "getJagexList"}], key=b64(b"short key"))
+    file_case(None, ops=[{"op": "addJagex", "account": two}, {"op": "getJagexList"}], key="@@@notbase64@@@")
+    file_case(None, ops=[{"op": "addJagex", "account": two}, {"op": "getJagexList"}], key="")
+    # A null name is not the profile named "null".
+    file_case(encrypt(v2([profile(identifier="null", username="u")], [])), ops=[
+        {"op": "removeLegacy", "identifier": None}, {"op": "getLegacy"},
+        {"op": "findRefByName", "name": None}, {"op": "findRef", "key": None}])
+    # Nulls the mutating ops keep (or throw on), never normalize away.
+    file_case(encrypt(v2([legacy_a], [])), ops=[
+        {"op": "updateLegacy", "identifier": "Alpha", "profile": {"identifier": "Alpha", "username": None}},
+        {"op": "getLegacy"}])
+    file_case(encrypt(v2([], [])), ops=[
+        {"op": "addJagex", "account": {"label": "A", "sessionId": None, "characters": [], "selectedCharacterId": None}},
+        {"op": "getJagexList"}])
+    for script in (
+        {"ops": [{"op": "updateLegacy", "identifier": "Alpha", "profile": None}]},
+        {"ops": [{"op": "addJagex", "account": None}]},
+        {"ops": [{"op": "addJagex", "account": {"label": "A", "characters": None}}]},
+        {"ops": [{"op": "addJagex", "account": {"label": "A", "characters": [None]}}]},
+    ):
+        file_case(encrypt(v2([legacy_a], [])), ops=script["ops"])
+    # Load errors: invalid UTF-8 bytes, and a directory where the file belongs.
+    add({"fileHex": "fffe", "ops": [{"op": "getLegacy"}]})
+    add({"fileIsDir": True, "ops": [{"op": "getLegacy"}]})
+
+    # --- review round: lenient Gson text -----------------------------------------------------------
+    NL = chr(10)
+    for plaintext in (
+        "/* v2 */ " + V2_EMPTY,
+        "{\"version\":2,\"legacy\":[],\"jagex\":[]} // done",
+        "# heading" + NL + V2_EMPTY,
+        "{\"version\"=2,\"legacy\":[],\"jagex\":[]}",
+        V2_EMPTY + " trailing",
+        "{\"version\":2,\"legacy\":[{\"identifier\":\u00e9}],\"jagex\":[]}",
+        "{\"version\":2,\"legacy\":[{\"identifier\":\"a" + NL + "b\"}],\"jagex\":[]}",
+        "{\"version\":2,\"legacy\":[{\"identifier\":\"\\a\"}],\"jagex\":[]}",
+        "{\"version\":2,\"legacy\":[{\"identifier\":\"\\u\u0130000\"}],\"jagex\":[]}",
+        "{\"version\":2,\"legacy\":[1,,2],\"jagex\":[]}",
+        "{\"version\":2,\"legacy\":[{\"identifier\":5E+1}],\"jagex\":[]}",
+        "{\"version\":TRUE,\"legacy\":[],\"jagex\":[]}",
+        "{\"version\":2,\"legacy\":[],\"jagex\":[],}",
+    ):
+        file_case(encrypt(plaintext), ops=[{"op": "getLegacy"}, {"op": "getJagexList"}])
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", encoding="utf-8", newline="\n") as handle:

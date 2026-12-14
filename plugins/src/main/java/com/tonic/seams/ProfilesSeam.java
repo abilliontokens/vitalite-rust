@@ -159,6 +159,18 @@ public final class ProfilesSeam
             {
                 file.toFile().setReadOnly();
             }
+            if (script.has("fileHex") && !script.get("fileHex").isJsonNull())
+            {
+                Files.write(file, hex(script.get("fileHex").getAsString()));
+            }
+            if (script.has("fileIsDir") && script.get("fileIsDir").getAsBoolean())
+            {
+                Files.createDirectory(file);
+            }
+            if (script.has("backupDangling") && script.get("backupDangling").getAsBoolean())
+            {
+                Files.createSymbolicLink(backup, dir.resolve("no-such-dir").resolve("x"));
+            }
         }
         catch (Exception e)
         {

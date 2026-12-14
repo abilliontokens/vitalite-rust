@@ -28,8 +28,8 @@ const FILE_NAME: &str = "profiles.db";
 const VERSION: i64 = 2;
 const NAME_SEPARATOR: &str = " / ";
 const UNNAMED: &str = "{No Name}";
-/// `generateAESKey`'s catch branch: the raw fallback text, used when no key is given.
-const FALLBACK_KEY: &str = "DEFAULT_KEY_FALLBACK_1234567890";
+/// `DeviceID.UNKNOWN_DEVICE_ID`: what the probe leaves when it cannot read a device id.
+const UNKNOWN_DEVICE_ID: &str = "12345678-0000-0000-0000-123456789012";
 
 /// Port of `scenario` (`plugins/src/main/java/com/tonic/seams/ProfilesSeam.java:97`).
 pub fn scenario(
@@ -41,89 +41,100 @@ pub fn scenario(
     let script = gson_parse(&script_json).map_err(|e| e.to_string_text())?;
     let script = as_object(&script).map_err(|e| e.to_string_text())?;
 
+    let key = derive_key(base64_key.as_deref());
+    let file = dir.join(FILE_NAME);
+    let backup = dir.join(format!("{FILE_NAME}.bak"));
+    let tmp = dir.join(format!("{FILE_NAME}.tmp"));
+
+    let mut result = JsonObject::new();
+    let mut events: Vec<String> = Vec::new();
+    let fail = |result: &mut JsonObject, e: &std::io::Error| {
+        error_result(result, &events, &java_exception(e), &file, &backup, &key)
+    };
+
     if let Err(e) = fs::create_dir_all(&dir) {
         return Ok(format!(
             "{{\"setup\":{}}}",
             gson_to_json_string(&format!("{e}"))
         ));
     }
-    let file = dir.join(FILE_NAME);
-    let backup = dir.join(format!("{FILE_NAME}.bak"));
-    let tmp = dir.join(format!("{FILE_NAME}.tmp"));
+    // Files.deleteIfExists on each leftover: an empty directory goes, anything else errors.
     for path in [&file, &backup, &tmp] {
-        let _ = fs::remove_file(path);
-    }
-
-    let mut result = JsonObject::new();
-    let mut events: Vec<String> = Vec::new();
-
-    // The initial files.
-    let mut setup: Vec<(&Path, i32)> = Vec::new();
-    if let Some(initial) = script.get("file").filter(|v| !v.is_null()) {
-        setup.push((&file, 0));
-        let _ = initial;
-    }
-    let _ = &mut setup;
-    let file_init = script
-        .get("file")
-        .filter(|v| !v.is_null())
-        .map(|v| (&file, v.as_string_lossy()));
-    let backup_init = script
-        .get("backup")
-        .filter(|v| !v.is_null())
-        .map(|v| (&backup, v.as_string_lossy()));
-    let mut writes: Vec<(&Path, String)> = Vec::new();
-    if let Some((path, text)) = file_init {
-        writes.push((path, text));
-    }
-    if let Some((path, text)) = backup_init {
-        writes.push((path, text));
-    }
-    for (path, text) in writes {
-        if let Err(e) = fs::write(path, text.as_bytes()) {
-            return Ok(error_result(
-                &mut result,
-                &events,
-                &java_exception(&e),
-                &file,
-                &backup,
-            ));
+        match fs::remove_file(path) {
+            Ok(()) => {}
+            Err(_) if !path.exists() => {}
+            Err(e) if e.kind() == std::io::ErrorKind::IsADirectory => {
+                if let Err(e) = fs::remove_dir(path) {
+                    return Ok(format!(
+                        "{{\"setup\":{}}}",
+                        gson_to_json_string(&format!("{e}"))
+                    ));
+                }
+            }
+            Err(e) => {
+                return Ok(format!(
+                    "{{\"setup\":{}}}",
+                    gson_to_json_string(&format!("{e}"))
+                ));
+            }
         }
     }
-    let backup_dir = script
-        .get("backupDir")
-        .map(|v| v.as_bool())
-        .unwrap_or(false);
-    if backup_dir && let Err(e) = fs::create_dir(&backup) {
-        return Ok(error_result(
-            &mut result,
-            &events,
-            &java_exception(&e),
-            &file,
-            &backup,
-        ));
+
+    // The initial files.
+    let mut writes: Vec<(&Path, Vec<u8>)> = Vec::new();
+    if let Some(initial) = script.get("file").filter(|v| !v.is_null()) {
+        writes.push((&file, initial.as_string_lossy().into_bytes()));
     }
-    let tmp_dir = script.get("tmpDir").map(|v| v.as_bool()).unwrap_or(false);
-    if tmp_dir && let Err(e) = fs::create_dir(&tmp) {
-        return Ok(error_result(
-            &mut result,
-            &events,
-            &java_exception(&e),
-            &file,
-            &backup,
-        ));
+    if let Some(initial) = script.get("backup").filter(|v| !v.is_null()) {
+        writes.push((&backup, initial.as_string_lossy().into_bytes()));
     }
-    let readonly = script
+    if let Some(hex) = script.get("fileHex").filter(|v| !v.is_null()) {
+        writes.push((&file, hex_bytes(&hex.as_string_lossy())));
+    }
+    for (path, bytes) in writes {
+        if let Err(e) = fs::write(path, bytes) {
+            return Ok(fail(&mut result, &e));
+        }
+    }
+    let flag = |name: &str| script.get(name).map(|v| v.as_bool()).unwrap_or(false);
+    if flag("backupDir")
+        && let Err(e) = fs::create_dir(&backup)
+    {
+        return Ok(fail(&mut result, &e));
+    }
+    if flag("tmpDir")
+        && let Err(e) = fs::create_dir(&tmp)
+    {
+        return Ok(fail(&mut result, &e));
+    }
+    if flag("fileIsDir")
+        && let Err(e) = fs::create_dir(&file)
+    {
+        return Ok(fail(&mut result, &e));
+    }
+    if flag("backupDangling") {
+        #[cfg(unix)]
+        {
+            let target = dir.join("no-such-dir").join("x");
+            let _ = std::os::unix::fs::symlink(&target, &backup);
+        }
+        #[cfg(windows)]
+        {
+            let target = dir.join("no-such-dir").join("x");
+            let _ = std::os::windows::fs::symlink_file(&target, &backup);
+        }
+    }
+    if script
         .get("readonlyFile")
         .map(|v| v.as_bool())
-        .unwrap_or(false);
-    if readonly && let Ok(meta) = fs::metadata(&file) {
+        .unwrap_or(false)
+        && let Ok(meta) = fs::metadata(&file)
+    {
         let mut perms = meta.permissions();
         perms.set_readonly(true);
         let _ = fs::set_permissions(&file, perms);
     }
 
-    let key = derive_key(base64_key.as_deref());
     let mut store = Store::new(file.clone(), key.clone());
 
     let fresh_load = script.get("freshLoad").map(|v| v.as_bool()).unwrap_or(true);
@@ -189,11 +200,6 @@ fn op_text(op: &JsonObject, name: &str) -> Option<String> {
     }
 }
 
-/// A field Java concatenates into a message: a null prints as `null`.
-fn op_string(op: &JsonObject, name: &str) -> String {
-    op_text(op, name).unwrap_or_else(|| "null".to_string())
-}
-
 fn run_op(store: &mut Store, op: &JsonObject, name: &str) -> Result<Option<String>, JavaError> {
     match name {
         "load" => {
@@ -205,42 +211,44 @@ fn run_op(store: &mut Store, op: &JsonObject, name: &str) -> Result<Option<Strin
             Ok(None)
         }
         "updateLegacy" => {
-            let profile = read_profile(op.get("profile"), "$")?;
-            store.update_legacy(op_string(op, "identifier").as_str(), profile)?;
+            let identifier = op_text(op, "identifier");
+            let profile = read_profile_raw(op.get("profile"), "$")?;
+            store.update_legacy(identifier.as_deref(), profile.as_ref())?;
             Ok(None)
         }
         "removeLegacy" => Ok(Some(
             store
-                .remove_legacy(op_string(op, "identifier").as_str())?
+                .remove_legacy(op_text(op, "identifier").as_deref())?
                 .to_string(),
         )),
         "addJagex" => {
-            let account = read_account(op.get("account"), "$")?;
-            store.add_jagex(account)?;
+            let account = read_account_raw(op.get("account"), "$")?;
+            store.add_jagex(account.as_ref())?;
             Ok(None)
         }
         "updateJagex" => {
-            let account = read_account(op.get("account"), "$")?;
-            store.update_jagex(op_string(op, "label").as_str(), account)?;
+            let label = op_text(op, "label");
+            let account = read_account_raw(op.get("account"), "$")?;
+            store.update_jagex(label.as_deref(), account.as_ref())?;
             Ok(None)
         }
         "removeJagex" => Ok(Some(
             store
-                .remove_jagex(op_string(op, "label").as_str())?
+                .remove_jagex(op_text(op, "label").as_deref())?
                 .to_string(),
         )),
         "getJagex" => Ok(Some(
-            match store.get_jagex_account(op_string(op, "label").as_str()) {
+            match store.get_jagex_account(op_text(op, "label").as_deref()) {
                 Some(account) => gson_write_account(&account),
                 None => "null".to_string(),
             },
         )),
-        "findRef" => Ok(Some(match store.find_ref(op_string(op, "key").as_str()) {
+        "findRef" => Ok(Some(match store.find_ref(op_text(op, "key").as_deref()) {
             Some(reference) => format!("{}={}", reference.key(), reference.name),
             None => "null".to_string(),
         })),
         "findRefByName" => Ok(Some(
-            match store.find_ref_by_name(op_string(op, "name").as_str()) {
+            match store.find_ref_by_name(op_text(op, "name").as_deref()) {
                 Some(reference) => format!("{}={}", reference.key(), reference.name),
                 None => "null".to_string(),
             },
@@ -278,37 +286,38 @@ fn run_op(store: &mut Store, op: &JsonObject, name: &str) -> Result<Option<Strin
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Profile {
-    identifier: String,
+    identifier: Option<String>,
     is_jagex_account: bool,
-    username: String,
-    password: String,
-    character_name: String,
-    session_id: String,
-    character_id: String,
-    bank_pin: String,
+    username: Option<String>,
+    password: Option<String>,
+    character_name: Option<String>,
+    session_id: Option<String>,
+    character_id: Option<String>,
+    bank_pin: Option<String>,
 }
 
 impl Profile {
+    /// Java `normalized`: every null string becomes "".
     fn normalized(&self) -> Profile {
+        let some = |v: &Option<String>| Some(v.clone().unwrap_or_default());
         Profile {
-            identifier: self.identifier.clone(),
+            identifier: some(&self.identifier),
             is_jagex_account: self.is_jagex_account,
-            username: self.username.clone(),
-            password: self.password.clone(),
-            character_name: self.character_name.clone(),
-            session_id: self.session_id.clone(),
-            character_id: self.character_id.clone(),
-            bank_pin: self.bank_pin.clone(),
+            username: some(&self.username),
+            password: some(&self.password),
+            character_name: some(&self.character_name),
+            session_id: some(&self.session_id),
+            character_id: some(&self.character_id),
+            bank_pin: some(&self.bank_pin),
         }
     }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Character {
-    account_id: String,
-    account_id_is_null: bool,
+    account_id: Option<String>,
     display_name: Option<String>,
-    bank_pin: String,
+    bank_pin: Option<String>,
 }
 
 impl Character {
@@ -320,50 +329,71 @@ impl Character {
         let shown = if self.is_named() {
             self.display_name.clone().unwrap_or_default()
         } else {
-            format!("{UNNAMED} ({})", self.account_id)
+            format!(
+                "{UNNAMED} ({})",
+                self.account_id.as_deref().unwrap_or("null")
+            )
         };
         format!("{label} / {shown}")
     }
 }
 
+/// A character as the store holds it; a `None` slot only exists transiently while an
+/// operation's account is copied, where Java's `copy()` throws on it.
 #[derive(Clone, Debug, Default, PartialEq)]
 struct Account {
-    label: String,
-    session_id: String,
-    characters: Vec<Character>,
-    selected_character_id: String,
+    label: Option<String>,
+    session_id: Option<String>,
+    characters: Option<Vec<Option<Character>>>,
+    selected_character_id: Option<String>,
 }
 
 impl Account {
-    fn character(&self, account_id: &str) -> Option<&Character> {
-        self.characters.iter().find(|c| c.account_id == account_id)
+    /// Java `copy()`: keeps nulls, and throws `NullPointerException` on a null list or element.
+    fn copied(&self) -> Result<Account, JavaError> {
+        let list = self.characters.as_ref().ok_or_else(npe)?;
+        let mut copied = Vec::with_capacity(list.len());
+        for slot in list {
+            copied.push(Some(slot.as_ref().ok_or_else(npe)?.clone()));
+        }
+        Ok(Account {
+            characters: Some(copied),
+            ..self.clone()
+        })
     }
 
     fn normalized(&self) -> Account {
-        let mut out = Account {
-            label: self.label.clone(),
-            session_id: self.session_id.clone(),
-            selected_character_id: self.selected_character_id.clone(),
-            characters: Vec::new(),
-        };
-        for character in &self.characters {
-            // Gson leaves a missing field at its initializer ("") but sets an explicit null.
-            if character.account_id.is_empty() {
-                continue;
+        let some = |v: &Option<String>| Some(v.clone().unwrap_or_default());
+        let mut characters = Vec::new();
+        if let Some(list) = &self.characters {
+            for slot in list.iter().flatten() {
+                // Java keeps a character whose accountId is "" (the initializer); only an
+                // explicit JSON null is filtered out.
+                if let Some(account_id) = &slot.account_id {
+                    characters.push(Some(Character {
+                        account_id: Some(account_id.clone()),
+                        display_name: if slot.is_named() {
+                            slot.display_name.clone()
+                        } else {
+                            None
+                        },
+                        bank_pin: Some(slot.bank_pin.clone().unwrap_or_default()),
+                    }));
+                }
             }
-            out.characters.push(Character {
-                account_id: character.account_id.clone(),
-                account_id_is_null: character.account_id_is_null,
-                display_name: if character.is_named() {
-                    character.display_name.clone()
-                } else {
-                    None
-                },
-                bank_pin: character.bank_pin.clone(),
-            });
         }
-        out
+        Account {
+            label: some(&self.label),
+            session_id: some(&self.session_id),
+            selected_character_id: some(&self.selected_character_id),
+            characters: Some(characters),
+        }
     }
+}
+
+/// A bare `NullPointerException`, as the original's dereferences throw.
+fn npe() -> JavaError {
+    JavaError::new("java.lang.NullPointerException", None)
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -434,25 +464,24 @@ impl Store {
         self.load_error = None;
         self.migrated = false;
 
-        match fs::metadata(&self.file) {
-            Ok(_) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
-            Err(e) => {
-                self.load_error = Some(format!("Couldn't read {}: {}", self.file.display(), e));
-                return;
-            }
-        };
-        let enc = match read_string_utf8(&self.file) {
+        // Files.exists swallows every error and answers false.
+        if fs::metadata(&self.file).is_err() {
+            return;
+        }
+        let enc = match read_file_text(&self.file) {
             Ok(text) => java_trim(&text).to_string(),
-            Err(e) => {
-                self.load_error = Some(format!("Couldn't read {}: {}", self.file.display(), e));
+            Err(error) => {
+                self.load_error = Some(format!(
+                    "Couldn't read {}: {}",
+                    win_path(&self.file),
+                    error.message.unwrap_or_default()
+                ));
                 return;
             }
         };
         if enc.is_empty() {
             return;
         }
-
         match self.load_body(&enc) {
             Ok(()) => {}
             Err(e) => {
@@ -469,16 +498,18 @@ impl Store {
     fn load_body(&mut self, enc: &str) -> Result<(), JavaError> {
         let plain = self.decrypt(enc)?;
         let root = gson_parse(&plain)?;
-        if root.is_array() {
-            self.migrate(root.as_array().unwrap())?;
-            self.migrated = true;
-        } else if root.is_object() {
-            self.read(root.as_object().unwrap())?;
-        } else {
-            return Err(JavaError::new(
-                "com.google.gson.JsonParseException",
-                Some("profiles.db holds neither a list nor an object".to_string()),
-            ));
+        match &root {
+            JsonValue::Array(items) => {
+                self.migrate(items)?;
+                self.migrated = true;
+            }
+            JsonValue::Object(object) => self.read(object)?,
+            _ => {
+                return Err(JavaError::new(
+                    "com.google.gson.JsonParseException",
+                    Some("profiles.db holds neither a list nor an object".to_string()),
+                ));
+            }
         }
         Ok(())
     }
@@ -514,38 +545,50 @@ impl Store {
             let normalized = profile.normalized();
             if normalized.is_jagex_account {
                 by_session
-                    .entry(normalized.session_id.clone())
+                    .entry(normalized.session_id.clone().unwrap_or_default())
                     .or_default()
                     .push(normalized);
             } else {
                 self.legacy.push(normalized);
             }
         }
-
         for (session, mut members) in by_session {
-            members.sort_by(|a, b| java_compare_ignore_case(&a.identifier, &b.identifier));
-            let mut account = Account {
-                label: members[0].identifier.clone(),
-                session_id: session,
-                ..Account::default()
-            };
+            members.sort_by(|a, b| {
+                java_compare_ignore_case(
+                    a.identifier.as_deref().unwrap_or(""),
+                    b.identifier.as_deref().unwrap_or(""),
+                )
+            });
+            let mut characters: Vec<Option<Character>> = Vec::new();
             for member in &members {
-                if account.character(&member.character_id).is_none() {
-                    let name = if member.character_name.is_empty() {
-                        None
-                    } else {
-                        Some(member.character_name.clone())
+                let character_id = member.character_id.clone().unwrap_or_default();
+                if !characters
+                    .iter()
+                    .flatten()
+                    .any(|c| c.account_id.as_deref() == Some(character_id.as_str()))
+                {
+                    let name = match member.character_name.as_deref() {
+                        None | Some("") => None,
+                        Some(name) => Some(name.to_string()),
                     };
-                    account.characters.push(Character {
-                        account_id: member.character_id.clone(),
-                        account_id_is_null: false,
+                    characters.push(Some(Character {
+                        account_id: Some(character_id),
                         display_name: name,
                         bank_pin: member.bank_pin.clone(),
-                    });
+                    }));
                 }
             }
-            account.selected_character_id = account.characters[0].account_id.clone();
-            self.jagex.push(account);
+            let selected = characters
+                .first()
+                .and_then(|c| c.as_ref())
+                .and_then(|c| c.account_id.clone())
+                .unwrap_or_default();
+            self.jagex.push(Account {
+                label: members[0].identifier.clone(),
+                session_id: Some(session),
+                characters: Some(characters),
+                selected_character_id: Some(selected),
+            });
         }
         Ok(())
     }
@@ -567,15 +610,32 @@ impl Store {
         let json = gson_write_object(&root);
         let enc = self.encrypt(&json)?;
 
-        if let Some(parent) = self.file.parent() {
-            fs::create_dir_all(parent)
-                .map_err(|e| path_exception(&e, parent, cfg!(not(windows))))?;
+        // Files.createDirectories(file.getParent()): a bare file name has no parent.
+        match self.file.parent() {
+            Some(parent) if !parent.as_os_str().is_empty() => {
+                fs::create_dir_all(parent).map_err(|e| path_exception(&e, &win_path(parent)))?;
+            }
+            _ => return Err(npe()),
         }
         if self.migrated && self.file.exists() && !self.backup.exists() {
-            fs::copy(&self.file, &self.backup)
-                .map_err(|e| path_exception(&e, &self.file, cfg!(not(windows))))?;
+            if self
+                .backup
+                .symlink_metadata()
+                .map(|m| m.file_type().is_symlink())
+                .unwrap_or(false)
+            {
+                return Err(JavaError::new(
+                    "java.nio.file.FileAlreadyExistsException",
+                    Some(win_path(&self.backup)),
+                ));
+            }
+            fs::copy(&self.file, &self.backup).map_err(|e| {
+                path_exception2(
+                    &e,
+                    &format!("{} -> {}", win_path(&self.file), win_path(&self.backup)),
+                )
+            })?;
         }
-
         let temp = self.file.with_file_name(format!(
             "{}{}",
             self.file
@@ -584,18 +644,36 @@ impl Store {
                 .unwrap_or_default(),
             ".tmp"
         ));
-        fs::write(&temp, enc.as_bytes())
-            .map_err(|e| path_exception(&e, &temp, cfg!(not(windows))))?;
+        fs::write(&temp, enc.as_bytes()).map_err(|e| path_exception(&e, &win_path(&temp)))?;
+        let move_failed = |e: &std::io::Error| {
+            path_exception2(
+                e,
+                &format!("{} -> {}", win_path(&temp), win_path(&self.file)),
+            )
+        };
         match fs::rename(&temp, &self.file) {
             Ok(()) => {}
-            Err(_) => {
-                fs::copy(&temp, &self.file)
-                    .map_err(|e| path_exception(&e, &temp, cfg!(not(windows))))?;
-                let _ = fs::remove_file(&temp);
+            Err(e) if e.kind() == std::io::ErrorKind::Unsupported => {
+                // AtomicMoveNotSupportedException: the plain replace-move.
+                fs::rename(&temp, &self.file).map_err(|e2| move_failed(&e2))?;
             }
+            Err(e) => return Err(move_failed(&e)),
         }
         self.migrated = false;
         Ok(())
+    }
+
+    /// Runs `save`, rolling the in-memory change back only on an `IOException`, as Java does:
+    /// a `RuntimeException` from encryption leaves the mutation in place.
+    fn save_or(&mut self, rollback: impl FnOnce(&mut Store)) -> Result<(), JavaError> {
+        match self.save() {
+            Ok(()) => Ok(()),
+            Err(e) if is_io_error(&e) => {
+                rollback(self);
+                Err(e)
+            }
+            Err(e) => Err(e),
+        }
     }
 
     fn require_readable(&self) -> Result<(), JavaError> {
@@ -629,7 +707,7 @@ impl Store {
                 Some(format!("A name cannot contain \"{NAME_SEPARATOR}\"")),
             ));
         }
-        if self.legacy_index(name) >= 0 || self.jagex_index(name) >= 0 {
+        if self.legacy_index(Some(name)) >= 0 || self.jagex_index(Some(name)) >= 0 {
             return Err(JavaError::new(
                 "java.lang.IllegalArgumentException",
                 Some(format!("A profile named \"{name}\" already exists")),
@@ -643,21 +721,20 @@ impl Store {
         self.require_free_name(name, None)
     }
 
-    fn update_legacy(&mut self, identifier: &str, updated: Profile) -> Result<(), JavaError> {
+    fn update_legacy(
+        &mut self,
+        identifier: Option<&str>,
+        updated: Option<&Profile>,
+    ) -> Result<(), JavaError> {
         self.require_readable()?;
         let index = self.require_legacy_index(identifier)?;
-        self.require_free_name(Some(&updated.identifier.clone()), Some(identifier))?;
-        let previous = std::mem::replace(&mut self.legacy[index], updated);
-        match self.save() {
-            Ok(()) => Ok(()),
-            Err(e) => {
-                self.legacy[index] = previous;
-                Err(e)
-            }
-        }
+        let updated = updated.ok_or_else(npe)?;
+        self.require_free_name(updated.identifier.as_deref(), identifier)?;
+        let previous = std::mem::replace(&mut self.legacy[index], updated.clone());
+        self.save_or(|store| store.legacy[index] = previous)
     }
 
-    fn remove_legacy(&mut self, identifier: &str) -> Result<bool, JavaError> {
+    fn remove_legacy(&mut self, identifier: Option<&str>) -> Result<bool, JavaError> {
         self.require_readable()?;
         let index = self.legacy_index(identifier);
         if index < 0 {
@@ -665,43 +742,36 @@ impl Store {
         }
         let index = index as usize;
         let removed = self.legacy.remove(index);
-        match self.save() {
-            Ok(()) => Ok(true),
-            Err(e) => {
-                self.legacy.insert(index, removed);
-                Err(e)
-            }
-        }
+        self.save_or(|store| store.legacy.insert(index, removed))?;
+        Ok(true)
     }
 
-    fn add_jagex(&mut self, account: Account) -> Result<(), JavaError> {
+    fn add_jagex(&mut self, account: Option<&Account>) -> Result<(), JavaError> {
         self.require_readable()?;
-        self.require_free_name(Some(&account.label.clone()), None)?;
-        self.jagex.push(account);
-        match self.save() {
-            Ok(()) => Ok(()),
-            Err(e) => {
-                self.jagex.pop();
-                Err(e)
-            }
-        }
+        let account = account.ok_or_else(npe)?;
+        self.require_free_name(account.label.as_deref(), None)?;
+        let copied = account.copied()?;
+        self.jagex.push(copied);
+        self.save_or(|store| {
+            store.jagex.pop();
+        })
     }
 
-    fn update_jagex(&mut self, label: &str, updated: Account) -> Result<(), JavaError> {
+    fn update_jagex(
+        &mut self,
+        label: Option<&str>,
+        updated: Option<&Account>,
+    ) -> Result<(), JavaError> {
         self.require_readable()?;
         let index = self.require_jagex_index(label)?;
-        self.require_free_name(Some(&updated.label.clone()), Some(label))?;
-        let previous = std::mem::replace(&mut self.jagex[index], updated);
-        match self.save() {
-            Ok(()) => Ok(()),
-            Err(e) => {
-                self.jagex[index] = previous;
-                Err(e)
-            }
-        }
+        let updated = updated.ok_or_else(npe)?;
+        self.require_free_name(updated.label.as_deref(), label)?;
+        let copied = updated.copied()?;
+        let previous = std::mem::replace(&mut self.jagex[index], copied);
+        self.save_or(|store| store.jagex[index] = previous)
     }
 
-    fn remove_jagex(&mut self, label: &str) -> Result<bool, JavaError> {
+    fn remove_jagex(&mut self, label: Option<&str>) -> Result<bool, JavaError> {
         self.require_readable()?;
         let index = self.jagex_index(label);
         if index < 0 {
@@ -709,50 +779,54 @@ impl Store {
         }
         let index = index as usize;
         let removed = self.jagex.remove(index);
-        match self.save() {
-            Ok(()) => Ok(true),
-            Err(e) => {
-                self.jagex.insert(index, removed);
-                Err(e)
-            }
-        }
+        self.save_or(|store| store.jagex.insert(index, removed))?;
+        Ok(true)
     }
 
-    fn get_jagex_account(&self, label: &str) -> Option<Account> {
+    fn get_jagex_account(&self, label: Option<&str>) -> Option<Account> {
         let index = self.jagex_index(label);
-        if index < 0 {
-            None
-        } else {
-            Some(self.jagex[index as usize].clone())
-        }
+        (index >= 0)
+            .then(|| self.jagex[index as usize].copied().ok())
+            .flatten()
     }
 
     fn profile_refs(&self) -> Vec<ProfileRef> {
         let mut refs = Vec::new();
         for profile in &self.legacy {
+            let id = profile
+                .identifier
+                .clone()
+                .unwrap_or_else(|| "null".to_string());
             refs.push(ProfileRef {
                 kind: Kind::Legacy,
-                id: profile.identifier.clone(),
-                name: profile.identifier.clone(),
+                id: id.clone(),
+                name: id,
             });
         }
         for account in &self.jagex {
-            for character in &account.characters {
-                refs.push(ProfileRef {
-                    kind: Kind::Jagex,
-                    id: character.account_id.clone(),
-                    name: character.entry_name(&account.label),
-                });
+            if let Some(list) = &account.characters {
+                for character in list.iter().flatten() {
+                    refs.push(ProfileRef {
+                        kind: Kind::Jagex,
+                        id: character
+                            .account_id
+                            .clone()
+                            .unwrap_or_else(|| "null".to_string()),
+                        name: character.entry_name(account.label.as_deref().unwrap_or("null")),
+                    });
+                }
             }
         }
         refs
     }
 
-    fn find_ref(&self, key: &str) -> Option<ProfileRef> {
+    fn find_ref(&self, key: Option<&str>) -> Option<ProfileRef> {
+        let key = key?;
         self.profile_refs().into_iter().find(|r| r.key() == key)
     }
 
-    fn find_ref_by_name(&self, name: &str) -> Option<ProfileRef> {
+    fn find_ref_by_name(&self, name: Option<&str>) -> Option<ProfileRef> {
+        let name = name?;
         self.profile_refs().into_iter().find(|r| r.name == name)
     }
 
@@ -760,64 +834,81 @@ impl Store {
         self.profile_refs().into_iter().map(|r| r.name).collect()
     }
 
-    fn require_legacy_index(&self, identifier: &str) -> Result<usize, JavaError> {
+    fn require_legacy_index(&self, identifier: Option<&str>) -> Result<usize, JavaError> {
         let index = self.legacy_index(identifier);
         if index < 0 {
             return Err(JavaError::new(
                 "java.lang.IllegalArgumentException",
-                Some(format!("No profile named \"{identifier}\" is stored")),
+                Some(format!(
+                    "No profile named \"{}\" is stored",
+                    identifier.unwrap_or("null")
+                )),
             ));
         }
         Ok(index as usize)
     }
 
-    fn require_jagex_index(&self, label: &str) -> Result<usize, JavaError> {
+    fn require_jagex_index(&self, label: Option<&str>) -> Result<usize, JavaError> {
         let index = self.jagex_index(label);
         if index < 0 {
             return Err(JavaError::new(
                 "java.lang.IllegalArgumentException",
-                Some(format!("No Jagex account named \"{label}\" is stored")),
+                Some(format!(
+                    "No Jagex account named \"{}\" is stored",
+                    label.unwrap_or("null")
+                )),
             ));
         }
         Ok(index as usize)
     }
 
-    fn legacy_index(&self, identifier: &str) -> i64 {
+    fn legacy_index(&self, identifier: Option<&str>) -> i64 {
         self.legacy
             .iter()
-            .position(|p| p.identifier == identifier)
+            .position(|p| p.identifier.as_deref() == identifier)
             .map(|i| i as i64)
             .unwrap_or(-1)
     }
 
-    fn jagex_index(&self, label: &str) -> i64 {
+    fn jagex_index(&self, label: Option<&str>) -> i64 {
         self.jagex
             .iter()
-            .position(|a| a.label == label)
+            .position(|a| a.label.as_deref() == label)
             .map(|i| i as i64)
             .unwrap_or(-1)
     }
 
     fn encrypt(&self, plaintext: &str) -> Result<String, JavaError> {
-        let key = self.key.bytes("Encryption failed")?;
-        // SecureRandom in the original: here the IV is derived from what is saved, so a save is
-        // reproducible while every different content still gets a different IV.
-        let iv = pseudo_random_iv(plaintext.as_bytes(), 16);
+        let key = secret_key(&self.key, "Encryption failed")?;
+        let mut iv = [0u8; 16];
+        getrandom::fill(&mut iv).map_err(|_| {
+            JavaError::with_cause(
+                "java.lang.RuntimeException",
+                Some("Encryption failed".to_string()),
+                JavaError::new("java.security.SecureRandom", None),
+            )
+        })?;
         let ciphertext = aes_cbc_encrypt(&key, &iv, plaintext.as_bytes())?;
-        let mut combined = iv;
+        let mut combined = iv.to_vec();
         combined.extend_from_slice(&ciphertext);
         Ok(base64_encode(&combined))
     }
 
     fn decrypt(&self, base64: &str) -> Result<String, JavaError> {
-        let combined = base64_decode(base64)?;
+        // The original decodes the data, then the key (and makes its spec), and only then
+        // copies the IV out of the combined bytes.
+        let combined = base64_decode(base64).map_err(wrap_decrypt)?;
+        let key = secret_key(&self.key, "Decryption failed")?;
         if combined.len() < 16 {
-            return Err(JavaError::new(
-                "java.lang.ArrayIndexOutOfBoundsException",
-                Some(arraycopy_message(combined.len() as i64, 0, 16, "byte")),
+            return Err(JavaError::with_cause(
+                "java.lang.RuntimeException",
+                Some("Decryption failed".to_string()),
+                JavaError::new(
+                    "java.lang.ArrayIndexOutOfBoundsException",
+                    Some(arraycopy_message(combined.len() as i64, 0, 16, "byte")),
+                ),
             ));
         }
-        let key = self.key.bytes("Decryption failed")?;
         let (iv, ct) = combined.split_at(16);
         let plain = aes_cbc_decrypt(&key, iv, ct)?;
         Ok(java_new_string(&plain))
@@ -885,6 +976,7 @@ fn error_result(
     error: &JavaError,
     file: &Path,
     backup: &Path,
+    key: &StoreKey,
 ) -> String {
     result.insert(
         "events".to_string(),
@@ -893,7 +985,7 @@ fn error_result(
     result.insert("legacy".to_string(), JsonValue::Raw("[]".to_string()));
     result.insert("jagex".to_string(), JsonValue::Raw("[]".to_string()));
     result.insert("backupExists".to_string(), JsonValue::Bool(backup.exists()));
-    if let Some(text) = sha256_file(file) {
+    if let Some(text) = db_digest(file, key) {
         result.insert("dbSha256".to_string(), JsonValue::String(text));
     }
     result.insert(
@@ -934,7 +1026,16 @@ fn decrypt_through_fresh_store(file: &Path, key: &StoreKey) -> JsonValue {
 /// The SHA-256 of what the file holds, independent of the random IV a save picks: the decrypted
 /// plaintext when the key reads it, else the raw bytes, else null when there is no file.
 fn db_digest(file: &Path, key: &StoreKey) -> Option<String> {
-    let raw = fs::read(file).ok()?;
+    if fs::metadata(file).is_err() {
+        return None;
+    }
+    let raw = match fs::read(file) {
+        Ok(raw) => raw,
+        Err(e) => {
+            let error = path_exception(&e, &win_path(file));
+            return Some(format!("error: {}", error.to_string_text()));
+        }
+    };
     let mut plain = raw.clone();
     if let Ok(key) = key.bytes("") {
         let contents = java_trim(&java_new_string(&raw)).to_string();
@@ -971,14 +1072,17 @@ fn decrypt_raw(key: &[u8], raw: &[u8]) -> Result<Vec<u8>, JavaError> {
     aes_cbc_decrypt(key, iv, ct)
 }
 
-fn sha256_file(file: &Path) -> Option<String> {
-    let bytes = fs::read(file).ok()?;
-    let digest = Sha256::digest(&bytes);
-    let mut text = String::new();
-    for byte in digest {
-        text.push_str(&format!("{byte:02x}"));
+fn hex_bytes(text: &str) -> Vec<u8> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len() / 2);
+    let mut i = 0;
+    while i + 1 < bytes.len() {
+        let hi = (bytes[i] as char).to_digit(16).unwrap_or(0);
+        let lo = (bytes[i + 1] as char).to_digit(16).unwrap_or(0);
+        out.push(((hi << 4) | lo) as u8);
+        i += 2;
     }
-    Some(text)
+    out
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -987,11 +1091,18 @@ fn sha256_file(file: &Path) -> Option<String> {
 
 /// The key the store holds: the device key when the script passes none, else the text it gave,
 /// decoded (and its length checked) only when a cipher uses it, as Java does.
+/// `generateAESKey`'s derivation: Base64(SHA-256(device id)) — here the raw hash bytes.
+fn key_from_device_id(device_id: &str) -> Vec<u8> {
+    Sha256::digest(device_id.as_bytes()).to_vec()
+}
+
 fn derive_key(base64_key: Option<&str>) -> StoreKey {
     match base64_key {
-        // The device probe is process-spawning (`device-id`'s work), so it is not inlined here:
-        // a missing key falls back to the constant key the original's catch branch returns.
-        None => StoreKey::Raw(FALLBACK_KEY.as_bytes().to_vec()),
+        // The device probe itself is process-spawning and belongs to `device-id`; without a
+        // key the port derives from the unknown id, which is what the probe leaves behind
+        // when it cannot read one (the catch-branch text is unreachable in practice:
+        // SHA-256 of that id succeeds).
+        None => StoreKey::Raw(key_from_device_id(UNKNOWN_DEVICE_ID)),
         Some(text) => StoreKey::Text(text.to_string()),
     }
 }
@@ -1065,46 +1176,56 @@ impl JavaError {
 }
 
 fn java_exception(e: &std::io::Error) -> JavaError {
-    let (class, message) = match e.kind() {
-        std::io::ErrorKind::NotFound => ("java.nio.file.NoSuchFileException", e.to_string()),
-        std::io::ErrorKind::PermissionDenied => {
-            ("java.nio.file.AccessDeniedException", e.to_string())
-        }
-        std::io::ErrorKind::AlreadyExists => {
-            ("java.nio.file.FileAlreadyExistsException", e.to_string())
-        }
-        _ => ("java.io.IOException", e.to_string()),
+    let text = e.to_string();
+    let reason = text.split(" (os error").next().unwrap_or(&text).to_string();
+    let class = match e.kind() {
+        std::io::ErrorKind::NotFound => "java.nio.file.NoSuchFileException",
+        std::io::ErrorKind::PermissionDenied => "java.nio.file.AccessDeniedException",
+        std::io::ErrorKind::AlreadyExists => "java.nio.file.FileAlreadyExistsException",
+        std::io::ErrorKind::IsADirectory => "java.nio.file.FileSystemException",
+        _ => "java.io.IOException",
     };
-    // Java prints "Class: path" with the path only.
-    let message = match e.kind() {
-        std::io::ErrorKind::NotFound
-        | std::io::ErrorKind::PermissionDenied
-        | std::io::ErrorKind::AlreadyExists => message
-            .split(" (os error")
-            .next()
-            .unwrap_or(&message)
-            .to_string(),
-        _ => message,
+    JavaError::new(class, Some(reason))
+}
+
+/// Whether Java would catch this as an `IOException` (and roll the mutation back).
+fn is_io_error(error: &JavaError) -> bool {
+    error.class.starts_with("java.io.") || error.class.starts_with("java.nio.file.")
+}
+
+/// A path as Java prints it: OS-native separators, backslashes on Windows.
+fn win_path(path: &Path) -> String {
+    let shown = path.display().to_string();
+    if cfg!(windows) {
+        shown.replace('/', "\\")
+    } else {
+        shown
+    }
+}
+
+/// A failing path operation: on Windows the message is the path alone, on Unix it gains
+/// ": <reason>". `shown` is the file, or "<source> -> <target>" for a move or copy.
+fn path_exception(e: &std::io::Error, shown: &str) -> JavaError {
+    let error = java_exception(e);
+    let message = if cfg!(windows) {
+        shown.to_string()
+    } else {
+        match &error.message {
+            Some(reason) => format!("{shown}: {reason}"),
+            None => shown.to_string(),
+        }
     };
-    JavaError::new(class, Some(message))
+    JavaError::new(&error.class, Some(message))
+}
+
+fn path_exception2(e: &std::io::Error, shown: &str) -> JavaError {
+    path_exception(e, shown)
 }
 
 /// `new String(bytes, UTF_8)`: a malformed sequence becomes one U+FFFD per maximal subpart,
 /// as Java's decoder does (Rust's `from_utf8_lossy` follows the same substitution scheme).
 fn java_new_string(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
-}
-
-/// `java_exception` for a failing path operation, which Java reports with the path in the
-/// message (Windows `FileSystemException` prints only the file; Unix adds the reason).
-fn path_exception(e: &std::io::Error, path: &Path, with_reason: bool) -> JavaError {
-    let error = java_exception(e);
-    let shown = path.display().to_string().replace('/', "\\");
-    let message = match (with_reason, error.message) {
-        (true, Some(reason)) => format!("{shown}: {reason}"),
-        _ => shown,
-    };
-    JavaError::new(&error.class, Some(message))
 }
 
 /// Java `String.trim`: strips code units `<= ' '`.
@@ -1125,8 +1246,8 @@ fn java_compare_ignore_case(a: &str, b: &str) -> std::cmp::Ordering {
     let bu: Vec<u16> = b.encode_utf16().collect();
     let n = au.len().min(bu.len());
     for i in 0..n {
-        let c1 = to_lower(to_upper(au[i]));
-        let c2 = to_lower(to_upper(bu[i]));
+        let c1 = java_lower(java_upper(au[i]));
+        let c2 = java_lower(java_upper(bu[i]));
         if c1 != c2 {
             return c1.cmp(&c2);
         }
@@ -1134,31 +1255,67 @@ fn java_compare_ignore_case(a: &str, b: &str) -> std::cmp::Ordering {
     au.len().cmp(&bu.len())
 }
 
-// The ASCII part of Character.toUpperCase/toLowerCase; the recorded names are ASCII.
-fn to_upper(c: u16) -> u16 {
-    if (b'a' as u16..=b'z' as u16).contains(&c) {
-        c - 32
-    } else {
-        c
+/// `Character.toUpperCase(char)`: the simple (1:1) mapping; a multi-char mapping keeps the char.
+fn java_upper(c: u16) -> u16 {
+    let ch = char::from_u32(c as u32).unwrap_or('\u{FFFD}');
+    let mut mapped = ch.to_uppercase();
+    match (mapped.next(), mapped.next()) {
+        (Some(one), None) => one as u32 as u16,
+        _ => c,
     }
 }
 
-fn to_lower(c: u16) -> u16 {
-    if (b'A' as u16..=b'Z' as u16).contains(&c) {
-        c + 32
-    } else {
-        c
+fn java_lower(c: u16) -> u16 {
+    let ch = char::from_u32(c as u32).unwrap_or('\u{FFFD}');
+    let mut mapped = ch.to_lowercase();
+    match (mapped.next(), mapped.next()) {
+        (Some(one), None) => one as u32 as u16,
+        _ => c,
     }
 }
 
-fn read_string_utf8(path: &Path) -> Result<String, String> {
-    let bytes = fs::read(path).map_err(|e| e.to_string())?;
-    String::from_utf8(bytes).map_err(|e| e.to_string())
+fn read_file_text(path: &Path) -> Result<String, JavaError> {
+    let bytes = fs::read(path).map_err(|e| path_exception(&e, &win_path(path)))?;
+    match std::str::from_utf8(&bytes) {
+        Ok(text) => Ok(text.to_string()),
+        Err(e) => {
+            let length = e.error_len().unwrap_or(bytes.len() - e.valid_up_to());
+            Err(JavaError::new(
+                "java.nio.charset.MalformedInputException",
+                Some(format!("Input length = {length}")),
+            ))
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
 // AES/CBC/PKCS5Padding, Base64 and SHA-256
 // ---------------------------------------------------------------------------------------------
+
+fn wrap_decrypt(error: JavaError) -> JavaError {
+    JavaError::with_cause(
+        "java.lang.RuntimeException",
+        Some("Decryption failed".to_string()),
+        error,
+    )
+}
+
+/// `Base64.getDecoder().decode(key)` then `new SecretKeySpec(bytes, "AES")`, as both cipher
+/// inits do; an empty key is the spec's `IllegalArgumentException: Empty key`.
+fn secret_key(key: &StoreKey, failure: &str) -> Result<Vec<u8>, JavaError> {
+    let bytes = key.bytes(failure)?;
+    if bytes.is_empty() {
+        return Err(JavaError::with_cause(
+            "java.lang.RuntimeException",
+            Some(failure.to_string()),
+            JavaError::new(
+                "java.lang.IllegalArgumentException",
+                Some("Empty key".to_string()),
+            ),
+        ));
+    }
+    Ok(bytes)
+}
 
 fn aes_cbc_encrypt(key: &[u8], iv: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, JavaError> {
     let mut buffer = plaintext.to_vec();
@@ -1293,46 +1450,39 @@ fn base64_encode(data: &[u8]) -> String {
 
 /// `Base64.getDecoder().decode` with JDK 11's messages, mirroring `decode0` branch for branch.
 fn base64_decode(text: &str) -> Result<Vec<u8>, JavaError> {
-    let src = text.as_bytes();
+    // Java encodes the string as ISO-8859-1: a char above U+00FF becomes '?'.
+    let src: Vec<u8> = text
+        .chars()
+        .map(|c| if (c as u32) <= 0xFF { c as u8 } else { b'?' })
+        .collect();
     let sl = src.len();
     if sl == 0 {
         return Ok(Vec::new());
     }
     if sl < 2 {
-        if base64_value(src[0]) < 0 {
-            return Ok(Vec::new());
-        }
         return Err(JavaError::new(
             "java.lang.IllegalArgumentException",
             Some("Input byte[] should at least have 2 bytes for base64 bytes".to_string()),
         ));
     }
+    let illegal = |byte: u8| {
+        // Integer.toString(signedByte, 16): a negative byte prints with a minus sign.
+        let signed = byte as i8;
+        let shown = if signed < 0 {
+            format!("-{:x}", -(signed as i32))
+        } else {
+            format!("{signed:x}")
+        };
+        JavaError::new(
+            "java.lang.IllegalArgumentException",
+            Some(format!("Illegal base64 character {shown}")),
+        )
+    };
     let mut sp = 0usize;
     let mut out = Vec::new();
     let mut bits: i32 = 0;
     let mut shiftto = 18i32;
     while sp < sl {
-        if shiftto == 18 && sp + 4 < sl {
-            let sl0 = sp + ((sl - sp) & !3);
-            while sp < sl0 {
-                let b1 = base64_value(src[sp]);
-                let b2 = base64_value(src[sp + 1]);
-                let b3 = base64_value(src[sp + 2]);
-                let b4 = base64_value(src[sp + 3]);
-                sp += 4;
-                if (b1 | b2 | b3 | b4) < 0 {
-                    sp -= 4;
-                    break;
-                }
-                let atom = b1 << 18 | b2 << 12 | b3 << 6 | b4;
-                out.push((atom >> 16) as u8);
-                out.push((atom >> 8) as u8);
-                out.push(atom as u8);
-            }
-            if sp >= sl {
-                break;
-            }
-        }
         let b = base64_value(src[sp]);
         sp += 1;
         if b < 0 {
@@ -1350,10 +1500,7 @@ fn base64_decode(text: &str) -> Result<Vec<u8>, JavaError> {
                 }
                 break;
             }
-            return Err(JavaError::new(
-                "java.lang.IllegalArgumentException",
-                Some(format!("Illegal base64 character {:x}", src[sp - 1])),
-            ));
+            return Err(illegal(src[sp - 1]));
         }
         bits |= b << shiftto;
         shiftto -= 6;
@@ -1376,16 +1523,13 @@ fn base64_decode(text: &str) -> Result<Vec<u8>, JavaError> {
             Some("Last unit does not have enough valid bits".to_string()),
         ));
     }
-    while sp < sl {
-        sp += 1;
-        if !is_mime_whitespace(src[sp - 1]) {
-            return Err(JavaError::new(
-                "java.lang.IllegalArgumentException",
-                Some(format!(
-                    "Input byte array has incorrect ending byte at {sp}"
-                )),
-            ));
-        }
+    if sp < sl {
+        return Err(JavaError::new(
+            "java.lang.IllegalArgumentException",
+            Some(format!(
+                "Input byte array has incorrect ending byte at {sp}"
+            )),
+        ));
     }
     Ok(out)
 }
@@ -1400,29 +1544,6 @@ fn base64_value(byte: u8) -> i32 {
         b'=' => -2,
         _ => -1,
     }
-}
-
-fn is_mime_whitespace(byte: u8) -> bool {
-    // Decoder.isMIME: space, tab, CR, LF
-    matches!(byte, b' ' | b'\t' | b'\r' | b'\n')
-}
-
-/// A deterministic stand-in for `SecureRandom.nextBytes`.
-fn pseudo_random_iv(seed: &[u8], length: usize) -> Vec<u8> {
-    let mut out = Vec::with_capacity(length);
-    let mut round = 0u32;
-    while out.len() < length {
-        let mut hasher = Sha256::new();
-        hasher.update(seed);
-        hasher.update(round.to_be_bytes());
-        for byte in hasher.finalize() {
-            if out.len() < length {
-                out.push(byte);
-            }
-        }
-        round = round.wrapping_add(1);
-    }
-    out
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1446,24 +1567,9 @@ impl JsonValue {
         matches!(self, JsonValue::Null)
     }
 
-    fn is_array(&self) -> bool {
-        matches!(self, JsonValue::Array(_))
-    }
-
-    fn is_object(&self) -> bool {
-        matches!(self, JsonValue::Object(_))
-    }
-
     fn as_array(&self) -> Option<&[JsonValue]> {
         match self {
             JsonValue::Array(items) => Some(items),
-            _ => None,
-        }
-    }
-
-    fn as_object(&self) -> Option<&JsonObject> {
-        match self {
-            JsonValue::Object(object) => Some(object),
             _ => None,
         }
     }
@@ -1480,7 +1586,7 @@ impl JsonValue {
         match self {
             JsonValue::String(text) => text.clone(),
             JsonValue::Bool(value) => value.to_string(),
-            JsonValue::Number(text) => gson_number_to_string(text),
+            JsonValue::Number(text) => text.clone(),
             JsonValue::Object(_) | JsonValue::Array(_) => format!("{}", self),
             JsonValue::Null | JsonValue::Raw(_) => "null".to_string(),
         }
@@ -1488,26 +1594,99 @@ impl JsonValue {
 
     /// `JsonElement.getAsInt` for a primitive.
     fn get_as_int(&self) -> Result<i64, JavaError> {
+        let nfe = |text: &str| {
+            JavaError::new(
+                "java.lang.NumberFormatException",
+                Some(format!("For input string: \"{text}\"")),
+            )
+        };
         match self {
-            JsonValue::Number(text) => text.parse::<i64>().map_err(|_| {
-                JavaError::new(
-                    "java.lang.NumberFormatException",
-                    Some(format!("For input string: \"{text}\"")),
-                )
-            }),
-            JsonValue::String(text) => text.parse::<i64>().map_err(|_| {
-                JavaError::new(
-                    "java.lang.NumberFormatException",
-                    Some(format!("For input string: \"{text}\"")),
-                )
-            }),
-            JsonValue::Bool(value) => Ok(if *value { 1 } else { 0 }),
+            // LazilyParsedNumber.intValue: BigDecimal semantics, wrapping into 32 bits.
+            JsonValue::Number(text) => Ok(i64::from(big_decimal_int_value(text))),
+            JsonValue::String(text) => parse_java_int(text).ok_or_else(|| nfe(text)),
+            JsonValue::Bool(value) => Err(nfe(&value.to_string())),
             _ => Err(JavaError::new(
                 "java.lang.UnsupportedOperationException",
                 Some(format!("Json{}", self_kind(self))),
             )),
         }
     }
+}
+
+/// `Integer.parseInt`: an optional sign, digits only, 32-bit range.
+fn parse_java_int(text: &str) -> Option<i64> {
+    let sign = text.starts_with('-');
+    let digits = text.strip_prefix(['+', '-']).unwrap_or(text);
+    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let magnitude: i64 = digits.parse().ok()?;
+    let value = if sign { -magnitude } else { magnitude };
+    (value >= i32::MIN as i64 && value <= i32::MAX as i64).then_some(value)
+}
+
+/// `BigDecimal.intValue`: the integer part, truncated toward zero, wrapped into 32 bits.
+fn big_decimal_int_value(text: &str) -> i32 {
+    let (negative, digits, exponent) = decimal_parts(text);
+    let mut value: u32 = 0;
+    for digit in digits.iter().copied() {
+        value = value.wrapping_mul(10).wrapping_add(digit as u32);
+    }
+    let value = if exponent >= 0 {
+        let mut v = value;
+        for _ in 0..exponent.min(64) {
+            v = v.wrapping_mul(10);
+        }
+        v
+    } else {
+        // Divide by 10^-exponent, truncating: drop the low decimal digits.
+        if (-exponent as usize) >= digits.len() {
+            0
+        } else {
+            let mut v = value;
+            for _ in 0..(-exponent).min(64) {
+                v /= 10;
+            }
+            v
+        }
+    };
+    let value = value as i32;
+    if negative {
+        value.wrapping_neg()
+    } else {
+        value
+    }
+}
+
+/// Splits a decimal literal into (sign, digits, power-of-ten shift applied to the digit run).
+fn decimal_parts(text: &str) -> (bool, Vec<u8>, i32) {
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    let negative = i < bytes.len() && bytes[i] == b'-';
+    if i < bytes.len() && (bytes[i] == b'-' || bytes[i] == b'+') {
+        i += 1;
+    }
+    let mut digits = Vec::new();
+    let mut fraction = 0i32;
+    let mut seen_dot = false;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'.' => seen_dot = true,
+            b'0'..=b'9' => {
+                digits.push(bytes[i] - b'0');
+                if seen_dot {
+                    fraction += 1;
+                }
+            }
+            _ => break,
+        }
+        i += 1;
+    }
+    let mut exponent = -fraction;
+    if i < bytes.len() && (bytes[i] == b'e' || bytes[i] == b'E') {
+        exponent += text[i + 1..].parse::<i32>().unwrap_or(0);
+    }
+    (negative, digits, exponent)
 }
 
 fn self_kind(value: &JsonValue) -> &'static str {
@@ -1547,20 +1726,19 @@ fn gson_parse(text: &str) -> Result<JsonValue, JavaError> {
     if parser.index >= parser.units.len() {
         return Ok(JsonValue::Null);
     }
-    match parser.value() {
-        Ok(value) => {
-            parser.next_non_whitespace();
-            if parser.index < parser.units.len() {
-                Ok(JsonValue::Raw(format!(
-                    "trailing:{}",
-                    java_trim(&String::from_utf16_lossy(&parser.units[parser.index..]))
-                )))
-            } else {
-                Ok(value)
-            }
-        }
-        Err(e) => Err(e),
+    let value = parser.value()?;
+    if value.is_null() {
+        // JsonParser returns the null without checking for trailing tokens.
+        return Ok(value);
     }
+    while parser.peek().map(Parser::is_space).unwrap_or(false) {
+        parser.index += 1;
+    }
+    if parser.index < parser.units.len() {
+        parser.index += 1;
+        return Err(parser.malformed());
+    }
+    Ok(value)
 }
 
 struct Parser {
@@ -1584,14 +1762,13 @@ impl Parser {
     }
 
     fn position(&self) -> (usize, usize) {
-        // line 1, column = characters consumed + 1
         let mut line = 1;
         let mut line_start = 0;
         for (i, unit) in self.units[..self.index.min(self.units.len())]
             .iter()
             .enumerate()
         {
-            if *unit == b'\n' as u16 {
+            if *unit == 10 {
                 line += 1;
                 line_start = i + 1;
             }
@@ -1599,11 +1776,51 @@ impl Parser {
         (line, self.index - line_start + 1)
     }
 
+    fn is_space(unit: u16) -> bool {
+        matches!(unit, 32 | 9 | 10 | 13)
+    }
+
     fn next_non_whitespace(&mut self) {
-        while let Some(unit) = self.peek() {
-            match char::from_u32(unit as u32) {
-                Some(c) if c.is_whitespace() => self.index += 1,
-                _ => break,
+        loop {
+            match self.peek() {
+                Some(unit) if Self::is_space(unit) => self.index += 1,
+                Some(47) => match self.units.get(self.index + 1).copied() {
+                    Some(47) => {
+                        self.index += 2;
+                        while let Some(u) = self.peek() {
+                            if u == 10 {
+                                break;
+                            }
+                            self.index += 1;
+                        }
+                    }
+                    Some(42) => {
+                        self.index += 2;
+                        let mut closed = false;
+                        while let Some(u) = self.peek() {
+                            self.index += 1;
+                            if u == 42 && self.peek() == Some(47) {
+                                self.index += 1;
+                                closed = true;
+                                break;
+                            }
+                        }
+                        if !closed {
+                            self.index = self.units.len();
+                            return;
+                        }
+                    }
+                    _ => return,
+                },
+                Some(35) => {
+                    while let Some(u) = self.peek() {
+                        if u == 10 {
+                            break;
+                        }
+                        self.index += 1;
+                    }
+                }
+                _ => return,
             }
         }
     }
@@ -1617,19 +1834,7 @@ impl Parser {
     }
 
     fn malformed(&self) -> JavaError {
-        let (line, column) = self.position();
-        let inner = JavaError::new(
-            "com.google.gson.stream.MalformedJsonException",
-            Some(format!(
-                "Use JsonReader.setLenient(true) to accept malformed JSON at line {line} column {column} path {}",
-                self.path_string()
-            )),
-        );
-        JavaError::with_cause(
-            "com.google.gson.JsonSyntaxException",
-            Some(inner.to_string_text()),
-            inner,
-        )
+        self.malformed_detail("Use JsonReader.setLenient(true) to accept malformed JSON")
     }
 
     fn malformed_detail(&self, detail: &str) -> JavaError {
@@ -1669,11 +1874,93 @@ impl Parser {
             Some(unit) => unit,
             None => return Err(self.eof()),
         };
-        match unit as u8 as char {
-            '{' => self.object(),
-            '[' => self.array(),
-            '\'' | '"' => self.string(unit).map(JsonValue::String),
+        match unit {
+            123 => self.object(),
+            91 => self.array(),
+            c if c == 34 || c == 39 => self.string(unit).map(JsonValue::String),
+            c if c == 45 || (48..=57).contains(&c) => match self.scan_number() {
+                Some(raw) => Ok(JsonValue::Number(raw)),
+                None => self.literal(),
+            },
             _ => self.literal(),
+        }
+    }
+
+    /// Gson's number scan: Some(raw) only for a well-formed number ending at a delimiter.
+    fn scan_number(&mut self) -> Option<String> {
+        let start = self.index;
+        let mut i = start;
+        let at = |i: usize| self.units.get(i).copied();
+        if at(i) == Some(45) {
+            i += 1;
+        }
+        let digits_start = i;
+        while at(i).map(|u| (48..=57).contains(&u)).unwrap_or(false) {
+            i += 1;
+        }
+        if i == digits_start {
+            return None;
+        }
+        if at(digits_start) == Some(48) && i - digits_start > 1 {
+            return None;
+        }
+        if at(i) == Some(46) {
+            i += 1;
+            let frac_start = i;
+            while at(i).map(|u| (48..=57).contains(&u)).unwrap_or(false) {
+                i += 1;
+            }
+            if i == frac_start {
+                return None;
+            }
+        }
+        if matches!(at(i), Some(101) | Some(69)) {
+            i += 1;
+            if matches!(at(i), Some(43) | Some(45)) {
+                i += 1;
+            }
+            let exp_start = i;
+            while at(i).map(|u| (48..=57).contains(&u)).unwrap_or(false) {
+                i += 1;
+            }
+            if i == exp_start {
+                return None;
+            }
+        }
+        if let Some(u) = at(i)
+            && !Self::is_space(u)
+            && !matches!(u, 44 | 93 | 125 | 58 | 61 | 59 | 62 | 47 | 35)
+        {
+            return None;
+        }
+        self.index = i;
+        Some(String::from_utf16_lossy(&self.units[start..i]))
+    }
+
+    fn is_literal_stop(unit: u16) -> bool {
+        Self::is_space(unit) || matches!(unit, 44 | 91 | 93 | 123 | 125 | 58 | 61 | 47 | 35)
+    }
+
+    fn literal(&mut self) -> Result<JsonValue, JavaError> {
+        let start = self.index;
+        while let Some(unit) = self.peek() {
+            if Self::is_literal_stop(unit) {
+                break;
+            }
+            self.index += 1;
+        }
+        if self.index == start {
+            return Err(self.malformed_detail("Expected value"));
+        }
+        let text = String::from_utf16_lossy(&self.units[start..self.index]);
+        if text.eq_ignore_ascii_case("true") {
+            Ok(JsonValue::Bool(true))
+        } else if text.eq_ignore_ascii_case("false") {
+            Ok(JsonValue::Bool(false))
+        } else if text.eq_ignore_ascii_case("null") {
+            Ok(JsonValue::Null)
+        } else {
+            Ok(JsonValue::String(text))
         }
     }
 
@@ -1681,90 +1968,103 @@ impl Parser {
         self.index += 1;
         let mut object = JsonObject::new();
         self.next_non_whitespace();
-        if self.peek() == Some('}' as u16) {
+        if self.peek() == Some(125) {
             self.index += 1;
             return Ok(JsonValue::Object(object));
         }
         let mut last_name: Option<String> = None;
         loop {
             self.next_non_whitespace();
-            let name = match self.peek() {
-                Some(quote) if quote == b'\'' as u16 || quote == b'"' as u16 => {
-                    self.string(quote)?
+            match self.peek() {
+                Some(125) => {
+                    if let Some(name) = &last_name {
+                        self.path.push(format!(".{name}"));
+                    }
+                    self.index += 1;
+                    return Err(self.malformed_detail("Expected name"));
                 }
-                Some(_) => self.unquoted_name()?,
+                Some(44) => return Err(self.malformed_detail("Expected name")),
+                Some(quote) if quote == 34 || quote == 39 => {}
+                Some(_) => {}
                 None => {
-                    // Gson still holds the last member's path while it reads the next name.
                     if let Some(name) = &last_name {
                         self.path.push(format!(".{name}"));
                     }
                     return Err(self.eof());
                 }
-            };
-            self.next_non_whitespace();
-            if self.peek() != Some(':' as u16) {
-                return Err(self.malformed());
             }
-            self.index += 1;
+            let name = match self.peek() {
+                Some(quote) if quote == 34 || quote == 39 => self.string(quote)?,
+                _ => {
+                    let start = self.index;
+                    while let Some(unit) = self.peek() {
+                        if Self::is_literal_stop(unit) {
+                            break;
+                        }
+                        self.index += 1;
+                    }
+                    if self.index == start {
+                        return Err(self.malformed_detail("Expected name"));
+                    }
+                    String::from_utf16_lossy(&self.units[start..self.index])
+                }
+            };
             self.path.push(format!(".{name}"));
+            self.next_non_whitespace();
+            match self.peek() {
+                Some(58) => self.index += 1,
+                Some(61) => {
+                    self.index += 1;
+                    if self.peek() == Some(62) {
+                        self.index += 1;
+                    }
+                }
+                _ => return Err(self.malformed_detail("Expected ':'")),
+            }
             self.next_non_whitespace();
             let value = self.value()?;
             self.path.pop();
-            // The last of a repeated name wins.
             last_name = Some(name.clone());
             object.insert(name, value);
             self.next_non_whitespace();
             match self.peek() {
-                Some(unit) if unit == ',' as u16 => self.index += 1,
-                Some(unit) if unit == '}' as u16 => {
+                Some(unit) if unit == 44 || unit == 59 => self.index += 1,
+                Some(125) => {
                     self.index += 1;
                     return Ok(JsonValue::Object(object));
                 }
-                Some(unit) if unit == ';' as u16 => self.index += 1,
                 None => return Err(self.eof()),
                 _ => return Err(self.malformed()),
             }
         }
     }
 
-    fn unquoted_name(&mut self) -> Result<String, JavaError> {
-        let start = self.index;
-        while let Some(unit) = self.peek() {
-            let c = unit as u8 as char;
-            if c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.' || c == '$' {
-                self.index += 1;
-            } else {
-                break;
-            }
-        }
-        if self.index == start {
-            return Err(self.malformed());
-        }
-        Ok(String::from_utf16_lossy(&self.units[start..self.index]))
-    }
-
     fn array(&mut self) -> Result<JsonValue, JavaError> {
         self.index += 1;
         let mut items = Vec::new();
         self.next_non_whitespace();
-        if self.peek() == Some(']' as u16) {
+        if self.peek() == Some(93) {
             self.index += 1;
             return Ok(JsonValue::Array(items));
         }
         loop {
             self.next_non_whitespace();
             self.path.push(format!("[{}]", items.len()));
-            let item = self.value();
+            // An elided element (a comma or the closing bracket where a value belongs) is null.
+            let item = if matches!(self.peek(), Some(44) | Some(93)) {
+                Ok(JsonValue::Null)
+            } else {
+                self.value()
+            };
             self.path.pop();
             items.push(item?);
             self.next_non_whitespace();
             match self.peek() {
-                Some(unit) if unit == ',' as u16 => self.index += 1,
-                Some(unit) if unit == ']' as u16 => {
+                Some(unit) if unit == 44 || unit == 59 => self.index += 1,
+                Some(93) => {
                     self.index += 1;
                     return Ok(JsonValue::Array(items));
                 }
-                Some(unit) if unit == ';' as u16 => self.index += 1,
                 None => return Err(self.eof()),
                 _ => return Err(self.malformed()),
             }
@@ -1777,142 +2077,65 @@ impl Parser {
         loop {
             let unit = match self.peek() {
                 Some(unit) => unit,
-                None => return Err(self.unterminated()),
+                None => return Err(self.malformed_detail("Unterminated string")),
             };
             self.index += 1;
             if unit == quote {
                 return Ok(String::from_utf16_lossy(&out));
             }
-            match unit {
-                // A raw newline or carriage return inside a string is malformed unless lenient.
-                0x0a | 0x0d => return Err(self.unterminated()),
-                0x5c => {
-                    let next = match self.peek() {
-                        Some(next) => next,
-                        None => return Err(self.unterminated()),
-                    };
-                    self.index += 1;
-                    match next {
-                        0x75 => {
-                            let mut code: u32 = 0;
-                            for _ in 0..4 {
-                                let digit = match self.peek() {
-                                    Some(digit) => digit,
-                                    None => return Err(self.unterminated()),
-                                };
-                                self.index += 1;
-                                let value =
-                                    (digit as u8 as char).to_digit(16).ok_or_else(|| {
-                                        self.malformed_detail("Malformed Unicode escape")
-                                    })?;
-                                code = code * 16 + value;
-                            }
-                            out.push(code as u16);
-                        }
-                        0x74 => out.push(0x09),
-                        0x62 => out.push(0x08),
-                        0x6e => out.push(0x0a),
-                        0x72 => out.push(0x0d),
-                        0x66 => out.push(0x0c),
-                        _ => out.push(next),
-                    }
-                }
-                _ => out.push(unit),
-            }
-        }
-    }
-
-    fn unterminated(&self) -> JavaError {
-        let (line, column) = self.position();
-        JavaError::new(
-            "com.google.gson.stream.MalformedJsonException",
-            Some(format!(
-                "Unterminated string at line {line} column {column} path $"
-            )),
-        )
-    }
-
-    fn literal(&mut self) -> Result<JsonValue, JavaError> {
-        let start = self.index;
-        while let Some(unit) = self.peek() {
-            let c = unit as u8 as char;
-            if c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '+' || c == '.' || c == '#'
-            {
+            if unit == 92 {
+                let next = match self.peek() {
+                    Some(next) => next,
+                    None => return Err(self.malformed_detail("Unterminated string")),
+                };
                 self.index += 1;
-            } else {
-                break;
-            }
-        }
-        let text = String::from_utf16_lossy(&self.units[start..self.index]);
-        match text.as_str() {
-            "true" => Ok(JsonValue::Bool(true)),
-            "false" => Ok(JsonValue::Bool(false)),
-            "null" => Ok(JsonValue::Null),
-            _ => {
-                if is_valid_number(&text) {
-                    Ok(JsonValue::Number(text))
-                } else if text.starts_with("-")
-                    || text
-                        .chars()
-                        .next()
-                        .map(|c| c.is_ascii_digit())
-                        .unwrap_or(false)
-                    || is_keyword_like(&text)
-                {
-                    Err(self.malformed())
-                } else {
-                    Ok(JsonValue::String(text))
+                match next {
+                    117 => {
+                        let mut hex: Vec<u16> = Vec::new();
+                        for _ in 0..4 {
+                            let digit = match self.peek() {
+                                Some(digit) => digit,
+                                None => return Err(self.eof()),
+                            };
+                            self.index += 1;
+                            hex.push(digit);
+                        }
+                        let mut code: u32 = 0;
+                        for digit in &hex {
+                            let value =
+                                char::from_u32(*digit as u32).and_then(|ch| ch.to_digit(16));
+                            match value {
+                                Some(value) => code = code * 16 + value,
+                                None => {
+                                    let mut text = String::from("\\u");
+                                    text.push_str(&String::from_utf16_lossy(&hex));
+                                    let cause = JavaError::new(
+                                        "java.lang.NumberFormatException",
+                                        Some(text),
+                                    );
+                                    return Err(JavaError::with_cause(
+                                        "com.google.gson.JsonSyntaxException",
+                                        Some(cause.to_string_text()),
+                                        cause,
+                                    ));
+                                }
+                            }
+                        }
+                        out.push(code as u16);
+                    }
+                    116 => out.push(0x09),
+                    98 => out.push(0x08),
+                    110 => out.push(0x0a),
+                    114 => out.push(0x0d),
+                    102 => out.push(0x0c),
+                    c if c == 34 || c == 39 || c == 92 || c == 47 => out.push(next),
+                    _ => return Err(self.malformed_detail("Invalid escape sequence")),
                 }
+            } else {
+                out.push(unit);
             }
         }
     }
-}
-
-fn is_keyword_like(text: &str) -> bool {
-    matches!(text, t if t.eq_ignore_ascii_case("true") || t.eq_ignore_ascii_case("false") || t.eq_ignore_ascii_case("null"))
-}
-
-/// Gson's number grammar: `-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?`.
-fn is_valid_number(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    let mut i = 0;
-    if i < bytes.len() && bytes[i] == b'-' {
-        i += 1;
-    }
-    let start = i;
-    while i < bytes.len() && bytes[i].is_ascii_digit() {
-        i += 1;
-    }
-    if i == start {
-        return false;
-    }
-    if bytes[start] == b'0' && i - start > 1 {
-        return false;
-    }
-    if i < bytes.len() && bytes[i] == b'.' {
-        i += 1;
-        let start = i;
-        while i < bytes.len() && bytes[i].is_ascii_digit() {
-            i += 1;
-        }
-        if i == start {
-            return false;
-        }
-    }
-    if i < bytes.len() && (bytes[i] == b'e' || bytes[i] == b'E') {
-        i += 1;
-        if i < bytes.len() && (bytes[i] == b'+' || bytes[i] == b'-') {
-            i += 1;
-        }
-        let start = i;
-        while i < bytes.len() && bytes[i].is_ascii_digit() {
-            i += 1;
-        }
-        if i == start {
-            return false;
-        }
-    }
-    i == bytes.len()
 }
 
 fn gson_write(value: &JsonValue) -> String {
@@ -1994,22 +2217,63 @@ fn gson_to_json_string(text: &str) -> String {
     out
 }
 
-/// Gson's `JsonPrimitive.getAsString` for a number: the shortest form that reads back equal,
-/// except that a whole double is written without a fraction (`5E+1` becomes `50.0`).
-fn gson_number_to_string(text: &str) -> String {
-    if let Ok(i) = text.parse::<i64>() {
-        return i.to_string();
-    }
-    match text.parse::<f64>() {
-        Ok(value) => {
-            if value == value.trunc() && value.is_finite() && value.abs() < 1e15 {
-                format!("{value:.1}")
-            } else {
-                format!("{value}")
-            }
+fn push_field(out: &mut String, first: &mut bool, name: &str, value: Option<&str>) {
+    if let Some(value) = value {
+        if !*first {
+            out.push(',');
         }
-        Err(_) => text.to_string(),
+        *first = false;
+        out.push_str(&format!("\"{name}\":\"{}\"", gson_escape(value)));
     }
+}
+
+fn gson_write_profile(profile: &Profile) -> String {
+    let mut out = String::from("{");
+    let mut first = true;
+    push_field(
+        &mut out,
+        &mut first,
+        "identifier",
+        profile.identifier.as_deref(),
+    );
+    if !first {
+        out.push(',');
+    }
+    out.push_str(&format!("\"isJagexAccount\":{}", profile.is_jagex_account));
+    first = false;
+    push_field(
+        &mut out,
+        &mut first,
+        "username",
+        profile.username.as_deref(),
+    );
+    push_field(
+        &mut out,
+        &mut first,
+        "password",
+        profile.password.as_deref(),
+    );
+    push_field(
+        &mut out,
+        &mut first,
+        "characterName",
+        profile.character_name.as_deref(),
+    );
+    push_field(
+        &mut out,
+        &mut first,
+        "sessionId",
+        profile.session_id.as_deref(),
+    );
+    push_field(
+        &mut out,
+        &mut first,
+        "characterId",
+        profile.character_id.as_deref(),
+    );
+    push_field(&mut out, &mut first, "bankPin", profile.bank_pin.as_deref());
+    out.push('}');
+    out
 }
 
 fn gson_write_legacy(profiles: &[Profile]) -> String {
@@ -2018,50 +2282,68 @@ fn gson_write_legacy(profiles: &[Profile]) -> String {
         if n > 0 {
             out.push(',');
         }
-        out.push_str(&format!(
-            "{{\"identifier\":\"{}\",\"isJagexAccount\":{},\"username\":\"{}\",\"password\":\"{}\",\"characterName\":\"{}\",\"sessionId\":\"{}\",\"characterId\":\"{}\",\"bankPin\":\"{}\"}}",
-            gson_escape(&profile.identifier),
-            profile.is_jagex_account,
-            gson_escape(&profile.username),
-            gson_escape(&profile.password),
-            gson_escape(&profile.character_name),
-            gson_escape(&profile.session_id),
-            gson_escape(&profile.character_id),
-            gson_escape(&profile.bank_pin)
-        ));
+        out.push_str(&gson_write_profile(profile));
     }
     out.push(']');
     out
 }
 
+fn gson_write_character(character: &Character) -> String {
+    let mut out = String::from("{");
+    let mut first = true;
+    push_field(
+        &mut out,
+        &mut first,
+        "accountId",
+        character.account_id.as_deref(),
+    );
+    push_field(
+        &mut out,
+        &mut first,
+        "displayName",
+        character.display_name.as_deref(),
+    );
+    push_field(
+        &mut out,
+        &mut first,
+        "bankPin",
+        character.bank_pin.as_deref(),
+    );
+    out.push('}');
+    out
+}
+
 fn gson_write_account(account: &Account) -> String {
     let mut out = String::from("{");
-    out.push_str(&format!("\"label\":\"{}\",", gson_escape(&account.label)));
-    out.push_str(&format!(
-        "\"sessionId\":\"{}\",",
-        gson_escape(&account.session_id)
-    ));
-    out.push_str("\"characters\":[");
-    for (n, character) in account.characters.iter().enumerate() {
-        if n > 0 {
+    let mut first = true;
+    push_field(&mut out, &mut first, "label", account.label.as_deref());
+    push_field(
+        &mut out,
+        &mut first,
+        "sessionId",
+        account.session_id.as_deref(),
+    );
+    if let Some(list) = &account.characters {
+        if !first {
             out.push(',');
         }
-        out.push_str(&format!(
-            "{{\"accountId\":\"{}\",{}{}\"bankPin\":\"{}\"}}",
-            gson_escape(&character.account_id),
-            match &character.display_name {
-                Some(name) => format!("\"displayName\":\"{}\",", gson_escape(name)),
-                None => String::new(),
-            },
-            "",
-            gson_escape(&character.bank_pin)
-        ));
+        first = false;
+        out.push_str("\"characters\":[");
+        for (n, slot) in list.iter().flatten().enumerate() {
+            if n > 0 {
+                out.push(',');
+            }
+            out.push_str(&gson_write_character(slot));
+        }
+        out.push(']');
     }
-    out.push_str("],");
-    out.push_str(&format!(
-        "\"selectedCharacterId\":\"{}\"}}",
-        gson_escape(&account.selected_character_id)
-    ));
+    push_field(
+        &mut out,
+        &mut first,
+        "selectedCharacterId",
+        account.selected_character_id.as_deref(),
+    );
+    out.push('}');
     out
 }
 
@@ -2100,19 +2382,36 @@ fn json_string_array(items: &[String]) -> String {
 // Gson binding of the data classes
 // ---------------------------------------------------------------------------------------------
 
-fn read_field_string(value: Option<&JsonValue>, path: &str) -> Result<String, JavaError> {
-    Ok(read_field_opt_string(value, path)?.unwrap_or_default())
+/// Gson's string adapter over a JSON primitive: numbers keep their raw text.
+fn primitive_string(value: &JsonValue) -> Option<String> {
+    match value {
+        JsonValue::String(text) | JsonValue::Number(text) => Some(text.clone()),
+        JsonValue::Bool(value) => Some(value.to_string()),
+        _ => None,
+    }
 }
 
-fn read_field_opt_string(
-    value: Option<&JsonValue>,
-    path: &str,
-) -> Result<Option<String>, JavaError> {
+/// A string field as Gson builds the object: an omitted field keeps its "" initializer,
+/// an explicit null stays null.
+fn read_field_text(value: Option<&JsonValue>, path: &str) -> Result<Option<String>, JavaError> {
+    match value {
+        None => Ok(Some(String::new())),
+        Some(JsonValue::Null) => Ok(None),
+        Some(other) => match primitive_string(other) {
+            Some(text) => Ok(Some(text)),
+            None => Err(bind_error("STRING", other, path)),
+        },
+    }
+}
+
+/// A nullable string field (the character's display name): omitted and null are both null.
+fn read_field_nullable(value: Option<&JsonValue>, path: &str) -> Result<Option<String>, JavaError> {
     match value {
         None | Some(JsonValue::Null) => Ok(None),
-        Some(JsonValue::String(text)) | Some(JsonValue::Number(text)) => Ok(Some(text.clone())),
-        Some(JsonValue::Bool(value)) => Ok(Some(value.to_string())),
-        Some(other) => Err(bind_error("STRING", other, path)),
+        Some(other) => match primitive_string(other) {
+            Some(text) => Ok(Some(text)),
+            None => Err(bind_error("STRING", other, path)),
+        },
     }
 }
 
@@ -2120,8 +2419,8 @@ fn read_field_bool(value: Option<&JsonValue>, path: &str) -> Result<bool, JavaEr
     match value {
         None | Some(JsonValue::Null) => Ok(false),
         Some(JsonValue::Bool(value)) => Ok(*value),
-        Some(JsonValue::String(text)) => Ok(text.parse::<bool>().unwrap_or(false)),
-        Some(other) => Err(bind_error("BOOLEAN", other, path)),
+        Some(JsonValue::String(text)) => Ok(text.eq_ignore_ascii_case("true")),
+        Some(other) => Err(bind_error("a boolean", other, path)),
     }
 }
 
@@ -2152,36 +2451,27 @@ fn bind_error(expected: &str, actual: &JsonValue, path: &str) -> JavaError {
     )
 }
 
-/// A list field: absent or null is no list, anything but an array is Gson's mismatch.
-fn list_items<'v>(
-    value: &'v JsonValue,
-    path: &str,
-    expected: &str,
-) -> Result<Option<&'v [JsonValue]>, JavaError> {
-    match value {
-        JsonValue::Null => Ok(None),
-        JsonValue::Array(items) => Ok(Some(items)),
-        other => Err(bind_error(expected, other, path)),
-    }
-}
-
-fn read_profile(value: Option<&JsonValue>, base: &str) -> Result<Profile, JavaError> {
+fn read_profile_raw(value: Option<&JsonValue>, base: &str) -> Result<Option<Profile>, JavaError> {
     let object = match value {
-        None | Some(JsonValue::Null) => return Ok(Profile::default()),
+        None | Some(JsonValue::Null) => return Ok(None),
         Some(JsonValue::Object(object)) => object,
         Some(other) => return Err(bind_error("BEGIN_OBJECT", other, base)),
     };
     let path = |name: &str| format!("{base}.{name}");
-    Ok(Profile {
-        identifier: read_field_string(object.get("identifier"), &path("identifier"))?,
+    Ok(Some(Profile {
+        identifier: read_field_text(object.get("identifier"), &path("identifier"))?,
         is_jagex_account: read_field_bool(object.get("isJagexAccount"), &path("isJagexAccount"))?,
-        username: read_field_string(object.get("username"), &path("username"))?,
-        password: read_field_string(object.get("password"), &path("password"))?,
-        character_name: read_field_string(object.get("characterName"), &path("characterName"))?,
-        session_id: read_field_string(object.get("sessionId"), &path("sessionId"))?,
-        character_id: read_field_string(object.get("characterId"), &path("characterId"))?,
-        bank_pin: read_field_string(object.get("bankPin"), &path("bankPin"))?,
-    })
+        username: read_field_text(object.get("username"), &path("username"))?,
+        password: read_field_text(object.get("password"), &path("password"))?,
+        character_name: read_field_text(object.get("characterName"), &path("characterName"))?,
+        session_id: read_field_text(object.get("sessionId"), &path("sessionId"))?,
+        character_id: read_field_text(object.get("characterId"), &path("characterId"))?,
+        bank_pin: read_field_text(object.get("bankPin"), &path("bankPin"))?,
+    }))
+}
+
+fn read_profile(value: Option<&JsonValue>, base: &str) -> Result<Profile, JavaError> {
+    Ok(read_profile_raw(value, base)?.unwrap_or_default())
 }
 
 fn read_character(value: &JsonValue, path: &str) -> Result<Option<Character>, JavaError> {
@@ -2190,45 +2480,55 @@ fn read_character(value: &JsonValue, path: &str) -> Result<Option<Character>, Ja
         JsonValue::Object(object) => object,
         other => return Err(bind_error("BEGIN_OBJECT", other, path)),
     };
-    let mut character = Character {
-        account_id: String::new(),
-        account_id_is_null: false,
-        display_name: None,
-        bank_pin: String::new(),
-    };
-    character.account_id =
-        read_field_string(object.get("accountId"), &format!("{path}.accountId"))?;
-    character.display_name =
-        read_field_opt_string(object.get("displayName"), &format!("{path}.displayName"))?;
-    character.bank_pin = read_field_string(object.get("bankPin"), &format!("{path}.bankPin"))?;
-    Ok(Some(character))
+    Ok(Some(Character {
+        account_id: read_field_text(object.get("accountId"), &format!("{path}.accountId"))?,
+        display_name: read_field_nullable(
+            object.get("displayName"),
+            &format!("{path}.displayName"),
+        )?,
+        bank_pin: read_field_text(object.get("bankPin"), &format!("{path}.bankPin"))?,
+    }))
 }
 
-fn read_account(value: Option<&JsonValue>, base: &str) -> Result<Account, JavaError> {
+fn read_account_raw(value: Option<&JsonValue>, base: &str) -> Result<Option<Account>, JavaError> {
     let object = match value {
-        None | Some(JsonValue::Null) => return Ok(Account::default()),
+        None | Some(JsonValue::Null) => return Ok(None),
         Some(JsonValue::Object(object)) => object,
         Some(other) => return Err(bind_error("BEGIN_OBJECT", other, base)),
     };
     let mut account = Account {
-        label: read_field_string(object.get("label"), &format!("{base}.label"))?,
-        session_id: read_field_string(object.get("sessionId"), &format!("{base}.sessionId"))?,
-        ..Account::default()
+        label: read_field_text(object.get("label"), &format!("{base}.label"))?,
+        session_id: read_field_text(object.get("sessionId"), &format!("{base}.sessionId"))?,
+        characters: Some(Vec::new()),
+        selected_character_id: read_field_text(
+            object.get("selectedCharacterId"),
+            &format!("{base}.selectedCharacterId"),
+        )?,
     };
-    if let Some(characters) = object.get("characters")
-        && let Some(items) = list_items(characters, &format!("{base}.characters"), "BEGIN_ARRAY")?
-    {
-        for (n, item) in items.iter().enumerate() {
-            if let Some(character) = read_character(item, &format!("{base}.characters[{n}]"))? {
-                account.characters.push(character);
+    // An omitted characters field keeps its empty-list initializer; an explicit null stays null.
+    match object.get("characters") {
+        None => {}
+        Some(JsonValue::Null) => account.characters = None,
+        Some(JsonValue::Array(items)) => {
+            let mut list = Vec::with_capacity(items.len());
+            for (n, item) in items.iter().enumerate() {
+                list.push(read_character(item, &format!("{base}.characters[{n}]"))?);
             }
+            account.characters = Some(list);
+        }
+        Some(other) => {
+            return Err(bind_error(
+                "BEGIN_ARRAY",
+                other,
+                &format!("{base}.characters"),
+            ));
         }
     }
-    account.selected_character_id = read_field_string(
-        object.get("selectedCharacterId"),
-        &format!("{base}.selectedCharacterId"),
-    )?;
-    Ok(account)
+    Ok(Some(account))
+}
+
+fn read_account(value: Option<&JsonValue>, base: &str) -> Result<Account, JavaError> {
+    Ok(read_account_raw(value, base)?.unwrap_or_default())
 }
 
 fn read_account_list(root: &JsonValue) -> Result<Option<Vec<Option<Account>>>, JavaError> {
@@ -2277,33 +2577,9 @@ fn bind_account_list(root: &JsonValue) -> Result<Vec<Option<Account>>, JavaError
 fn bind_profiles_json(root: &[JsonValue]) -> Result<Vec<Option<Profile>>, JavaError> {
     let mut out = Vec::new();
     for (n, item) in root.iter().enumerate() {
-        match item {
-            JsonValue::Null => out.push(None),
-            JsonValue::Object(object) => out.push(Some(
-                read_profile(Some(&JsonValue::Object(object.clone())), &format!("$[{n}]"))
-                    .map_err(|e| {
-                        JavaError::with_cause(
-                            e.class.as_str(),
-                            e.message.clone(),
-                            JavaError::new(
-                                "java.lang.IllegalStateException",
-                                Some(format!("{} at path $[{n}]", last_state_message(&e))),
-                            ),
-                        )
-                    })?,
-            )),
-            other => return Err(bind_error("BEGIN_OBJECT", other, &format!("$[{n}]"))),
-        }
+        out.push(read_profile_raw(Some(item), &format!("$[{n}]"))?);
     }
     Ok(out)
-}
-
-fn last_state_message(error: &JavaError) -> String {
-    let mut current = error;
-    while let Some(cause) = &current.cause {
-        current = cause;
-    }
-    current.message.clone().unwrap_or_default()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2346,7 +2622,10 @@ mod tests {
             "[1,true,null,\"x\"]"
         );
         assert!(gson_parse("{\"version\":2,").is_err());
-        assert!(!gson_parse("trailing.").unwrap().is_object());
+        assert!(matches!(
+            gson_parse("trailing.").unwrap(),
+            JsonValue::String(_)
+        ));
     }
 
     #[test]
@@ -2363,5 +2642,29 @@ mod tests {
         let iv = [3u8; 16];
         let cipher = aes_cbc_encrypt(&key, &iv, b"hello world").unwrap();
         assert_eq!(aes_cbc_decrypt(&key, &iv, &cipher).unwrap(), b"hello world");
+    }
+    #[test]
+    fn saved_ivs_differ_and_bare_paths_throw() {
+        let key = StoreKey::Raw(vec![7u8; 16]);
+        let mut store = Store::new(PathBuf::from("profiles.db"), key);
+        let first = store.encrypt("hello").unwrap();
+        let second = store.encrypt("hello").unwrap();
+        assert_ne!(first, second);
+        let error = store.save().unwrap_err();
+        assert_eq!(error.class, "java.lang.NullPointerException");
+        assert_eq!(error.message, None);
+    }
+
+    #[test]
+    fn device_key_derivation_matches_sha256() {
+        let hex = |bytes: &[u8]| bytes.iter().map(|b| format!("{b:02x}")).collect::<String>();
+        assert_eq!(
+            hex(&key_from_device_id("test-device-id")),
+            "7c810ac9d1bed620e66595f9554920ec4590220d405c5a4c2e9e21ccbc858349"
+        );
+        assert_eq!(
+            hex(&key_from_device_id(UNKNOWN_DEVICE_ID)),
+            "39406ee751c7da9ba2a097c21727cce29b9a13991ed01cefaed5f07c9cb2a16d"
+        );
     }
 }
