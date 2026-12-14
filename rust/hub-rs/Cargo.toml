@@ -1,0 +1,11 @@
+sha2 = "0.10"
+p256 = "0.13"
+p384 = "0.13"
+p521 = "0.13"
+k256 = "0.13"
+p192 = { version = "0.13", features = ["ecdsa"] }
+p224 = "0.13"
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+ecdsa = "0.16"
+elliptic-curve = "0.13"

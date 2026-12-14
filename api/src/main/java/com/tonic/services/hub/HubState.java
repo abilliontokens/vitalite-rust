@@ -47,6 +47,7 @@ public final class HubState {
     public Map<String, Long> sequences = new LinkedHashMap<>();
     public List<String> pendingDeletes = new ArrayList<>();
     public boolean thirdPartyWarned;
+    private transient Path directory;
 
     /** @return the state, read from disk the first time */
     public static synchronized HubState get() {
@@ -57,17 +58,27 @@ public final class HubState {
     }
 
     private static HubState read() {
+        return readIn(DIR);
+    }
+
+    /**
+     * @param dir the hub directory to read {@code state.json} from
+     * @return the state found there, normalized
+     */
+    public static HubState readIn(Path dir) {
+        Path file = dir.resolve("state.json");
         HubState state = null;
         try {
-            if (Files.isRegularFile(FILE)) {
-                state = GSON.fromJson(Files.readString(FILE, StandardCharsets.UTF_8), HubState.class);
+            if (Files.isRegularFile(file)) {
+                state = GSON.fromJson(Files.readString(file, StandardCharsets.UTF_8), HubState.class);
             }
         } catch (IOException | RuntimeException e) {
-            Logger.error("Vita Hub: could not read " + FILE + ": " + e.getMessage());
+            Logger.error("Vita Hub: could not read " + file + ": " + e.getMessage());
         }
         if (state == null) {
             state = new HubState();
         }
+        state.directory = dir;
         state.normalize();
         return state;
     }
@@ -103,13 +114,21 @@ public final class HubState {
 
     /** Writes the state to disk. */
     public synchronized void save() {
+        saveTo(directory != null ? directory : DIR);
+    }
+
+    /**
+     * @param dir the hub directory to write {@code state.json} into
+     */
+    public synchronized void saveTo(Path dir) {
+        Path file = dir.resolve("state.json");
         try {
-            Files.createDirectories(DIR);
-            Path temporary = DIR.resolve("state.json.tmp");
+            Files.createDirectories(dir);
+            Path temporary = dir.resolve("state.json.tmp");
             Files.writeString(temporary, GSON.toJson(this), StandardCharsets.UTF_8);
-            Files.move(temporary, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
-            Logger.error("Vita Hub: could not save " + FILE + ": " + e.getMessage());
+            Logger.error("Vita Hub: could not save " + file + ": " + e.getMessage());
         }
     }
 

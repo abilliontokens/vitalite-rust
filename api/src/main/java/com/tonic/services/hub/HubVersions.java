@@ -40,7 +40,15 @@ public final class HubVersions {
      * @return whether the running VitaLite is at least that version; true when either is unknown
      */
     public static boolean runs(String minimum) {
-        String version = running();
+        return runsOn(minimum, running());
+    }
+
+    /**
+     * @param minimum the oldest VitaLite version a plugin runs on, or null
+     * @param version the running VitaLite version, or null when unknown
+     * @return whether {@code version} is at least {@code minimum}
+     */
+    public static boolean runsOn(String minimum, String version) {
         return minimum == null || minimum.isEmpty() || version == null || compare(version, minimum) >= 0;
     }
 

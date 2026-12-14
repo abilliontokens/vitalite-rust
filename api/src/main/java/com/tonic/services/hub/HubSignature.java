@@ -13,7 +13,7 @@ import java.util.Base64;
  * exact bytes, made with the key only the official repository's maintainer holds.
  */
 public final class HubSignature {
-    static final String OFFICIAL_PUBLIC_KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEO+tpWhwrHfctiC3QAiqCIVgL4ANbHG8mP5kdxDRWO2CtkisrOKUy8O0Slud1rgE6idbs0PfK0WLb7MQOKG4ffQ==";
+    public static final String OFFICIAL_PUBLIC_KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEO+tpWhwrHfctiC3QAiqCIVgL4ANbHG8mP5kdxDRWO2CtkisrOKUy8O0Slud1rgE6idbs0PfK0WLb7MQOKG4ffQ==";
 
     private HubSignature() {
     }

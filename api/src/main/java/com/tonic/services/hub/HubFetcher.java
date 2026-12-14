@@ -54,12 +54,22 @@ public final class HubFetcher {
      * @return its manifest, freshly fetched or, when that fails, the last good copy with the reason it was not refreshed
      */
     public static Result fetch(HubRepo repo) {
+        return fetch(repo, CACHE, null);
+    }
+
+    /**
+     * @param repo      a repository
+     * @param cacheDir  the directory manifest copies are cached in
+     * @param state     the state whose sequences guard the official repository, or null for the shared state
+     * @return its manifest, freshly fetched or, when that fails, the last good copy with the reason it was not refreshed
+     */
+    public static Result fetch(HubRepo repo, Path cacheDir, HubState state) {
         String failure;
         try {
             byte[] bytes = download(repo.url);
             String signature = repo.official ? new String(download(repo.url + ".sig"), StandardCharsets.US_ASCII) : null;
-            HubManifest manifest = check(repo, bytes, signature, true);
-            cache(repo, bytes, signature);
+            HubManifest manifest = check(repo, bytes, signature, true, state);
+            cache(repo, bytes, signature, cacheDir);
             return new Result(repo, manifest, null, false);
         } catch (IOException | InterruptedException e) {
             failure = describe(e);
@@ -70,11 +80,11 @@ public final class HubFetcher {
             failure = e.getMessage();
         }
         try {
-            Path file = cacheFile(repo, ".json");
+            Path file = cacheFile(repo, ".json", cacheDir);
             if (Files.isRegularFile(file)) {
-                Path signatureFile = cacheFile(repo, ".sig");
+                Path signatureFile = cacheFile(repo, ".sig", cacheDir);
                 String signature = Files.isRegularFile(signatureFile) ? Files.readString(signatureFile, StandardCharsets.US_ASCII) : null;
-                HubManifest manifest = check(repo, Files.readAllBytes(file), signature, false);
+                HubManifest manifest = check(repo, Files.readAllBytes(file), signature, false, state);
                 return new Result(repo, manifest, failure + " (showing the last good copy)", true);
             }
         } catch (IOException | IllegalStateException ignored) {
@@ -93,7 +103,7 @@ public final class HubFetcher {
         return "couldn't connect" + (message == null || message.isEmpty() ? "" : " (" + message + ")");
     }
 
-    private static HubManifest check(HubRepo repo, byte[] bytes, String signature, boolean fresh) {
+    private static HubManifest check(HubRepo repo, byte[] bytes, String signature, boolean fresh, HubState state) {
         if (repo.official && !HubSignature.official(bytes, signature)) {
             throw new IllegalStateException("the official manifest's signature is not valid; it was not used");
         }
@@ -108,15 +118,15 @@ public final class HubFetcher {
         }
         manifest.plugins.removeIf(plugin -> plugin == null || plugin.id == null || plugin.url == null || plugin.sha256 == null || plugin.version == null || !FILE_NAME_SAFE.matcher(plugin.id).matches() || !FILE_NAME_SAFE.matcher(plugin.version).matches());
         if (repo.official) {
-            HubState state = HubState.get();
-            synchronized (state) {
-                long newest = state.sequences.getOrDefault(repo.url, 0L);
+            HubState actualState = state != null ? state : HubState.get();
+            synchronized (actualState) {
+                long newest = actualState.sequences.getOrDefault(repo.url, 0L);
                 if (manifest.sequence < newest) {
                     throw new IllegalStateException("the official manifest is older than one already seen; it was not used");
                 }
                 if (fresh && manifest.sequence > newest) {
-                    state.sequences.put(repo.url, manifest.sequence);
-                    state.save();
+                    actualState.sequences.put(repo.url, manifest.sequence);
+                    actualState.save();
                 }
             }
         }
@@ -165,18 +175,26 @@ public final class HubFetcher {
     }
 
     private static void cache(HubRepo repo, byte[] bytes, String signature) {
+        cache(repo, bytes, signature, CACHE);
+    }
+
+    private static void cache(HubRepo repo, byte[] bytes, String signature, Path cacheDir) {
         try {
-            Files.createDirectories(CACHE);
-            Files.write(cacheFile(repo, ".json"), bytes);
+            Files.createDirectories(cacheDir);
+            Files.write(cacheFile(repo, ".json", cacheDir), bytes);
             if (signature != null) {
-                Files.writeString(cacheFile(repo, ".sig"), signature, StandardCharsets.US_ASCII);
+                Files.writeString(cacheFile(repo, ".sig", cacheDir), signature, StandardCharsets.US_ASCII);
             }
         } catch (IOException ignored) {
         }
     }
 
     private static Path cacheFile(HubRepo repo, String extension) {
-        return CACHE.resolve(sha256(repo.url.getBytes(StandardCharsets.UTF_8)).substring(0, 16) + extension);
+        return cacheFile(repo, extension, CACHE);
+    }
+
+    private static Path cacheFile(HubRepo repo, String extension, Path cacheDir) {
+        return cacheDir.resolve(sha256(repo.url.getBytes(StandardCharsets.UTF_8)).substring(0, 16) + extension);
     }
 
     /**

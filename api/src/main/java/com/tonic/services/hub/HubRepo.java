@@ -13,7 +13,7 @@ public final class HubRepo {
     public boolean official;
     public boolean enabled = true;
 
-    HubRepo(String url, boolean official) {
+    public HubRepo(String url, boolean official) {
         this.url = url;
         this.official = official;
     }
