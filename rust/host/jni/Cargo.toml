@@ -19,6 +19,7 @@ sea-map-rs = { path = "../../sea-map-rs", default-features = false }
 sea-graph-rs = { path = "../../sea-graph-rs", default-features = false }
 pathfinder-rs = { path = "../../pathfinder-rs", default-features = false }
 rapids-rs = { path = "../../rapids-rs", default-features = false }
+sea-planner-rs = { path = "../../sea-planner-rs", default-features = false }
 mouse-packet-rs = { path = "../../mouse-packet-rs", default-features = false }
 packet-map-rs = { path = "../../packet-map-rs", default-features = false }
 jni = "0.22.4"

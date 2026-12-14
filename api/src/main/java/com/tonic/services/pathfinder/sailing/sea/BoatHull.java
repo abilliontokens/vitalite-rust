@@ -1,8 +1,11 @@
 package com.tonic.services.pathfinder.sailing.sea;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeSeaPlanner;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import net.runelite.api.coords.WorldPoint;
 
+import java.lang.ref.Reference;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -103,11 +106,45 @@ public final class BoatHull
     }
 
     /**
+     * Gets a rule as the native planner takes it, a bit for each of what it tests: 1 when walking blocked blocks, 2 for
+     * sub-cells, 4 for the whole rectangle
+     * @param rule Hull rule
+     * @return the rule's flags
+     */
+    static int ruleFlags(HullRule rule)
+    {
+        return (rule.walkBlockedBlocks() ? 1 : 0) | (rule.subCells() ? 2 : 0) | (rule.wholeRectangle() ? 4 : 0);
+    }
+
+    /**
+     * Gets the native sea map a view is, when the hull is to be worked out in Rust: the view is a sea map that a native
+     * map answers, and the unit is on
+     * @param sea Sea view
+     * @return the native map's handle, 0 when the hull is worked out in Java
+     */
+    private static long nativeSea(SeaView sea)
+    {
+        if (sea instanceof SeaMap)
+        {
+            long handle = ((SeaMap) sea).nativeHandle();
+            if (handle > 0 && NativeBridge.use("sea-planner"))
+            {
+                return handle;
+            }
+        }
+        return 0;
+    }
+
+    /**
      * Gets the least clearance a pivot's tile can have for the hull to be sure to fit at any pose on it
      * @return the clearance needed
      */
     public int clearanceToFit()
     {
+        if (NativeBridge.use("sea-planner"))
+        {
+            return NativeSeaPlanner.hullClearanceToFit(halfAcross, halfAlong);
+        }
         int reach = (int) Math.ceil(Math.hypot(halfAcross, halfAlong));
         return ((reach + HALF_TILE) >> TILE_SHIFT) + 1;
     }
@@ -135,6 +172,18 @@ public final class BoatHull
      */
     public boolean fits(SeaView sea, int fineX, int fineY, int angle, HullRule rule)
     {
+        long handle = nativeSea(sea);
+        if (handle != 0)
+        {
+            try
+            {
+                return NativeSeaPlanner.hullFits(handle, halfAcross, halfAlong, ruleFlags(rule), rule.inset(), fineX, fineY, angle);
+            }
+            finally
+            {
+                Reference.reachabilityFence(sea);
+            }
+        }
         angle &= Compass.ANGLE_MASK;
         int offsetX = fineX & (CELL - 1);
         int offsetY = fineY & (CELL - 1);
@@ -241,6 +290,25 @@ public final class BoatHull
      */
     public List<Cell> offendingCells(SeaView sea, int fineX, int fineY, int angle, HullRule rule)
     {
+        long handle = nativeSea(sea);
+        if (handle != 0)
+        {
+            int[] cells;
+            try
+            {
+                cells = NativeSeaPlanner.hullOffending(handle, halfAcross, halfAlong, ruleFlags(rule), rule.inset(), fineX, fineY, angle);
+            }
+            finally
+            {
+                Reference.reachabilityFence(sea);
+            }
+            List<Cell> found = new ArrayList<>(cells.length / 2);
+            for (int i = 0; i < cells.length; i += 2)
+            {
+                found.add(new Cell(cells[i], cells[i + 1]));
+            }
+            return found;
+        }
         List<Cell> offenders = new ArrayList<>();
         offenders(sea, fineX, fineY, angle, rule, offenders);
         return offenders;
@@ -304,6 +372,18 @@ public final class BoatHull
      */
     public boolean sweptFits(SeaMap sea, BoatPose from, BoatPose to, HullRule rule)
     {
+        long handle = nativeSea(sea);
+        if (handle != 0)
+        {
+            try
+            {
+                return NativeSeaPlanner.hullSweptFits(handle, halfAcross, halfAlong, ruleFlags(rule), rule.inset(), from.fineX(), from.fineY(), from.angle(), to.fineX(), to.fineY(), to.angle());
+            }
+            finally
+            {
+                Reference.reachabilityFence(sea);
+            }
+        }
         int dx = to.fineX() - from.fineX();
         int dy = to.fineY() - from.fineY();
         int arc = Compass.shortestArc(from.angle(), to.angle());
@@ -328,6 +408,16 @@ public final class BoatHull
      */
     public List<WorldPoint> tiles(BoatPose pose)
     {
+        if (NativeBridge.use("sea-planner"))
+        {
+            int[] found = NativeSeaPlanner.hullTiles(halfAcross, halfAlong, pose.fineX(), pose.fineY(), pose.angle());
+            List<WorldPoint> under = new ArrayList<>(found.length / 2);
+            for (int i = 0; i < found.length; i += 2)
+            {
+                under.add(new WorldPoint(found[i], found[i + 1], 0));
+            }
+            return under;
+        }
         int angle = pose.angle();
         double sin = SIN[angle];
         double cos = COS[angle];

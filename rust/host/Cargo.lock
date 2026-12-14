@@ -1713,6 +1713,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "sea-planner-rs"
+version = "0.1.0"
+dependencies = [
+ "jni 0.21.1",
+ "mimalloc",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "sec1"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2290,6 +2300,7 @@ dependencies = [
  "scene-reach-rs",
  "sea-graph-rs",
  "sea-map-rs",
+ "sea-planner-rs",
  "shared-map-file-rs",
  "slab",
  "totp-rs",

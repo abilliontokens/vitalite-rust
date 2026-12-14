@@ -1,5 +1,7 @@
 package com.tonic.services.pathfinder.sailing.sea;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeSeaPlanner;
 import it.unimi.dsi.fastutil.ints.Int2IntOpenHashMap;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import it.unimi.dsi.fastutil.ints.IntArrays;
@@ -7,6 +9,8 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.runelite.api.coords.WorldPoint;
 
+import java.lang.ref.Cleaner;
+import java.lang.ref.Reference;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -125,6 +129,10 @@ public final class SeaPlanner
     private static final int LINE_MOST_NODES = 1 << LINE_NODE_BITS;
     private static final int[][] STEP_HEADINGS = stepHeadings();
     private static final int CELLS_PER_TILE = 1 << (TILE_SHIFT - GRID_SHIFT);
+    private static final int OBJECTIVE_INTS = 6;
+    private static final int TILE_INTS = 3;
+    private static final int POSE_INTS = 3;
+    private static final int[] NO_INTS = new int[0];
 
     private final SeaMap sea;
     private final SeaGraph graph;
@@ -143,6 +151,11 @@ public final class SeaPlanner
     private final AtomicInteger seaLinesSearched;
 
     /**
+     * The native planner this one plans with, 0 when it plans in Java
+     */
+    private final long nativeHandle;
+
+    /**
      * Creates a planner under the calibrated hull rule
      * @param sea sea to plan over
      * @param graph web of sea routes that guides the search
@@ -159,10 +172,10 @@ public final class SeaPlanner
 
     public SeaPlanner(SeaMap sea, SeaGraph graph, HullRule rule, BoatProfile profile)
     {
-        this(sea, graph, rule, profile, false, null, new LongOpenHashSet(), FetidWaters.NONE, new AtomicReference<>(), new AtomicInteger());
+        this(sea, graph, rule, profile, false, null, new LongOpenHashSet(), FetidWaters.NONE, new AtomicReference<>(), new AtomicInteger(), createNative(sea, graph, rule, profile));
     }
 
-    private SeaPlanner(SeaMap sea, SeaGraph graph, HullRule rule, BoatProfile profile, boolean racing, SeaArea bounds, LongOpenHashSet lane, FetidWaters fetid, AtomicReference<KeptLine> keptLine, AtomicInteger seaLinesSearched)
+    private SeaPlanner(SeaMap sea, SeaGraph graph, HullRule rule, BoatProfile profile, boolean racing, SeaArea bounds, LongOpenHashSet lane, FetidWaters fetid, AtomicReference<KeptLine> keptLine, AtomicInteger seaLinesSearched, long nativeHandle)
     {
         this.racing = racing;
         this.bounds = bounds;
@@ -179,6 +192,109 @@ public final class SeaPlanner
         this.advanceYs = advances(speeds, false);
         this.slackTicks = slacks(speeds, profile);
         this.mostAxesPerTick = MOST_AXES_PER_TICK * profile.fullSpeed() / BoatKinematics.FULL_SPEED;
+        this.nativeHandle = nativeHandle;
+        if (nativeHandle != 0)
+        {
+            try
+            {
+                Cleaning.CLEANER.register(this, new Release(nativeHandle));
+            }
+            catch (Throwable t)
+            {
+                NativeSeaPlanner.freePlanner(nativeHandle);
+                throw t;
+            }
+        }
+    }
+
+    /**
+     * Holds the cleaner that frees the native planner of an owner nothing refers to any more. It is created with the
+     * first native-backed planner, so a client that plans in Java never starts its thread.
+     */
+    private static final class Cleaning
+    {
+        static final Cleaner CLEANER = Cleaner.create();
+    }
+
+    /**
+     * What the cleaner does for one native planner. It holds the handle and nothing else, so it never keeps its owner
+     * alive; freeing a handle that was freed already is harmless.
+     */
+    private static final class Release implements Runnable
+    {
+        private final long handle;
+
+        Release(long handle)
+        {
+            this.handle = handle;
+        }
+
+        @Override
+        public void run()
+        {
+            NativeSeaPlanner.freePlanner(handle);
+        }
+    }
+
+    /**
+     * Makes the native planner of a root planner, when the sea map and the web are native too and the unit is on
+     * @return the handle, 0 when the planner plans in Java: also when something the constructor refuses is null, which
+     *     the constructor reports
+     */
+    private static long createNative(SeaMap sea, SeaGraph graph, HullRule rule, BoatProfile profile)
+    {
+        if (sea == null || graph == null || rule == null || profile == null || !NativeBridge.use("sea-planner"))
+        {
+            return 0;
+        }
+        long seaHandle = sea.nativeHandle();
+        long graphHandle = graph.nativeHandle();
+        if (seaHandle <= 0 || graphHandle <= 0)
+        {
+            return 0;
+        }
+        try
+        {
+            return NativeSeaPlanner.createPlanner(seaHandle, graphHandle, profile.fullSpeed(), profile.slowSpeed(), profile.ramp(), profile.speedCap(), BoatHull.ruleFlags(rule), rule.inset());
+        }
+        finally
+        {
+            Reference.reachabilityFence(sea);
+            Reference.reachabilityFence(graph);
+        }
+    }
+
+    /**
+     * Checks whether this planner plans with a native planner
+     * @return true when it has one and the unit is on
+     */
+    private boolean nativeBacked()
+    {
+        return nativeHandle > 0 && NativeBridge.use("sea-planner");
+    }
+
+    /**
+     * Makes the native planner of a planner derived from this one: the native planners share the kept line and the count
+     * of lines searched as the Java ones do. What is not given is this planner's.
+     * @param newProfile the derived planner's profile, null for this one's
+     * @param newBounds the derived planner's trial bounds, null for this one's
+     * @param laneXY the tiles of its lane as x and y pairs, null for this one's
+     * @param fetidXY the tiles of its pools as x and y pairs, null for this one's
+     * @return the handle
+     */
+    private long deriveNative(BoatProfile newProfile, SeaArea newBounds, int[] laneXY, int[] fetidXY)
+    {
+        try
+        {
+            return NativeSeaPlanner.derivePlanner(nativeHandle,
+                    newProfile != null, newProfile == null ? 0 : newProfile.fullSpeed(), newProfile == null ? 0 : newProfile.slowSpeed(), newProfile == null ? 0 : newProfile.ramp(), newProfile == null ? 0 : newProfile.speedCap(),
+                    newBounds != null, newBounds == null ? 0 : newBounds.minX(), newBounds == null ? 0 : newBounds.minY(), newBounds == null ? 0 : newBounds.maxX(), newBounds == null ? 0 : newBounds.maxY(),
+                    laneXY, fetidXY);
+        }
+        finally
+        {
+            Reference.reachabilityFence(this);
+        }
     }
 
     /**
@@ -188,7 +304,7 @@ public final class SeaPlanner
      */
     public SeaPlanner forProfile(BoatProfile profile)
     {
-        return requireNonNull(profile, "profile").equals(this.profile) ? this : new SeaPlanner(sea, graph, rule, profile, racing, bounds, lane, fetid, keptLine, seaLinesSearched);
+        return requireNonNull(profile, "profile").equals(this.profile) ? this : new SeaPlanner(sea, graph, rule, profile, racing, bounds, lane, fetid, keptLine, seaLinesSearched, nativeBacked() ? deriveNative(profile, null, null, null) : 0);
     }
 
     /**
@@ -198,7 +314,7 @@ public final class SeaPlanner
      */
     public SeaPlanner forTrial(SeaArea bounds)
     {
-        return racing && requireNonNull(bounds, "bounds").equals(this.bounds) ? this : new SeaPlanner(sea, graph, rule, profile, true, requireNonNull(bounds, "bounds"), lane, fetid, keptLine, seaLinesSearched);
+        return racing && requireNonNull(bounds, "bounds").equals(this.bounds) ? this : new SeaPlanner(sea, graph, rule, profile, true, requireNonNull(bounds, "bounds"), lane, fetid, keptLine, seaLinesSearched, nativeBacked() ? deriveNative(null, bounds, null, null) : 0);
     }
 
     /**
@@ -208,7 +324,7 @@ public final class SeaPlanner
      */
     public SeaPlanner withFetid(FetidWaters pools)
     {
-        return requireNonNull(pools, "pools") == fetid ? this : new SeaPlanner(sea, graph, rule, profile, racing, bounds, lane, pools, keptLine, seaLinesSearched);
+        return requireNonNull(pools, "pools") == fetid ? this : new SeaPlanner(sea, graph, rule, profile, racing, bounds, lane, pools, keptLine, seaLinesSearched, nativeBacked() ? deriveNative(null, null, null, pools.flatTiles()) : 0);
     }
 
     /**
@@ -223,7 +339,7 @@ public final class SeaPlanner
         {
             keys.add(tileKey(tile.getX(), tile.getY()));
         }
-        return keys.equals(lane) ? this : new SeaPlanner(sea, graph, rule, profile, racing, bounds, keys, fetid, keptLine, seaLinesSearched);
+        return keys.equals(lane) ? this : new SeaPlanner(sea, graph, rule, profile, racing, bounds, keys, fetid, keptLine, seaLinesSearched, nativeBacked() ? deriveNative(null, null, flatLane(tiles), null) : 0);
     }
 
     /**
@@ -719,6 +835,17 @@ public final class SeaPlanner
      */
     int seaLinesSearched()
     {
+        if (nativeBacked())
+        {
+            try
+            {
+                return NativeSeaPlanner.seaLinesSearched(nativeHandle);
+            }
+            finally
+            {
+                Reference.reachabilityFence(this);
+            }
+        }
         return seaLinesSearched.get();
     }
 
@@ -851,6 +978,10 @@ public final class SeaPlanner
         if (obstacles.isEmpty())
         {
             return true;
+        }
+        if (NativeBridge.use("sea-planner"))
+        {
+            return NativeSeaPlanner.clearOf(hull.halfAcross(), hull.halfAlong(), flatPoses(poses), from, flatTiles(obstacles.always()), flatByTick(obstacles.byTick()));
         }
         Barriers barriers = new Barriers(obstacles, hull, hull.tiles(poses.get(from)));
         for (int index = from + 1; index < poses.size(); index++)
@@ -1053,6 +1184,10 @@ public final class SeaPlanner
         requireNonNull(hull, "hull");
         requireNonNull(avoided, "avoided");
         requireNonNull(avoidedTiles, "avoidedTiles");
+        if (nativeBacked())
+        {
+            return planNative(start, speed, mode, holdTicks, gust, rapids, rapidsBoost, entering, fouling, objectives, stop, hull, avoided, avoidedTiles, obstacles, anytime, goal);
+        }
         if (holdTicks < 0 || entering < 0)
         {
             throw new IllegalArgumentException("holdTicks and entering cannot be negative, were " + holdTicks + " and " + entering);
@@ -1116,6 +1251,162 @@ public final class SeaPlanner
         }
         SeaRoute.Stats stats = search.stats(millisSince(started));
         return way == null ? SeaRoute.none(goal, stats) : new SeaRoute(way.poses(), way.throttles(), way.speeds(), goal, stats);
+    }
+
+    /**
+     * Plans with the native planner: the same plan, the arguments crossing as arrays, once
+     * @return the route, or an empty route when none was found
+     */
+    private SeaRoute planNative(BoatPose start, int speed, int mode, int holdTicks, Gust gust, Rapids rapids, RapidsBoost rapidsBoost, int entering, BoatKinematics.Fouling fouling, List<Objective> objectives, boolean stop, BoatHull hull, Set<WaterFamily> avoided, Set<WorldPoint> avoidedTiles, Obstacles obstacles, boolean anytime, WorldPoint goal)
+    {
+        int[] flatObjectives = flatObjectives(objectives);
+        int avoidedMask = avoidedMask(avoided);
+        int[] flatAvoidedTiles = flatTiles(avoidedTiles);
+        int[] flatAlways = flatTiles(obstacles.always());
+        int[] flatByTick = flatByTick(obstacles.byTick());
+        long started = System.nanoTime();
+        Object[] planned;
+        try
+        {
+            planned = NativeSeaPlanner.planAhead(nativeHandle, start.fineX(), start.fineY(), start.angle(), speed, mode, holdTicks, gust.from(), gust.moves(), gust.immune(), rapids.flatPatches(), rapidsBoost.stacks(), rapidsBoost.clock(), entering, fouling.moves(), fouling.contact() ? 1 : 0, flatObjectives, stop, hull.halfAcross(), hull.halfAlong(), avoidedMask, flatAvoidedTiles, flatAlways, flatByTick, anytime);
+        }
+        finally
+        {
+            Reference.reachabilityFence(this);
+        }
+        int[] poseTriples = (int[]) planned[0];
+        int[] throttles = (int[]) planned[1];
+        int[] planSpeeds = (int[]) planned[2];
+        int[] rest = (int[]) planned[3];
+        SeaRoute.Stats stats = new SeaRoute.Stats(millisSince(started), rest[0], rest[1], rest[2], rest[3], rest[4], rest[5], rest[6], rest[7]);
+        if (poseTriples.length == 0)
+        {
+            return SeaRoute.none(goal, stats);
+        }
+        int count = poseTriples.length / POSE_INTS;
+        List<BoatPose> poses = new ArrayList<>(count);
+        List<Integer> throttleList = new ArrayList<>(count);
+        List<Integer> speedList = new ArrayList<>(count);
+        for (int i = 0; i < count; i++)
+        {
+            poses.add(new BoatPose(poseTriples[i * POSE_INTS], poseTriples[i * POSE_INTS + 1], poseTriples[i * POSE_INTS + 2]));
+            throttleList.add(throttles[i]);
+            speedList.add(planSpeeds[i]);
+        }
+        return new SeaRoute(poses, throttleList, speedList, goal, stats);
+    }
+
+    /**
+     * Gets the water families to keep out of as the native planner takes them, a bit for the number of each family from 1
+     * @param avoided the families
+     * @return the mask
+     */
+    private static int avoidedMask(Set<WaterFamily> avoided)
+    {
+        int mask = 0;
+        for (WaterFamily family : avoided)
+        {
+            int number = family.number();
+            if (number >= 1 && number <= WaterFamily.INLAND.number())
+            {
+                mask |= 1 << (number - 1);
+            }
+        }
+        return mask;
+    }
+
+    private static int[] flatObjectives(List<Objective> objectives)
+    {
+        int[] flat = new int[objectives.size() * OBJECTIVE_INTS];
+        int at = 0;
+        for (Objective objective : objectives)
+        {
+            WorldPoint tile = objective.tile();
+            flat[at++] = tile.getX();
+            flat[at++] = tile.getY();
+            flat[at++] = tile.getPlane();
+            flat[at++] = objective.reach();
+            flat[at++] = objective.byHull() ? 1 : 0;
+            flat[at++] = objective.swept() ? 1 : 0;
+        }
+        return flat;
+    }
+
+    /**
+     * Flattens tiles to an x, a y and a plane each
+     */
+    private static int[] flatTiles(Collection<WorldPoint> tiles)
+    {
+        if (tiles.isEmpty())
+        {
+            return NO_INTS;
+        }
+        int[] flat = new int[tiles.size() * TILE_INTS];
+        int at = 0;
+        for (WorldPoint tile : tiles)
+        {
+            flat[at++] = tile.getX();
+            flat[at++] = tile.getY();
+            flat[at++] = tile.getPlane();
+        }
+        return flat;
+    }
+
+    /**
+     * Flattens the tiles of each tick to the tile count and then its tiles
+     */
+    private static int[] flatByTick(List<Set<WorldPoint>> byTick)
+    {
+        if (byTick.isEmpty())
+        {
+            return NO_INTS;
+        }
+        int ints = 0;
+        for (Set<WorldPoint> tick : byTick)
+        {
+            ints += 1 + tick.size() * TILE_INTS;
+        }
+        int[] flat = new int[ints];
+        int at = 0;
+        for (Set<WorldPoint> tick : byTick)
+        {
+            flat[at++] = tick.size();
+            for (WorldPoint tile : tick)
+            {
+                flat[at++] = tile.getX();
+                flat[at++] = tile.getY();
+                flat[at++] = tile.getPlane();
+            }
+        }
+        return flat;
+    }
+
+    private static int[] flatPoses(List<BoatPose> poses)
+    {
+        int[] flat = new int[poses.size() * POSE_INTS];
+        int at = 0;
+        for (BoatPose pose : poses)
+        {
+            flat[at++] = pose.fineX();
+            flat[at++] = pose.fineY();
+            flat[at++] = pose.angle();
+        }
+        return flat;
+    }
+
+    /**
+     * Flattens the tiles of a lane to an x and a y each
+     */
+    private static int[] flatLane(Set<WorldPoint> tiles)
+    {
+        int[] flat = new int[tiles.size() * 2];
+        int at = 0;
+        for (WorldPoint tile : tiles)
+        {
+            flat[at++] = tile.getX();
+            flat[at++] = tile.getY();
+        }
+        return flat;
     }
 
     /**

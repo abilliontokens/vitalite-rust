@@ -16,6 +16,7 @@ use jni::sys::{jint, jlong, jobjectArray};
 use jni::{Env, EnvUnowned, NativeMethod, jni_str};
 use sea_map_rs::port::{Dock, JavaError, SeaMap, Tile};
 use std::ffi::c_void;
+use std::sync::Arc;
 
 const CLASS_NAME: &str = "com/tonic/nativebridge/NativeSea";
 
@@ -25,6 +26,12 @@ const NO_TILE: [i32; 3] = [-1, -1, 0];
 
 /// The loaded sea maps.
 static MAPS: HandleRegistry<SeaMap> = HandleRegistry::new();
+
+/// The open map of a handle, for a planner that plans over it; `None` for a handle that is not open. The `Arc` keeps the
+/// map alive for as long as the planner holds it, whatever becomes of the handle.
+pub(crate) fn get_map(handle: jlong) -> Option<Arc<SeaMap>> {
+    MAPS.get(handle)
+}
 
 pub fn register(env: &mut Env<'_>) -> Result<(), RegistrationError> {
     let class = env

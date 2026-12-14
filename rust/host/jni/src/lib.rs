@@ -9,6 +9,7 @@ pub mod registry;
 mod scene_reach;
 mod sea_graph;
 mod sea_map;
+mod sea_planner;
 mod shared_map;
 mod totp;
 pub mod transfer;
@@ -61,6 +62,7 @@ pub fn register_all(env: &mut jni::Env<'_>) -> Result<(), RegistrationError> {
     sea_map::register(env)?;
     sea_graph::register(env)?;
     rapids::register(env)?;
+    sea_planner::register(env)?;
     mouse_packet::register(env)?;
     packet_map::register(env)?;
     Ok(())

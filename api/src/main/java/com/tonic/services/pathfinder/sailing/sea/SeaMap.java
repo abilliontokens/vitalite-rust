@@ -134,6 +134,15 @@ public final class SeaMap implements SeaView
     }
 
     /**
+     * Gets the native map this one answers from, for the planner and the hulls that work over it
+     * @return the handle, 0 when the map is read by Java
+     */
+    long nativeHandle()
+    {
+        return handle;
+    }
+
+    /**
      * Finds the newest revision at or below the given one that a bundled sea map exists for
      * @param revision Game revision
      * @return the revision found, or -1

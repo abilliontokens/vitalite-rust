@@ -97,6 +97,15 @@ public final class SeaGraph
     }
 
     /**
+     * Gets the native web this one answers from, for the planner that works over it
+     * @return the handle, 0 when the web is read by Java
+     */
+    long nativeHandle()
+    {
+        return handle;
+    }
+
+    /**
      * Reads the web bundled with the api
      * @return the web
      */

@@ -19,8 +19,15 @@ public final class Rapids
     private static final int STACK_BITS = 2;
     private static final int STACK_MASK = (1 << STACK_BITS) - 1;
     private static final int MOST_ENTRY_STACKS = STACK_MASK;
+    private static final int PATCH_INTS = 5;
 
     private final Long2IntOpenHashMap tiles = new Long2IntOpenHashMap();
+
+    /**
+     * The patches as the native planner takes them, five ints a patch (x, y, size x, size y, stacks) in order, built with
+     * the rapids so that a plan flattens nothing
+     */
+    private final int[] flatPatches;
 
     /**
      * A patch of rapids
@@ -103,9 +110,16 @@ public final class Rapids
     {
         Objects.requireNonNull(patches, "patches");
         tiles.defaultReturnValue(NOT_ON);
+        int[] flat = new int[patches.size() * PATCH_INTS];
         for (int index = 0; index < patches.size(); index++)
         {
             Patch patch = Objects.requireNonNull(patches.get(index), "patch");
+            int at = index * PATCH_INTS;
+            flat[at] = patch.x();
+            flat[at + 1] = patch.y();
+            flat[at + 2] = patch.sizeX();
+            flat[at + 3] = patch.sizeY();
+            flat[at + 4] = patch.stacks();
             for (int dx = 0; dx < patch.sizeX(); dx++)
             {
                 for (int dy = 0; dy < patch.sizeY(); dy++)
@@ -114,6 +128,17 @@ public final class Rapids
                 }
             }
         }
+        this.flatPatches = flat;
+    }
+
+    /**
+     * Gets the patches as the native planner takes them: five ints a patch (x, y, size x, size y, stacks), in order. The
+     * array is shared by every plan made with these rapids and is never written
+     * @return the flat patches, empty when there are no rapids
+     */
+    int[] flatPatches()
+    {
+        return flatPatches;
     }
 
     /**

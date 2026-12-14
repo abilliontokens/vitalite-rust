@@ -3,6 +3,7 @@ package com.tonic.services.pathfinder.sailing.sea;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.runelite.api.coords.WorldPoint;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 
@@ -32,16 +33,39 @@ public final class FetidWaters
 
     private final LongOpenHashSet tiles = new LongOpenHashSet();
 
+    /**
+     * The pools' tiles as the native planner takes them, an x and a y each, built with the pools so that a plan flattens
+     * nothing
+     */
+    private final int[] flatTiles;
+
     public FetidWaters(Collection<WorldPoint> tiles)
     {
         if (tiles == null)
         {
             throw new IllegalArgumentException("tiles cannot be null");
         }
+        int[] flat = new int[tiles.size() * 2];
+        int count = 0;
         for (WorldPoint tile : tiles)
         {
-            this.tiles.add(key(tile.getX(), tile.getY()));
+            if (this.tiles.add(key(tile.getX(), tile.getY())))
+            {
+                flat[count++] = tile.getX();
+                flat[count++] = tile.getY();
+            }
         }
+        this.flatTiles = count == flat.length ? flat : Arrays.copyOf(flat, count);
+    }
+
+    /**
+     * Gets the pools' tiles as the native planner takes them: an x and a y for each tile, each once. The array is shared
+     * by every plan made with these pools and is never written
+     * @return the flat tiles, empty when there are no pools
+     */
+    int[] flatTiles()
+    {
+        return flatTiles;
     }
 
     /**

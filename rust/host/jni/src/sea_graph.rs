@@ -22,6 +22,7 @@ use jni::sys::{jboolean, jint, jintArray, jlong};
 use jni::{Env, EnvUnowned, NativeMethod, jni_str};
 use sea_graph_rs::port::{JavaError, SeaGraph};
 use std::ffi::c_void;
+use std::sync::Arc;
 
 const CLASS_NAME: &str = "com/tonic/nativebridge/NativeSeaGraph";
 
@@ -30,6 +31,12 @@ const NO_NODE: jint = -1;
 
 /// The loaded webs.
 static GRAPHS: HandleRegistry<SeaGraph> = HandleRegistry::new();
+
+/// The open web of a handle, for a planner that plans over it; `None` for a handle that is not open. The `Arc` keeps the
+/// web alive for as long as the planner holds it, whatever becomes of the handle.
+pub(crate) fn get_graph(handle: jlong) -> Option<Arc<SeaGraph>> {
+    GRAPHS.get(handle)
+}
 
 pub fn register(env: &mut Env<'_>) -> Result<(), RegistrationError> {
     let class = env
