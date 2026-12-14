@@ -8,12 +8,13 @@
 //! request timeouts. The login scenario runs `JagexLogin`'s own loopback algorithm against a scripted
 //! browser.
 //!
-//! Where it differs from Java, nothing recorded can see it: the refusal text of a failed connect is
-//! the JDK's platform string (recorded cases never connect to nothing), a response whose
-//! `Content-Length` lies is read as the header says, and a `Location` header holding non-ASCII
-//! text is reported with the JDK's `\uXXXX` escapes of the actual characters, where the original
-//! shows the U+FFxx forms its ISO-8859-1 decode produces. A recorded Java `null` String argument
-//! reaches the port as an empty string (the typed JNI wrapper answers null before the port runs).
+//! Where it differs from Java, nothing recorded can see it: the texts of a failed connect and of
+//! a failed name lookup are the ones JDK 11 gives on Windows (the recorded cases), a response
+//! whose `Content-Type` names a character set other than UTF-8, ISO-8859-1 or US-ASCII is read
+//! as UTF-8, JSON nested deeper than 512 levels is malformed where Java overflows its stack, and
+//! a response whose `Content-Length` lies is read as the header says. A recorded Java `null`
+//! String argument reaches the port as an empty string (the typed JNI wrapper answers null
+//! before the port runs).
 
 #![forbid(unsafe_code)]
 
@@ -60,8 +61,8 @@ const CHALLENGE_MARKERS: [&str; 2] = [
 /// `JagexAuthClient.TIMEOUT`: the connect and the request timeout.
 const TIMEOUT: Duration = Duration::from_secs(10);
 
-/// NORMAL redirects stop at this many, as `Redirect.NORMAL` does.
-const MAX_REDIRECTS: usize = 5;
+/// Follows after the first request: JDK 11 follows at most four redirects (five requests).
+const MAX_REDIRECTS: usize = 4;
 
 const SESSIONS_PATH: &str = "game-session/v1/sessions";
 const ACCOUNTS_PATH: &str = "game-session/v1/accounts";
@@ -188,7 +189,12 @@ struct Object {
 
 impl Object {
     fn get(&self, name: &str) -> Option<&Json> {
-        self.members.iter().find(|(k, _)| k == name).map(|(_, v)| v)
+        // `JsonObject` replaces on put: a duplicated key reads back its last value.
+        self.members
+            .iter()
+            .rev()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v)
     }
 }
 
@@ -197,39 +203,59 @@ impl Json {
         matches!(self, Json::Prim(_))
     }
 
-    /// `JsonElement.getAsLong`: a number's text as a long, `UnsupportedOperationException`
-    /// for null, an array or an object.
+    /// `JsonElement.getAsLong`: a number's text through `LazilyParsedNumber` (BigDecimal
+    /// truncation, low 64 bits), any other primitive's text parsed as a long.
     fn as_long(&self) -> Result<i64, JavaError> {
         match self {
-            Json::Prim(Primitive::Number(n)) => n.parse().map_err(|_| {
-                JavaError::new(
-                    "java.lang.NumberFormatException",
-                    format!("For input string: \"{n}\""),
-                )
-            }),
+            Json::Prim(Primitive::Number(n)) => lazily_long(n).ok_or_else(|| number_format(n)),
+            Json::Prim(other) => {
+                let text = other_text(other);
+                text.parse::<i64>().map_err(|_| number_format(&text))
+            }
             Json::Null => Err(JavaError::new(
                 "java.lang.UnsupportedOperationException",
                 "JsonNull",
             )),
-            Json::Array(_) => Err(JavaError::new(
-                "java.lang.UnsupportedOperationException",
-                "JsonArray",
-            )),
+            Json::Array(items) => match items.as_slice() {
+                [only] => only.as_long(),
+                _ => Err(JavaError::bare("java.lang.IllegalStateException")),
+            },
             Json::Object(_) => Err(JavaError::new(
                 "java.lang.UnsupportedOperationException",
                 "JsonObject",
             )),
-            Json::Prim(other) => other_text(other).parse().map_err(|_| {
-                JavaError::new(
-                    "java.lang.NumberFormatException",
-                    "For input string".to_string(),
-                )
-            }),
+        }
+    }
+
+    /// `JsonElement.getAsInt`: as `getAsLong` but low 32 bits, and a string must fit an int.
+    fn as_int(&self) -> Result<i64, JavaError> {
+        match self {
+            Json::Prim(Primitive::Number(n)) => lazily_long(n)
+                .map(|v| i64::from(v as i32))
+                .ok_or_else(|| number_format(n)),
+            Json::Prim(other) => {
+                let text = other_text(other);
+                text.parse::<i32>()
+                    .map(i64::from)
+                    .map_err(|_| number_format(&text))
+            }
+            Json::Null => Err(JavaError::new(
+                "java.lang.UnsupportedOperationException",
+                "JsonNull",
+            )),
+            Json::Array(items) => match items.as_slice() {
+                [only] => only.as_int(),
+                _ => Err(JavaError::bare("java.lang.IllegalStateException")),
+            },
+            Json::Object(_) => Err(JavaError::new(
+                "java.lang.UnsupportedOperationException",
+                "JsonObject",
+            )),
         }
     }
 
     /// `JsonElement.getAsBoolean`: a boolean's value, `Boolean.parseBoolean` of any other
-    /// primitive's text, and an `UnsupportedOperationException` for null, an array or an object.
+    /// primitive's text, and an `UnsupportedOperationException` for null or an object.
     fn as_boolean(&self) -> Result<bool, JavaError> {
         match self {
             Json::Prim(Primitive::Bool(b)) => Ok(*b),
@@ -238,10 +264,10 @@ impl Json {
                 "java.lang.UnsupportedOperationException",
                 "JsonNull",
             )),
-            Json::Array(_) => Err(JavaError::new(
-                "java.lang.UnsupportedOperationException",
-                "JsonArray",
-            )),
+            Json::Array(items) => match items.as_slice() {
+                [only] => only.as_boolean(),
+                _ => Err(JavaError::bare("java.lang.IllegalStateException")),
+            },
             Json::Object(_) => Err(JavaError::new(
                 "java.lang.UnsupportedOperationException",
                 "JsonObject",
@@ -256,34 +282,20 @@ impl Json {
         }
     }
 
-    /// `JsonElement.getAsString`: a primitive's text, `"true"`/`"false"` for a boolean, the literal
-    /// for a number; anything else throws `UnsupportedOperationException` naming its kind.
+    /// `JsonElement.getAsString`: a primitive's text verbatim (a number keeps its literal
+    /// text, valid Java number or not); an array delegates at size 1 and throws otherwise.
     fn as_string(&self) -> Result<String, JavaError> {
         match self {
             Json::Prim(Primitive::Str(s)) => Ok(s.clone()),
             Json::Prim(Primitive::Bool(b)) => Ok(b.to_string()),
-            Json::Prim(Primitive::Number(n)) => {
-                if is_java_number(n) {
-                    Ok(n.clone())
-                } else {
-                    Err(JavaError::new(
-                        "java.lang.NumberFormatException",
-                        format!("For input string: \"{n}\""),
-                    ))
-                }
-            }
+            Json::Prim(Primitive::Number(n)) => Ok(n.clone()),
             Json::Null => Err(JavaError::new(
                 "java.lang.UnsupportedOperationException",
                 "JsonNull",
             )),
-            // Gson's JsonArray.getAsString: an array of exactly one element is that element's
-            // text; any other size is an IllegalStateException.
             Json::Array(items) => match items.as_slice() {
                 [only] => only.as_string(),
-                _ => Err(JavaError::new(
-                    "java.lang.IllegalStateException",
-                    format!("Array must have size 1, but has size {}", items.len()),
-                )),
+                _ => Err(JavaError::bare("java.lang.IllegalStateException")),
             },
             Json::Object(_) => Err(JavaError::new(
                 "java.lang.UnsupportedOperationException",
@@ -293,35 +305,68 @@ impl Json {
     }
 }
 
-/// Whether Gson's `LazilyParsedNumber` can read the literal as a Java number: `Integer.parseInt`,
-/// else `Long.parseLong`, else `Double.parseDouble` (which accepts `NaN`, infinities and hex
-/// floats but not a bare `0x` integer). A literal none accepts throws from `getAsString`.
-fn is_java_number(text: &str) -> bool {
-    if text.parse::<i32>().is_ok() || text.parse::<i64>().is_ok() || text.parse::<f64>().is_ok() {
-        return true;
+fn number_format(text: &str) -> JavaError {
+    JavaError::new(
+        "java.lang.NumberFormatException",
+        format!("For input string: \"{text}\""),
+    )
+}
+
+/// `LazilyParsedNumber.longValue()`: `Long.parseLong`, else `new BigDecimal(text).longValue()`
+/// (the fraction truncates toward zero first, then the low 64 bits are kept).
+fn lazily_long(text: &str) -> Option<i64> {
+    if let Ok(value) = text.parse::<i64>() {
+        return Some(value);
     }
-    let lower = text.to_ascii_lowercase();
-    if let Some(hex) = lower
-        .strip_prefix("0x")
-        .or_else(|| lower.strip_prefix("-0x"))
+    let bytes = text.as_bytes();
+    let (negative, rest) = match bytes.first() {
+        Some(b'-') => (true, &bytes[1..]),
+        Some(b'+') => (false, &bytes[1..]),
+        _ => (false, bytes),
+    };
+    let split = rest.iter().position(|&b| b == b'e' || b == b'E');
+    let mantissa = match split {
+        Some(at) => &rest[..at],
+        None => rest,
+    };
+    let exponent: i64 = match split {
+        Some(at) => std::str::from_utf8(&rest[at + 1..]).ok()?.parse().ok()?,
+        None => 0,
+    };
+    let (int_part, frac_part) = match mantissa.iter().position(|&b| b == b'.') {
+        Some(at) => (&mantissa[..at], &mantissa[at + 1..]),
+        None => (mantissa, &[][..]),
+    };
+    if (int_part.is_empty() && frac_part.is_empty())
+        || !int_part.iter().all(|b| b.is_ascii_digit())
+        || !frac_part.iter().all(|b| b.is_ascii_digit())
     {
-        let (mantissa, exponent) = match hex.split_once('p') {
-            Some((m, e)) => (m, Some(e)),
-            None => (hex, None),
-        };
-        let mantissa = mantissa.strip_suffix('.').unwrap_or(mantissa);
-        let digits_ok = !mantissa.is_empty()
-            && mantissa.split_once('.').is_none_or(|(a, b)| {
-                a.chars().all(|c| c.is_ascii_hexdigit()) && b.chars().all(|c| c.is_ascii_hexdigit())
-            })
-            && mantissa.chars().all(|c| c.is_ascii_hexdigit() || c == '.');
-        let exponent_ok = exponent.is_none_or(|e| {
-            let e = e.strip_prefix(['+', '-']).unwrap_or(e);
-            !e.is_empty() && e.chars().all(|c| c.is_ascii_digit())
-        });
-        return digits_ok && exponent_ok;
+        return None;
     }
-    false
+    let mut digits = Vec::with_capacity(int_part.len() + frac_part.len());
+    digits.extend_from_slice(int_part);
+    digits.extend_from_slice(frac_part);
+    let shift = exponent - frac_part.len() as i64;
+    let mut acc: u64 = 0;
+    if shift >= 0 {
+        for &d in &digits {
+            acc = acc.wrapping_mul(10).wrapping_add(u64::from(d - b'0'));
+        }
+        // 10^64 is 0 mod 2^64, so capping the loop at 64 multiplies is exact.
+        for _ in 0..shift.min(64) {
+            acc = acc.wrapping_mul(10);
+        }
+    } else {
+        let keep = (digits.len() as i64 + shift).max(0) as usize;
+        for &d in &digits[..keep] {
+            acc = acc.wrapping_mul(10).wrapping_add(u64::from(d - b'0'));
+        }
+    }
+    Some(if negative {
+        (acc as i64).wrapping_neg()
+    } else {
+        acc as i64
+    })
 }
 
 /// Gson's lenient reader (`JsonReader`, lenient): single quotes, unquoted names and strings,
@@ -330,6 +375,7 @@ fn gson_parse(text: &str) -> Result<Json, ()> {
     let mut reader = GsonReader {
         chars: text.chars().collect(),
         at: 0,
+        depth: 0,
     };
     reader.skip_ws_and_comments();
     if reader.at == reader.chars.len() {
@@ -349,6 +395,7 @@ fn gson_parse(text: &str) -> Result<Json, ()> {
 struct GsonReader {
     chars: Vec<char>,
     at: usize,
+    depth: u32,
 }
 
 impl GsonReader {
@@ -398,12 +445,34 @@ impl GsonReader {
     }
 
     fn value(&mut self) -> Result<Json, ()> {
+        if self.depth > 512 {
+            // Java surfaces a StackOverflowError; the port's callers fold a parse failure
+            // into their malformed-input shape instead of aborting the process.
+            return Err(());
+        }
         self.skip_ws_and_comments();
         match self.peek() {
-            Some('{') => self.object(),
-            Some('[') => self.array(),
+            Some('{') => {
+                self.depth += 1;
+                let parsed = self.object();
+                self.depth -= 1;
+                parsed
+            }
+            Some('[') => {
+                self.depth += 1;
+                let parsed = self.array();
+                self.depth -= 1;
+                parsed
+            }
             Some('"') | Some('\'') => self.string().map(|s| Json::Prim(Primitive::Str(s))),
-            Some(c) if c == '-' || c.is_ascii_digit() || c == '+' || c == '.' => self.number(),
+            Some(c) if c.is_ascii_digit() || c == '-' || c == '+' || c == '.' => {
+                let text = self.literal_token();
+                if text.is_empty() {
+                    Err(())
+                } else {
+                    Ok(Json::Prim(Primitive::Number(text)))
+                }
+            }
             Some(c) if c.is_alphabetic() || c == '_' || c == '$' => self.literal(),
             _ => Err(()),
         }
@@ -425,15 +494,22 @@ impl GsonReader {
                 None => return Err(()),
             };
             self.skip_ws_and_comments();
-            if self.take() != Some(':') {
-                return Err(());
+            // Lenient mode accepts `=` (and `=>`) as well as `:` before the value.
+            match self.take() {
+                Some(':') | Some('=') => {
+                    if self.peek() == Some('>') {
+                        self.at += 1;
+                    }
+                }
+                _ => return Err(()),
             }
             let value = self.value()?;
             members.push((name, value));
             self.skip_ws_and_comments();
             match self.take() {
-                // Gson's reader accepts a trailing comma in an array but not in an object.
-                Some(',') => continue,
+                // Gson's reader accepts a trailing comma in an array but not in an object;
+                // lenient mode also accepts `;` between members.
+                Some(',') | Some(';') => continue,
                 Some('}') => return Ok(Json::Object(Object { members })),
                 _ => return Err(()),
             }
@@ -469,14 +545,7 @@ impl GsonReader {
     fn unquoted_name(&mut self) -> String {
         let mut out = String::new();
         while let Some(c) = self.peek() {
-            if c.is_whitespace()
-                || c == ':'
-                || c == '{'
-                || c == '}'
-                || c == '['
-                || c == ']'
-                || c == ','
-            {
+            if Self::at_literal_stop(c) {
                 break;
             }
             out.push(c);
@@ -506,12 +575,29 @@ impl GsonReader {
                 'r' => out.push('\r'),
                 't' => out.push('\t'),
                 'u' => {
-                    let mut unit: u32 = 0;
-                    for _ in 0..4 {
-                        let h = self.take().ok_or(())?;
-                        unit = unit * 16 + h.to_digit(16).ok_or(())?;
+                    // Consecutive `\uXXXX` escapes are UTF-16 code units: a high+low pair is one
+                    // scalar; an unpaired unit has no Rust char and reads back as U+FFFD.
+                    let mut units = vec![self.hex4()?];
+                    while self.peek() == Some('\\') && self.chars.get(self.at + 1) == Some(&'u') {
+                        self.at += 2;
+                        units.push(self.hex4()?);
                     }
-                    out.push(char::from_u32(unit).unwrap_or('\u{fffd}'));
+                    let mut i = 0;
+                    while i < units.len() {
+                        let unit = units[i];
+                        if (0xD800..0xDC00).contains(&unit)
+                            && i + 1 < units.len()
+                            && (0xDC00..0xE000).contains(&units[i + 1])
+                        {
+                            let scalar =
+                                0x10000 + ((unit - 0xD800) << 10) + (units[i + 1] - 0xDC00);
+                            out.push(char::from_u32(scalar).unwrap_or('\u{fffd}'));
+                            i += 2;
+                        } else {
+                            out.push(char::from_u32(unit).unwrap_or('\u{fffd}'));
+                            i += 1;
+                        }
+                    }
                 }
                 '\n' => {}
                 other => out.push(other),
@@ -519,37 +605,43 @@ impl GsonReader {
         }
     }
 
-    fn number(&mut self) -> Result<Json, ()> {
+    fn hex4(&mut self) -> Result<u32, ()> {
+        let mut unit: u32 = 0;
+        for _ in 0..4 {
+            let h = self.take().ok_or(())?;
+            unit = unit * 16 + h.to_digit(16).ok_or(())?;
+        }
+        Ok(unit)
+    }
+
+    /// One lenient literal token: everything up to a Gson `isLiteral` stop character.
+    fn literal_token(&mut self) -> String {
         let mut text = String::new();
         while let Some(c) = self.peek() {
-            if c.is_ascii_digit() || matches!(c, '-' | '+' | '.' | 'e' | 'E') {
-                text.push(c);
-                self.at += 1;
-            } else {
+            if Self::at_literal_stop(c) {
                 break;
             }
+            text.push(c);
+            self.at += 1;
         }
-        if text.is_empty() {
-            return Err(());
-        }
-        Ok(Json::Prim(Primitive::Number(text)))
+        text
+    }
+
+    fn at_literal_stop(c: char) -> bool {
+        c <= ' '
+            || matches!(
+                c,
+                ',' | ':' | '[' | ']' | '{' | '}' | '\'' | '"' | '/' | '\\' | '=' | ';'
+            )
     }
 
     fn literal(&mut self) -> Result<Json, ()> {
-        let mut word = String::new();
-        while let Some(c) = self.peek() {
-            if c.is_alphanumeric() || c == '_' || c == '-' {
-                word.push(c);
-                self.at += 1;
-            } else {
-                break;
-            }
-        }
+        let word = self.literal_token();
         match word.as_str() {
             "true" => Ok(Json::Prim(Primitive::Bool(true))),
             "false" => Ok(Json::Prim(Primitive::Bool(false))),
             "null" => Ok(Json::Null),
-            "NaN" | "Infinity" | "-Infinity" => Ok(Json::Prim(Primitive::Number(word))),
+            "NaN" | "Infinity" => Ok(Json::Prim(Primitive::Number(word))),
             // Lenient mode reads any other bare word as a string, as Gson's JsonReader does.
             _ if !word.is_empty() => Ok(Json::Prim(Primitive::Str(word))),
             _ => Err(()),
@@ -631,11 +723,13 @@ fn write_json(value: &Json) -> String {
 
 // ───────────────────────────────── the scripted server ─────────────────────────────────
 
+#[derive(Clone)]
 struct Route {
     path: String,
     status: i64,
     headers: Vec<(String, String)>,
     body: Vec<u8>,
+    delay_ms: i64,
 }
 
 struct ScriptedServer {
@@ -667,54 +761,73 @@ fn script_object(script_json: &str) -> Option<Object> {
     value.as_object().cloned()
 }
 
-/// The script's routes and `refuse` flag, or `None` when the script is not a JSON object.
-fn read_script(script_json: &str) -> Option<(bool, Vec<Route>)> {
-    let root = script_object(script_json)?;
-    let refuse = root
-        .get("refuse")
-        .and_then(|v| match v {
-            Json::Prim(Primitive::Bool(b)) => Some(*b),
-            _ => None,
-        })
-        .unwrap_or(false);
+/// The script's routes and `refuse` flag, or `None` when the script is not a JSON object. Field
+/// reads are the seam's Gson accessor reads (`JagexAuthSeam.routes`): a read that throws there
+/// throws here, and the scenario reports it as a THROW.
+fn read_script(script_json: &str) -> Result<Option<(bool, Vec<Route>)>, JavaError> {
+    let Some(root) = script_object(script_json) else {
+        return Ok(None);
+    };
+    let refuse = matches!(root.get("refuse"), Some(Json::Prim(Primitive::Bool(true))));
     let mut routes = Vec::new();
     if let Some(Json::Array(items)) = root.get("routes") {
         for item in items {
             let Some(route) = item.as_object() else {
-                continue;
+                return Err(JavaError::new(
+                    "java.lang.IllegalStateException",
+                    format!("Not a JSON Object: {}", write_json(item)),
+                ));
             };
             let path = match route.get("path") {
-                Some(Json::Prim(Primitive::Str(s))) => s.clone(),
-                _ => "/".to_string(),
+                Some(value) => value.as_string()?,
+                None => "/".to_string(),
             };
             let status = match route.get("status") {
-                Some(Json::Prim(Primitive::Number(n))) => n.parse::<i64>().unwrap_or(200),
-                _ => 200,
+                Some(value) => value.as_int()?,
+                None => 200,
             };
-            let mut headers = Vec::new();
+            // The scripted server writes a status line: a status it could not write is an
+            // invalid script, refused before any request (as the seam's `routes` does).
+            if !(100..=999).contains(&status) {
+                return Err(JavaError::new(
+                    "java.lang.IllegalArgumentException",
+                    format!("route status out of range: {status}"),
+                ));
+            }
+            let delay_ms = match route.get("delayMs") {
+                Some(value) => value.as_long()?,
+                None => 0,
+            };
+            // The seam collects route headers in a case-sensitive `TreeMap`: sorted by key,
+            // a repeated key replaced.
+            let mut headers: Vec<(String, String)> = Vec::new();
             if let Some(Json::Object(h)) = route.get("headers") {
                 for (k, v) in &h.members {
-                    if let Json::Prim(p) = v {
-                        headers.push((k.clone(), primitive_text(p)));
+                    let text = v.as_string()?;
+                    match headers.iter_mut().find(|(existing, _)| existing == k) {
+                        Some(slot) => slot.1 = text,
+                        None => headers.push((k.clone(), text)),
                     }
                 }
+                headers.sort_by(|a, b| a.0.cmp(&b.0));
             }
-            let body = if let Some(Json::Prim(Primitive::Str(b64))) = route.get("bodyBase64") {
-                base64_decode(b64).unwrap_or_default()
-            } else if let Some(Json::Prim(Primitive::Str(text))) = route.get("body") {
-                text.clone().into_bytes()
-            } else {
-                Vec::new()
+            let body = match route.get("bodyBase64") {
+                Some(Json::Null) | None => match route.get("body") {
+                    Some(Json::Null) | None => Vec::new(),
+                    Some(value) => value.as_string()?.into_bytes(),
+                },
+                Some(value) => base64_decode_strict(&value.as_string()?)?,
             };
             routes.push(Route {
                 path,
                 status,
                 headers,
                 body,
+                delay_ms,
             });
         }
     }
-    Some((refuse, routes))
+    Ok(Some((refuse, routes)))
 }
 
 fn other_text(p: &Primitive) -> String {
@@ -725,32 +838,103 @@ fn other_text(p: &Primitive) -> String {
     }
 }
 
-fn primitive_text(p: &Primitive) -> String {
-    match p {
-        Primitive::Str(s) => s.clone(),
-        Primitive::Number(n) => n.clone(),
-        Primitive::Bool(b) => b.to_string(),
+/// `Base64.getDecoder().decode`: the basic alphabet, padding only closing the last group, no
+/// skipped whitespace; the decoder's own error texts.
+fn base64_decode_strict(text: &str) -> Result<Vec<u8>, JavaError> {
+    let iae = |message: String| JavaError::new("java.lang.IllegalArgumentException", message);
+    let illegal = |c: char| iae(format!("Illegal base64 character {:x}", c as u32));
+    let wrong_ending = || iae("Input byte array has wrong 4-byte ending unit".to_string());
+    let last_unit = || iae("Last unit does not have enough valid bits".to_string());
+    fn sextet(c: char) -> Option<u32> {
+        match c {
+            'A'..='Z' => Some(c as u32 - 'A' as u32),
+            'a'..='z' => Some(c as u32 - 'a' as u32 + 26),
+            '0'..='9' => Some(c as u32 - '0' as u32 + 52),
+            '+' => Some(62),
+            '/' => Some(63),
+            _ => None,
+        }
     }
-}
-
-fn base64_decode(text: &str) -> Option<Vec<u8>> {
-    const TABLE: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let chars: Vec<char> = text.chars().collect();
+    if chars.len() == 1 {
+        return Err(iae(
+            "Input byte[] should at least have 2 bytes for base64 bytes".to_string(),
+        ));
+    }
     let mut out = Vec::new();
-    let mut acc: u32 = 0;
-    let mut bits = 0;
-    for c in text.bytes() {
-        if c == b'=' || c == b'\n' || c == b'\r' {
-            continue;
+    let mut i = 0;
+    // Full 4-char groups, read in the JDK decoder's order: a pad in slot 0 is a wrong ending,
+    // in slot 1 a short last unit, in slot 2 it needs slot 3 padded too, in slot 3 it ends.
+    while chars.len() - i >= 4 {
+        let (a, b, c, d) = (chars[i], chars[i + 1], chars[i + 2], chars[i + 3]);
+        let s0 = match sextet(a) {
+            Some(v) => v,
+            None if a == '=' => return Err(wrong_ending()),
+            None => return Err(illegal(a)),
+        };
+        if b == '=' {
+            return Err(last_unit());
         }
-        let value = TABLE.iter().position(|&t| t == c)? as u32;
-        acc = (acc << 6) | value;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((acc >> bits) as u8);
+        let s1 = sextet(b).ok_or_else(|| illegal(b))?;
+        if c == '=' {
+            if d != '=' {
+                return Err(wrong_ending());
+            }
+            out.push(((s0 << 2) | (s1 >> 4)) as u8);
+            if i + 4 < chars.len() {
+                return Err(iae(format!(
+                    "Input byte array has incorrect ending byte at {}",
+                    i + 4
+                )));
+            }
+            return Ok(out);
         }
+        let s2 = sextet(c).ok_or_else(|| illegal(c))?;
+        if d == '=' {
+            out.push(((s0 << 2) | (s1 >> 4)) as u8);
+            out.push((((s1 & 0xF) << 4) | (s2 >> 2)) as u8);
+            if i + 4 < chars.len() {
+                return Err(iae(format!(
+                    "Input byte array has incorrect ending byte at {}",
+                    i + 4
+                )));
+            }
+            return Ok(out);
+        }
+        let s3 = sextet(d).ok_or_else(|| illegal(d))?;
+        out.push(((s0 << 2) | (s1 >> 4)) as u8);
+        out.push((((s1 & 0xF) << 4) | (s2 >> 2)) as u8);
+        out.push((((s2 & 0x3) << 6) | s3) as u8);
+        i += 4;
     }
-    Some(out)
+    // The leftover 1-3 chars follow the same slot rules.
+    let rest = &chars[i..];
+    if rest.is_empty() {
+        return Ok(out);
+    }
+    let s0 = match sextet(rest[0]) {
+        Some(v) => v,
+        None if rest[0] == '=' => return Err(wrong_ending()),
+        None => return Err(illegal(rest[0])),
+    };
+    if rest.len() == 1 {
+        return Err(last_unit());
+    }
+    if rest[1] == '=' {
+        return Err(last_unit());
+    }
+    let s1 = sextet(rest[1]).ok_or_else(|| illegal(rest[1]))?;
+    if rest.len() == 2 {
+        out.push(((s0 << 2) | (s1 >> 4)) as u8);
+        return Ok(out);
+    }
+    if rest[2] == '=' {
+        return Err(wrong_ending());
+    }
+    let s2 = sextet(rest[2]).ok_or_else(|| illegal(rest[2]))?;
+    out.push(((s0 << 2) | (s1 >> 4)) as u8);
+    out.push((((s1 & 0xF) << 4) | (s2 >> 2)) as u8);
+    Ok(out)
 }
 
 /// Starts the scripted server on a loopback port; with `refuse` the listener is closed at once so
@@ -793,19 +977,31 @@ fn serve_listener(
     let _ = listener.set_nonblocking(true);
     while !stop.load(Ordering::SeqCst) {
         match listener.accept() {
-            Ok((mut stream, _)) => {
-                let _ = stream.set_nodelay(true);
-                let _ = handle_connection(&mut stream, &base, &routes, &log);
-                // Closing with unread input would RST the client (Windows abort 10053); FIN first, then drain.
-                let _ = stream.shutdown(Shutdown::Write);
-                let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
-                let mut sink = [0u8; 1024];
-                loop {
-                    match stream.read(&mut sink) {
-                        Ok(0) | Err(_) => break,
-                        Ok(_) => continue,
-                    }
-                }
+            Ok((stream, _)) => {
+                // One thread per connection, as the seam server's cached pool serves them: a
+                // slow or failed handler never holds up the next request.
+                let base = base.clone();
+                let routes = routes.clone();
+                let log = std::sync::Arc::clone(&log);
+                let stop = std::sync::Arc::clone(&stop);
+                let _ = thread::Builder::new()
+                    .name("jagex-auth-conn".to_string())
+                    .spawn(move || {
+                        let mut stream = stream;
+                        let _ = stream.set_nodelay(true);
+                        let _ = stream.set_nonblocking(false);
+                        let _ = handle_connection(&mut stream, &base, &routes, &log, &stop);
+                        // Closing with unread input would RST the client (Windows abort 10053); FIN first, then drain.
+                        let _ = stream.shutdown(Shutdown::Write);
+                        let _ = stream.set_read_timeout(Some(Duration::from_millis(100)));
+                        let mut sink = [0u8; 1024];
+                        loop {
+                            match stream.read(&mut sink) {
+                                Ok(0) | Err(_) => break,
+                                Ok(_) => continue,
+                            }
+                        }
+                    });
             }
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
                 thread::sleep(Duration::from_millis(2))
@@ -820,6 +1016,7 @@ fn handle_connection(
     base: &str,
     routes: &[Route],
     log: &std::sync::Arc<Mutex<Vec<String>>>,
+    stop: &AtomicBool,
 ) -> io::Result<()> {
     let Some(request) = read_request(stream)? else {
         return Ok(());
@@ -840,7 +1037,18 @@ fn handle_connection(
         None => "null".to_string(),
     });
     record.push_str(",\"headers\":{");
-    for (i, (k, v)) in headers.iter().enumerate() {
+    // Duplicate header names join with "," into one member, as the seam's recording does.
+    let mut grouped: Vec<(String, String)> = Vec::new();
+    for (k, v) in &headers {
+        match grouped.last_mut() {
+            Some((name, joined)) if name == k => {
+                joined.push(',');
+                joined.push_str(v);
+            }
+            _ => grouped.push((k.clone(), v.clone())),
+        }
+    }
+    for (i, (k, v)) in grouped.iter().enumerate() {
         if i > 0 {
             record.push(',');
         }
@@ -858,21 +1066,38 @@ fn handle_connection(
     let Some(route) = matched else {
         return respond(stream, 404, &[], b"not found");
     };
+    // A delayed route answers after its pause. The seam server's handler thread sleeps through
+    // it; here the pause also ends when the scenario stops, so nothing lingers past the case.
+    if route.delay_ms > 0 {
+        let until = Instant::now().checked_add(Duration::from_millis(route.delay_ms as u64));
+        while !stop.load(Ordering::SeqCst) && until.is_none_or(|t| Instant::now() < t) {
+            thread::sleep(Duration::from_millis(25));
+        }
+    }
     let headers: Vec<(String, String)> = route
         .headers
         .iter()
         .map(|(k, v)| (k.clone(), v.replace("{BASE}", base)))
         .collect();
+    // A response header the JDK's ISO-8859-1 writer cannot encode kills the exchange with
+    // nothing sent; the client sees the connection close with no bytes.
+    if headers
+        .iter()
+        .any(|(k, v)| k.chars().chain(v.chars()).any(|c| (c as u32) > 0xFF))
+    {
+        return Ok(());
+    }
     let body = String::from_utf8_lossy(&route.body)
         .replace("{BASE}", base)
         .into_bytes();
     if body.is_empty() && (route.status == 204 || route.status == 304) {
         let reason = reason_phrase(route.status);
-        write!(stream, "HTTP/1.1 {} {reason}\r\n", route.status)?;
+        let mut head = format!("HTTP/1.1 {} {reason}\r\n", route.status);
         for (k, v) in &headers {
-            write!(stream, "{k}: {v}\r\n")?;
+            head.push_str(&format!("{k}: {v}\r\n"));
         }
-        stream.write_all(b"\r\n")?;
+        head.push_str("\r\n");
+        stream.write_all(&latin1_bytes(&head))?;
         return stream.flush();
     }
     respond(stream, route.status, &headers, &body)
@@ -885,11 +1110,12 @@ fn respond(
     body: &[u8],
 ) -> io::Result<()> {
     let reason = reason_phrase(status);
-    write!(stream, "HTTP/1.1 {status} {reason}\r\n")?;
+    let mut head = format!("HTTP/1.1 {status} {reason}\r\n");
     for (k, v) in headers {
-        write!(stream, "{k}: {v}\r\n")?;
+        head.push_str(&format!("{k}: {v}\r\n"));
     }
-    write!(stream, "Content-length: {}\r\n\r\n", body.len())?;
+    head.push_str(&format!("Content-length: {}\r\n\r\n", body.len()));
+    stream.write_all(&latin1_bytes(&head))?;
     stream.write_all(body)?;
     stream.flush()
 }
@@ -984,14 +1210,26 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 
 // ───────────────────────────────── the client ─────────────────────────────────
 
-/// The cookie jar of one handle: `ACCEPT_ALL` keeps every cookie the server sets, by name.
+/// The cookie jar of one handle: `CookieManager(ACCEPT_ALL)` semantics — a cookie is keyed by
+/// name and path, `Path` scopes where it is sent, `Secure` cookies never go over http, and
+/// `Max-Age=0` deletes. Sent longest-path first, newest first within one path.
 #[derive(Default)]
 struct CookieJar {
-    cookies: Vec<(String, String)>,
+    cookies: Vec<Cookie>,
+    seq: u64,
+}
+
+struct Cookie {
+    name: String,
+    value: String,
+    path: String,
+    secure: bool,
+    expires: Option<Instant>,
+    seq: u64,
 }
 
 impl CookieJar {
-    fn store(&mut self, set_cookie: &str) {
+    fn store(&mut self, set_cookie: &str, request_path: &str) {
         let mut parts = set_cookie.split(';');
         let Some(pair) = parts.next() else { return };
         let Some((name, value)) = pair.split_once('=') else {
@@ -999,25 +1237,79 @@ impl CookieJar {
         };
         let name = name.trim().to_string();
         let value = value.trim().to_string();
-        if let Some(existing) = self.cookies.iter_mut().find(|(n, _)| *n == name) {
-            existing.1 = value;
-        } else {
-            self.cookies.push((name, value));
+        let mut path = default_cookie_path(request_path);
+        let mut secure = false;
+        let mut max_age: Option<i64> = None;
+        for attr in parts {
+            let (key, val) = match attr.trim().split_once('=') {
+                Some((k, v)) => (k.trim(), Some(v.trim())),
+                None => (attr.trim(), None),
+            };
+            if key.eq_ignore_ascii_case("path")
+                && let Some(p) = val
+                && p.starts_with('/')
+            {
+                path = p.to_string();
+            } else if key.eq_ignore_ascii_case("secure") {
+                secure = true;
+            } else if key.eq_ignore_ascii_case("max-age") {
+                max_age = val.and_then(|v| v.parse::<i64>().ok());
+            }
         }
+        self.cookies.retain(|c| !(c.name == name && c.path == path));
+        if matches!(max_age, Some(age) if age <= 0) {
+            return;
+        }
+        let expires =
+            max_age.and_then(|age| Instant::now().checked_add(Duration::from_secs(age as u64)));
+        self.seq += 1;
+        self.cookies.push(Cookie {
+            name,
+            value,
+            path,
+            secure,
+            expires,
+            seq: self.seq,
+        });
     }
 
-    fn header(&self) -> Option<String> {
-        if self.cookies.is_empty() {
+    fn header(&self, request_path: &str) -> Option<String> {
+        let now = Instant::now();
+        let mut matched: Vec<&Cookie> = self
+            .cookies
+            .iter()
+            .filter(|c| {
+                !c.secure
+                    && c.expires.is_none_or(|e| e > now)
+                    && cookie_path_matches(&c.path, request_path)
+            })
+            .collect();
+        if matched.is_empty() {
             return None;
         }
+        matched.sort_by(|a, b| b.path.len().cmp(&a.path.len()).then(a.seq.cmp(&b.seq)));
         Some(
-            self.cookies
+            matched
                 .iter()
-                .map(|(n, v)| format!("{n}={v}"))
+                .map(|c| format!("{}={}", c.name, c.value))
                 .collect::<Vec<_>>()
                 .join("; "),
         )
     }
+}
+
+fn default_cookie_path(request_path: &str) -> String {
+    match request_path.rfind('/') {
+        Some(at) if at > 0 => request_path[..at].to_string(),
+        _ => "/".to_string(),
+    }
+}
+
+fn cookie_path_matches(cookie_path: &str, request_path: &str) -> bool {
+    request_path == cookie_path
+        || (request_path.starts_with(cookie_path)
+            && (cookie_path.ends_with('/')
+                || request_path.as_bytes().get(cookie_path.len()) == Some(&b'/')))
 }
 
 struct AuthClient {
@@ -1098,6 +1390,18 @@ impl AuthClient {
         extra: Option<(&str, &str)>,
         body: Option<&[u8]>,
     ) -> Result<String, AuthError> {
+        // The JDK builder validates header values as the request is built: a value holding a
+        // character outside latin1 (or a control) never reaches the wire.
+        if let Some((_, value)) = extra
+            && value.chars().any(|c| {
+                (c as u32) > 0xFF || ((c as u32) < 0x20 && c != '\t') || (c as u32) == 0x7F
+            })
+        {
+            return Err(AuthError::thrown(
+                "java.lang.IllegalArgumentException",
+                format!("invalid header value: \"{value}\""),
+            ));
+        }
         let mut target = url.to_string();
         let mut verb = method.to_string();
         let mut payload = body.map(|b| b.to_vec());
@@ -1124,43 +1428,49 @@ impl AuthClient {
                     headers.push((k, v));
                 }
             }
-            if let Some(cookies) = self.jar.header() {
+            let request_path = url_path(&target);
+            if let Some(cookies) = self.jar.header(&request_path) {
                 headers.retain(|(existing, _)| !existing.eq_ignore_ascii_case("Cookie"));
                 headers.push(("Cookie".to_string(), cookies));
             }
-            let response = exchange(&target, &verb, &headers, payload.as_deref(), TIMEOUT)?;
+            let response = match exchange(&target, &verb, &headers, payload.as_deref(), TIMEOUT) {
+                Ok(response) => response,
+                // A refused first connect reports the seam's empty shape (its refuse shortcut
+                // makes no request); the same failure after a redirect is the JDK's message.
+                Err(AuthError::Connect(_)) if redirects == 0 => return Err(AuthError::Silent),
+                Err(error) => return Err(error),
+            };
             for (k, v) in &response.headers {
                 if k.eq_ignore_ascii_case("set-cookie") {
-                    self.jar.store(v);
+                    self.jar.store(v, &request_path);
                 }
             }
-            let body_text = String::from_utf8_lossy(&response.body).into_owned();
+            let body_text = body_text(&response.headers, &response.body);
             let cf_mitigated = response
                 .headers
                 .iter()
                 .find(|(k, _)| k.eq_ignore_ascii_case("cf-mitigated"))
                 .map(|(_, v)| v.clone());
-            if is_challenge(response.status, cf_mitigated.as_deref(), &body_text) {
-                return Err(AuthError::cloudflare(response.status));
-            }
-            let redirect = (300..400).contains(&response.status) && response.status != 304;
-            if redirect
-                && let Some(location) = response
+            // JDK 11's `Redirect.NORMAL` follows only these statuses, at most four times
+            // (five requests in all); the fifth response comes back unfollowed.
+            let location = if matches!(response.status, 301 | 302 | 303 | 307 | 308) {
+                response
                     .headers
                     .iter()
                     .find(|(k, _)| k.eq_ignore_ascii_case("location"))
                     .map(|(_, v)| v.clone())
+            } else {
+                None
+            };
+            if let Some(location) = location
                 && redirects < MAX_REDIRECTS
             {
                 redirects += 1;
                 target = resolve_location_for(&target, &location, response.status)?;
-                // JDK 11's Redirect.NORMAL: 303 always turns the request into a
-                // GET, and so does a 301 or 302 of anything but a GET. A GET's own
-                // 301 or 302 keeps its headers (Authorization included). The body
-                // goes with the method change.
-                if response.status == 303
-                    || ((response.status == 301 || response.status == 302) && verb != "GET")
-                {
+                // 301, 302 and 303 turn anything but a GET into a GET (the body goes with the
+                // method, and with it any Authorization); a GET's own redirect keeps every
+                // header, and 307/308 keep method and body.
+                if matches!(response.status, 301..=303) && verb != "GET" {
                     verb = "GET".to_string();
                     payload = None;
                     kept_content_type = extra
@@ -1169,6 +1479,10 @@ impl AuthClient {
                     extra = None;
                 }
                 continue;
+            }
+            // The challenge check sees only the response the caller gets, never a hop.
+            if is_challenge(response.status, cf_mitigated.as_deref(), &body_text) {
+                return Err(AuthError::cloudflare(response.status));
             }
             if response.status != 200 {
                 return Err(AuthError::rejected(response.status));
@@ -1183,77 +1497,202 @@ impl AuthClient {
 /// same-scheme http redirect without a port gets none, as JDK 11's HttpClient builds it.
 fn resolve_location_for(base: &str, location: &str, status: i64) -> Result<String, AuthError> {
     let resolved = resolve_location(base, location)?;
-    if (300..400).contains(&status)
-        && status != 304
-        && let Some(rest) = resolved.strip_prefix("http://")
+    if matches!(status, 301 | 302 | 303 | 307 | 308)
+        && resolved
+            .get(..7)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("http://"))
     {
+        let rest = &resolved[7..];
         let (authority, tail) = match rest.find('/') {
             Some(at) => (&rest[..at], &rest[at..]),
             None => (rest, ""),
         };
         if !has_port(authority) {
-            return Ok(format!("http://{authority}:80{tail}"));
+            return Ok(format!("{}{authority}:80{tail}", &resolved[..7]));
         }
     }
     Ok(resolved)
 }
 
 fn resolve_location(base: &str, location: &str) -> Result<String, AuthError> {
-    // `URI.create(location)` throws for the first character a URI reference may not hold,
-    // naming its index in UTF-16 units and the text with each non-ASCII unit written
-    // `\uXXXX` (the JDK's own formatting of the message). In the original the header text
-    // reaches URI as low bytes in a String whose high bytes are set to 0xFF (URI's own
-    // decode of a raw non-ASCII byte), so `é` (0xE9) is shown as `\uffe9`.
-    // `URI.create(location)` fails on the first character a URI reference may not hold (a
-    // space, a control, one of `"<>\^`{|}`), naming its index and the whole text, with each
-    // non-ASCII unit written in the high-byte-set form the JDK's decode produces
-    // (`é` is `\uffe9`); a non-ASCII character alone is not what fails first.
-    let illegal = |text: &str| -> Result<(), AuthError> {
-        let chars: Vec<char> = text.chars().collect();
-        let bad = chars.iter().position(|&c| {
-            let u = c as u32;
-            u < 0x20 || u == 0x7F || c.is_whitespace() || "\"<>\\^`{|}".contains(c)
-        });
-        if let Some(at) = bad {
-            let mut shown = String::new();
-            for &c in &chars {
-                let u = c as u32;
-                if u <= 0x7F {
-                    shown.push(c);
-                } else {
-                    shown.push(char::from_u32((u & 0xFF) | 0xFF00).unwrap_or('\u{fffd}'));
-                }
-            }
-            return Err(AuthError::thrown(
-                "java.lang.IllegalArgumentException",
-                format!("Illegal character in path at index {at}: {shown}"),
-            ));
-        }
-        Ok(())
-    };
-    illegal(location)?;
+    illegal_location(location)?;
     if has_scheme(location) {
-        return Ok(location.to_string());
+        return Ok(finish_uri(location));
     }
     let (scheme, rest) = match base.split_once("://") {
         Some((s, r)) => (s, r),
         None => return Ok(location.to_string()),
     };
     if let Some(without_slashes) = location.strip_prefix("//") {
-        return Ok(format!("{scheme}://{without_slashes}"));
+        return Ok(finish_uri(&format!("{scheme}://{without_slashes}")));
     }
-    let (authority, path) = match rest.split_once('/') {
+    let (authority, base_path) = match rest.split_once('/') {
         Some((a, p)) => (a, format!("/{p}")),
         None => (rest, "/".to_string()),
     };
-    if location.starts_with('/') {
-        return Ok(format!("{scheme}://{authority}{location}"));
-    }
-    let dir = match path.rfind('/') {
-        Some(at) => &path[..=at],
-        None => "/",
+    let merged = if location.starts_with('/') {
+        format!("{scheme}://{authority}{location}")
+    } else if location.starts_with('#') {
+        // A fragment-only reference keeps the base path and query (the fragment is dropped
+        // by `finish_uri`); a query-only or empty one merges against the directory, as the
+        // JDK's redirect resolution does (recorded).
+        let (path, query) = match base_path.split_once('?') {
+            Some((p, q)) => (p, Some(q.split('#').next().unwrap_or(q))),
+            None => (base_path.as_str(), None),
+        };
+        let mut out = format!("{scheme}://{authority}{path}");
+        if let Some(q) = query {
+            out.push('?');
+            out.push_str(q);
+        }
+        out.push_str(location);
+        out
+    } else {
+        let bare = base_path.split('?').next().unwrap_or(&base_path);
+        let dir = match bare.rfind('/') {
+            Some(at) => &bare[..=at],
+            None => "/",
+        };
+        format!("{scheme}://{authority}{dir}{location}")
     };
-    Ok(format!("{scheme}://{authority}{dir}{location}"))
+    Ok(finish_uri(&merged))
+}
+
+/// `URI.create(location)` fails on the first character a URI reference may not hold (a space,
+/// a control, one of `"<>\^`{|}`), naming the component it falls in and its index in UTF-16
+/// units — the authority component reports its own start index. The shown text writes each
+/// non-ASCII unit in the high-byte-set form the JDK's decode produces (`é` shows as `\uffe9`).
+fn illegal_location(text: &str) -> Result<(), AuthError> {
+    let chars: Vec<char> = text.chars().collect();
+    let Some(at) = chars.iter().position(|&c| {
+        let u = c as u32;
+        u < 0x20 || u == 0x7F || c.is_whitespace() || "\"<>\\^`{|}".contains(c)
+    }) else {
+        return Ok(());
+    };
+    let first_delim = chars
+        .iter()
+        .position(|&c| matches!(c, ':' | '/' | '?' | '#'));
+    let colon = if first_delim.is_some_and(|i| chars[i] == ':') {
+        first_delim
+    } else {
+        None
+    };
+    let authority_start = if text.starts_with("//") {
+        Some(2)
+    } else if colon
+        .is_some_and(|c| chars.get(c + 1) == Some(&'/') && chars.get(c + 2) == Some(&'/'))
+    {
+        colon.map(|c| c + 3)
+    } else {
+        None
+    };
+    let authority_end = authority_start.map(|start| {
+        chars[start..]
+            .iter()
+            .position(|&c| matches!(c, '/' | '?' | '#'))
+            .map_or(chars.len(), |rel| start + rel)
+    });
+    let query_at = chars.iter().position(|&c| c == '?');
+    let fragment_at = chars.iter().position(|&c| c == '#');
+    let component = if colon.is_some_and(|c| at < c) {
+        "scheme name"
+    } else if authority_start.is_some_and(|s| s <= at) && authority_end.is_some_and(|e| at < e) {
+        "authority"
+    } else if fragment_at.is_some_and(|f| f < at) {
+        "fragment"
+    } else if query_at.is_some_and(|q| q < at) {
+        "query"
+    } else {
+        "path"
+    };
+    let utf16_len = |slice: &[char]| slice.iter().map(|c| c.len_utf16()).sum::<usize>();
+    let index = if component == "authority" {
+        utf16_len(&chars[..authority_start.unwrap_or(at)])
+    } else {
+        utf16_len(&chars[..at])
+    };
+    let mut shown = String::new();
+    for &c in &chars {
+        let u = c as u32;
+        if u <= 0x7F {
+            shown.push(c);
+        } else {
+            shown.push(char::from_u32((u & 0xFF) | 0xFF00).unwrap_or('\u{fffd}'));
+        }
+    }
+    Err(AuthError::thrown(
+        "java.lang.IllegalArgumentException",
+        format!("Illegal character in {component} at index {index}: {shown}"),
+    ))
+}
+
+/// Dot segments resolved and the fragment dropped (a request target never carries one).
+fn finish_uri(uri: &str) -> String {
+    let uri = normalize_uri_path(uri);
+    match uri.find('#') {
+        Some(at) => uri[..at].to_string(),
+        None => uri,
+    }
+}
+
+fn normalize_uri_path(uri: &str) -> String {
+    let Some(scheme_end) = uri.find("://") else {
+        return uri.to_string();
+    };
+    let auth_start = scheme_end + 3;
+    let Some(rel) = uri[auth_start..].find('/') else {
+        return uri.to_string();
+    };
+    let path_start = auth_start + rel;
+    let path_end = uri[path_start..]
+        .find(['?', '#'])
+        .map_or(uri.len(), |at| path_start + at);
+    format!(
+        "{}{}{}",
+        &uri[..path_start],
+        remove_dot_segments(&uri[path_start..path_end]),
+        &uri[path_end..]
+    )
+}
+
+/// RFC 3986 section 5.2.4.
+fn remove_dot_segments(path: &str) -> String {
+    let mut input = path.to_string();
+    let mut output = String::new();
+    while !input.is_empty() {
+        if input.starts_with("../") {
+            input.drain(..3);
+        } else if input.starts_with("./") {
+            input.drain(..2);
+        } else if input == "/." {
+            input = "/".to_string();
+        } else if input.starts_with("/./") {
+            input.replace_range(..3, "/");
+        } else if input == "/.." {
+            input = "/".to_string();
+            pop_last_segment(&mut output);
+        } else if input.starts_with("/../") {
+            input.replace_range(..4, "/");
+            pop_last_segment(&mut output);
+        } else if input == "." || input == ".." {
+            input.clear();
+        } else {
+            let start = usize::from(input.starts_with('/'));
+            let end = input[start..]
+                .find('/')
+                .map_or(input.len(), |at| start + at);
+            output.push_str(&input[..end]);
+            input.drain(..end);
+        }
+    }
+    output
+}
+
+fn pop_last_segment(output: &mut String) {
+    if let Some(at) = output.rfind('/') {
+        output.truncate(at);
+    }
 }
 
 fn has_scheme(text: &str) -> bool {
@@ -1281,6 +1720,51 @@ struct HttpResponse {
 
 /// One HTTP/1.1 exchange (one request, one reply, connection closed), with the connect and the
 /// whole exchange under `timeout` each.
+/// ISO-8859-1 bytes of a text: code points up to U+00FF are that byte, the rest are `?`
+/// (the JDK's header/request-line encoding). `latin1_text` is the inverse decode.
+fn latin1_bytes(text: &str) -> Vec<u8> {
+    text.chars()
+        .map(|c| u8::try_from(c as u32).unwrap_or(b'?'))
+        .collect()
+}
+
+fn latin1_text(bytes: &[u8]) -> String {
+    bytes.iter().map(|&b| char::from(b)).collect()
+}
+
+/// `BodyHandlers.ofString()`: the `charset` parameter of the response's Content-Type names the
+/// body's character set, UTF-8 otherwise; a byte that character set cannot read is U+FFFD.
+fn body_text(headers: &[(String, String)], body: &[u8]) -> String {
+    let charset = headers
+        .iter()
+        .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+        .and_then(|(_, v)| {
+            v.split(';').find_map(|part| {
+                part.split_once('=')
+                    .filter(|(name, _)| name.trim().eq_ignore_ascii_case("charset"))
+                    .map(|(_, value)| value.trim().trim_matches('"').to_ascii_lowercase())
+            })
+        });
+    match charset.as_deref() {
+        Some("iso-8859-1") => latin1_text(body),
+        Some("us-ascii") => body
+            .iter()
+            .map(|&b| if b > 0x7F { '\u{fffd}' } else { char::from(b) })
+            .collect(),
+        _ => String::from_utf8_lossy(body).into_owned(),
+    }
+}
+
+/// The path of a URL for cookie scoping: after the authority, before any query or fragment.
+fn url_path(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let path = match rest.split_once('/') {
+        Some((_, p)) => format!("/{p}"),
+        None => "/".to_string(),
+    };
+    path.split(['?', '#']).next().unwrap_or("/").to_string()
+}
+
 fn exchange(
     url: &str,
     method: &str,
@@ -1304,17 +1788,19 @@ fn exchange(
     if !has_port(authority) {
         return Err(AuthError::Thrown(JavaError::bare("")));
     }
-    let address =
-        resolve(&host, port).ok_or_else(|| unreachable_io(&format!("Failed to resolve {host}")))?;
+    let address = resolve(&host, port)
+        .ok_or_else(|| AuthError::Connect("java.net.ConnectException".to_string()))?;
     let mut stream = match TcpStream::connect_timeout(&address, timeout) {
         Ok(stream) => stream,
-        // The original's `HttpClient.send` fails here with an IOException whose message is
-        // empty or absent, and its catch never reads it: the scenario reports an empty
-        // exception class and message.
-        // A refused connect is an IOException the catch turns into an UNREACHABLE whose
-        // class and message are empty, since it reads `getMessage()` (empty) rather than
-        // `toString()`; the scenario reports no error at all.
-        Err(_) => return Err(AuthError::Silent),
+        // The JDK's connect failure texts, as the original's `unreachable(getMessage())`
+        // reports them; the seam's refuse shortcut never sends a request at all.
+        Err(e) => {
+            let text = match e.kind() {
+                io::ErrorKind::TimedOut => "connect timed out",
+                _ => "Connection refused: no further information",
+            };
+            return Err(AuthError::Connect(text.to_string()));
+        }
     };
     let _ = stream.set_read_timeout(Some(timeout));
     let _ = stream.set_write_timeout(Some(timeout));
@@ -1334,7 +1820,7 @@ fn exchange(
     }
     request.push_str("\r\n");
     stream
-        .write_all(request.as_bytes())
+        .write_all(&latin1_bytes(&request))
         .map_err(|e| unreachable_io(&io_text(&e)))?;
     if let Some(body) = body {
         stream
@@ -1345,16 +1831,19 @@ fn exchange(
     read_response(&mut stream)
 }
 
-/// Whether the authority names a port (an `http` URI must, for JDK 11's HttpClient).
+/// Whether the authority names a port (an `http` URI must, for JDK 11's HttpClient). Userinfo
+/// is not part of the host:port pair.
 fn has_port(authority: &str) -> bool {
-    match authority.rsplit_once(':') {
+    let hostport = authority.rsplit('@').next().unwrap_or(authority);
+    match hostport.rsplit_once(':') {
         Some((_, port)) => port.parse::<u16>().is_ok(),
         None => false,
     }
 }
 
 fn split_authority(authority: &str) -> (String, u16) {
-    if let Some((host, port)) = authority.rsplit_once(':')
+    let hostport = authority.rsplit('@').next().unwrap_or(authority);
+    if let Some((host, port)) = hostport.rsplit_once(':')
         && let Ok(port) = port.parse()
     {
         return (
@@ -1364,7 +1853,7 @@ fn split_authority(authority: &str) -> (String, u16) {
             port,
         );
     }
-    (authority.to_string(), 80)
+    (hostport.to_string(), 80)
 }
 
 fn resolve(host: &str, port: u16) -> Option<SocketAddr> {
@@ -1391,11 +1880,15 @@ fn read_response(stream: &mut TcpStream) -> Result<HttpResponse, AuthError> {
             .read(&mut chunk)
             .map_err(|e| unreachable_io(&io_text(&e)))?;
         if n == 0 {
-            return Err(unreachable_io("Unexpected end of file from server"));
+            return Err(unreachable_io(if buffer.is_empty() {
+                "HTTP/1.1 header parser received no bytes"
+            } else {
+                "Unexpected end of file from server"
+            }));
         }
         buffer.extend_from_slice(&chunk[..n]);
     };
-    let head = String::from_utf8_lossy(&buffer[..head_end]).into_owned();
+    let head = latin1_text(&buffer[..head_end]);
     let mut lines = head.split("\r\n");
     let status_line = lines.next().unwrap_or("");
     // JDK 11's HttpClient reads the code as the text between index 9 and the next space, so a
@@ -1505,13 +1998,13 @@ fn dechunk(raw: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
-/// The text of an `IOException` as this platform's JDK 11 gives it (the recorded cases never
-/// reach one).
+/// The text of an `IOException` as this platform's JDK 11 gives it.
 fn io_text(e: &io::Error) -> String {
     match e.kind() {
         io::ErrorKind::ConnectionRefused => {
             "Connection refused: no further information".to_string()
         }
+        io::ErrorKind::TimedOut => "request timed out".to_string(),
         _ => e.to_string(),
     }
 }
@@ -1606,11 +2099,8 @@ fn gson_to_string(text: &str) -> String {
             '\t' => out.push_str("\\t"),
             '\u{8}' => out.push_str("\\b"),
             '\u{c}' => out.push_str("\\f"),
-            '=' => out.push_str("\\u003d"),
-            '<' => out.push_str("\\u003c"),
-            '>' => out.push_str("\\u003e"),
-            '&' => out.push_str("\\u0026"),
-            '\'' => out.push_str("\\u0027"),
+            '\u{2028}' => out.push_str("\\u2028"),
+            '\u{2029}' => out.push_str("\\u2029"),
             c if (c as u32) < 0x20 => {
                 let _ = write!(out, "\\u{:04x}", c as u32);
             }
@@ -1628,6 +2118,9 @@ enum AuthError {
     Silent,
     Rejected(i64),
     Unreachable(String),
+    /// A connect that never happened (refused or timed out): the JDK's message, reported
+    /// unreachable except on the first hop, where the seam's refuse shape applies.
+    Connect(String),
     Cloudflare(i64),
     Thrown(JavaError),
 }
@@ -1666,12 +2159,27 @@ impl AuthError {
                 "0 ".to_string(),
                 format!("No reply from the Jagex auth service: {detail}"),
             ),
+            AuthError::Connect(detail) => (
+                "UNREACHABLE",
+                "0 ".to_string(),
+                format!("No reply from the Jagex auth service: {detail}"),
+            ),
             AuthError::Cloudflare(status) => (
                 "CLOUDFLARE",
                 format!("{status} "),
                 format!("Cloudflare blocked the request (HTTP {status}), try again later"),
             ),
-            AuthError::Thrown(error) => ("THROW", String::new(), error.render()),
+            AuthError::Thrown(error) => (
+                "THROW",
+                String::new(),
+                // The seam writes `"<class>: "` plus the message, and a null message is the
+                // text `null` (`t.getClass().getName() + ": " + t.getMessage()`).
+                match &error.message {
+                    Some(_) => error.render(),
+                    None if error.class.is_empty() => String::new(),
+                    None => format!("{}: null", error.class),
+                },
+            ),
         }
     }
 }
@@ -1815,18 +2323,22 @@ fn normalize_tokens(url: &str) -> String {
     out
 }
 
-/// One sign-in: the listener that `open` bound, the cancel flag, and the authorize URL's tokens.
+/// One sign-in: the listener that `bind` bound, the cancel flag, and the expected state token.
 struct LoginAttempt {
-    listener: TcpListener,
+    listener: Option<TcpListener>,
     cancelled: std::sync::Arc<AtomicBool>,
     state: String,
-    nonce: String,
 }
 
 impl LoginAttempt {
     /// `JagexLogin.await`'s bind: the loopback address and the port, reuse on. A port outside
-    /// `0..=65535` or taken is an `IllegalArgumentException` or a `BindException`.
-    fn open(port: i64) -> Result<Self, JavaError> {
+    /// `0..=65535` or taken is an `IllegalArgumentException` or a `BindException`. The state
+    /// token and cancel flag are the caller's: the seam's browser thread starts before the bind.
+    fn bind(
+        port: i64,
+        state: String,
+        cancelled: std::sync::Arc<AtomicBool>,
+    ) -> Result<Self, JavaError> {
         if !(0..=65535).contains(&port) {
             return Err(JavaError::new(
                 "java.lang.IllegalArgumentException",
@@ -1838,19 +2350,17 @@ impl LoginAttempt {
             JavaError::new("java.net.BindException", "Address already in use: NET_Bind")
         })?;
         Ok(Self {
-            listener,
-            cancelled: std::sync::Arc::new(AtomicBool::new(false)),
-            state: random_token(12),
-            nonce: random_token(48),
+            listener: Some(listener),
+            cancelled,
+            state,
         })
     }
 
-    fn authorize_url(&self) -> String {
-        authorize_url(&self.state, &self.nonce)
-    }
-
-    fn cancel(&self) {
+    fn cancel(&mut self) {
         self.cancelled.store(true, Ordering::SeqCst);
+        // Closing the listening socket, as `JagexLogin.cancel` does: later connects are
+        // refused instead of landing in a backlog nobody serves.
+        self.listener = None;
     }
 
     /// `JagexLogin.await` after the bind: up to twelve connections until one of them carries the
@@ -1894,18 +2404,27 @@ impl LoginAttempt {
             if self.cancelled.load(Ordering::SeqCst) {
                 return Accepted::Cancelled;
             }
-            let now = Instant::now();
-            if now >= deadline {
-                return Accepted::TimedOut;
-            }
-            let slice = std::cmp::min(deadline - now, Duration::from_millis(10));
-            let _ = self.listener.set_nonblocking(true);
-            match self.listener.accept() {
+            let Some(listener) = &self.listener else {
+                return Accepted::Cancelled;
+            };
+            let _ = listener.set_nonblocking(true);
+            match listener.accept() {
                 Ok((stream, _)) => {
-                    let _ = self.listener.set_nonblocking(false);
+                    let _ = listener.set_nonblocking(false);
+                    // An accepted socket can inherit the listener's non-blocking mode;
+                    // `serve` reads with its own timeout and needs blocking.
+                    let _ = stream.set_nonblocking(false);
                     return Accepted::Socket(stream);
                 }
-                Err(e) if e.kind() == io::ErrorKind::WouldBlock => thread::sleep(slice),
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {
+                    // A connection queued before the deadline still counts (the JDK's
+                    // timed accept returns it), so the deadline is checked after failing.
+                    let now = Instant::now();
+                    if now >= deadline {
+                        return Accepted::TimedOut;
+                    }
+                    thread::sleep(std::cmp::min(deadline - now, Duration::from_millis(10)));
+                }
                 Err(_) => return Accepted::TimedOut,
             }
         }
@@ -1960,7 +2479,7 @@ fn serve(mut stream: TcpStream) -> Option<HashMap<String, String>> {
     let mut buffer = Vec::new();
     let mut chunk = [0u8; 4096];
     let line_end = loop {
-        if let Some(at) = find(&buffer, b"\r\n").or_else(|| find(&buffer, b"\n")) {
+        if let Some(at) = find(&buffer, b"\r").or_else(|| find(&buffer, b"\n")) {
             break at;
         }
         match stream.read(&mut chunk) {
@@ -2098,8 +2617,13 @@ fn login_json(
 
 /// Port of `sessionScenario` (`plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java:60`).
 pub fn session_scenario(script_json: String, id_token: Option<String>) -> Result<String, String> {
-    let Some((refuse, routes)) = read_script(&script_json) else {
-        return Ok(scenario_json("", "INVALID", "script", &[]));
+    let (refuse, routes) = match read_script(&script_json) {
+        Ok(Some(pair)) => pair,
+        Ok(None) => return Ok(scenario_json("", "INVALID", "script", &[])),
+        Err(error) => {
+            let (kind, prefix, message) = AuthError::Thrown(error).parts();
+            return Ok(scenario_json("", kind, &format!("{prefix}{message}"), &[]));
+        }
     };
     let Ok(server) = start_server(refuse, routes) else {
         return Ok(scenario_json("", "", "", &[]));
@@ -2122,8 +2646,13 @@ pub fn characters_scenario(
     script_json: String,
     session_id: Option<String>,
 ) -> Result<String, String> {
-    let Some((refuse, routes)) = read_script(&script_json) else {
-        return Ok(scenario_json("", "INVALID", "script", &[]));
+    let (refuse, routes) = match read_script(&script_json) {
+        Ok(Some(pair)) => pair,
+        Ok(None) => return Ok(scenario_json("", "INVALID", "script", &[])),
+        Err(error) => {
+            let (kind, prefix, message) = AuthError::Thrown(error).parts();
+            return Ok(scenario_json("", kind, &format!("{prefix}{message}"), &[]));
+        }
     };
     let Ok(server) = start_server(refuse, routes) else {
         return Ok(scenario_json("", "", "", &[]));
@@ -2177,18 +2706,6 @@ pub fn challenge_scenario(
 /// Port of `loginScenario` (`plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java:133`).
 pub fn login_scenario(port: i64, timeout_ms: i64, requests_json: String) -> Result<String, String> {
     let requests = parse_requests(&requests_json);
-    // `await` computes the deadline (`System.nanoTime() + timeout.toNanos()`) before it binds,
-    // so an overflowing timeout throws before the port is touched.
-    if let Err(LoginOutcome::Thrown(error)) = duration_of_millis(timeout_ms) {
-        let authorize = authorize_url(&random_token(12), &random_token(48));
-        return Ok(login_json(
-            &normalize_tokens(&authorize),
-            "",
-            "",
-            &[],
-            Some((error.class, error.message.as_deref())),
-        ));
-    }
     // `{"occupyPort":true}` as the first request holds the port, so the sign-in's bind fails
     // with PORT_IN_USE (a null value throws first, as `getAsBoolean` on JsonNull does).
     let mut occupy = false;
@@ -2208,12 +2725,55 @@ pub fn login_scenario(port: i64, timeout_ms: i64, requests_json: String) -> Resu
     } else {
         None
     };
-    let mut attempt = match LoginAttempt::open(port) {
+    // The seam starts its browser thread before `await`, with the authorize URL's tokens; the
+    // deadline arithmetic and the bind happen inside `await`, in that order.
+    let state = random_token(12);
+    let nonce = random_token(48);
+    let authorize = authorize_url(&state, &nonce);
+    let cancelled = std::sync::Arc::new(AtomicBool::new(false));
+    let (served_tx, served_rx) = mpsc::channel();
+    // An out-of-range port kills the seam's browser thread at its first connect (the JDK
+    // throws there), so no browser runs for one here either.
+    let _browser = if (0..=65535).contains(&port) {
+        let browse_cancelled = std::sync::Arc::clone(&cancelled);
+        let browse_state = state.clone();
+        let browse_nonce = nonce.clone();
+        let browse_requests = requests.clone();
+        let port_u16 = port as u16;
+        thread::Builder::new()
+            .name("jagex-auth-browser".to_string())
+            .spawn(move || {
+                browse(
+                    port_u16,
+                    &browse_requests,
+                    &browse_state,
+                    &browse_nonce,
+                    &browse_cancelled,
+                    &served_tx,
+                )
+            })
+            .ok()
+    } else {
+        None
+    };
+    if let Err(LoginOutcome::Thrown(error)) = duration_of_millis(timeout_ms) {
+        cancelled.store(true, Ordering::SeqCst);
+        let served = drain_served(&served_rx);
+        drop(held);
+        return Ok(login_json(
+            &normalize_tokens(&authorize),
+            "",
+            "",
+            &served,
+            Some((error.class, error.message.as_deref())),
+        ));
+    }
+    let mut attempt = match LoginAttempt::bind(port, state, std::sync::Arc::clone(&cancelled)) {
         Ok(attempt) => attempt,
         Err(error) if error.class == "java.net.BindException" => {
+            cancelled.store(true, Ordering::SeqCst);
             drop(held);
             // The original turns a bind failure into PORT_IN_USE.
-            let authorize = authorize_url(&random_token(12), &random_token(48));
             let kind = LoginKind::PortInUse;
             return Ok(login_json(
                 &normalize_tokens(&authorize),
@@ -2227,10 +2787,10 @@ pub fn login_scenario(port: i64, timeout_ms: i64, requests_json: String) -> Resu
             ));
         }
         Err(error) => {
+            cancelled.store(true, Ordering::SeqCst);
             drop(held);
             // The authorize URL the original would have built still comes first; the port
             // failure is the exception.
-            let authorize = authorize_url(&random_token(12), &random_token(48));
             return Ok(login_json(
                 &normalize_tokens(&authorize),
                 "",
@@ -2240,25 +2800,13 @@ pub fn login_scenario(port: i64, timeout_ms: i64, requests_json: String) -> Resu
             ));
         }
     };
-    let authorize = attempt.authorize_url();
     drop(held);
-    let state = attempt.state.clone();
-    let nonce = attempt.nonce.clone();
-    let cancelled = std::sync::Arc::clone(&attempt.cancelled);
-    let port_u16 = port as u16;
-    let (served_tx, served_rx) = mpsc::channel();
-    let browser = thread::Builder::new()
-        .name("jagex-auth-browser".to_string())
-        .spawn(move || browse(port_u16, &requests, &state, &nonce, &cancelled, &served_tx));
     // A timeout of zero milliseconds or less still gives `await` one deadline check before
     // its first accept, which the documented behaviour turns into a timeout; a port the
     // script holds open is only noticed by the bind, so it wins whenever the bind fails.
     let outcome = attempt.poll(timeout_ms);
     attempt.cancel();
-    let served: Vec<String> = served_rx.try_iter().collect();
-    if let Ok(browser) = browser {
-        let _ = browser.join();
-    }
+    let served = drain_served(&served_rx);
     Ok(match outcome {
         Ok(token) => login_json(&normalize_tokens(&authorize), &token, "", &served, None),
         Err(LoginOutcome::Kind(kind)) => {
@@ -2282,6 +2830,24 @@ pub fn login_scenario(port: i64, timeout_ms: i64, requests_json: String) -> Resu
             Some((error.class, error.message.as_deref())),
         ),
     })
+}
+
+/// What the browser served before the seam's 2-second join gave up on it: collect until the
+/// channel closes or the bound passes, whichever comes first (the thread itself is a daemon).
+fn drain_served(rx: &mpsc::Receiver<String>) -> Vec<String> {
+    let mut served = Vec::new();
+    let deadline = Instant::now() + Duration::from_secs(2);
+    loop {
+        let remaining = deadline.saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            break;
+        }
+        match rx.recv_timeout(remaining) {
+            Ok(item) => served.push(item),
+            Err(_) => break,
+        }
+    }
+    served
 }
 
 fn parse_requests(requests_json: &str) -> Vec<Json> {
@@ -2310,8 +2876,10 @@ fn browse(
                 if o.get("occupyPort").is_some() {
                     continue;
                 }
-                if let Some(value) = o.get("request") {
-                    // `getAsString` on null, an array or an object throws, and the exception
+                if let Some(value) = o.get("request")
+                    && !matches!(value, Json::Null)
+                {
+                    // `getAsString` on an array or an object throws, and the exception
                     // ends this browser thread (the sign-in only sees it time out).
                     match value.as_string() {
                         Ok(text) => request = text,
@@ -2342,7 +2910,12 @@ fn browse(
         }
         let request = request.replace("{state}", state).replace("{nonce}", nonce);
         if delay_ms > 0 {
-            thread::sleep(Duration::from_millis(delay_ms as u64));
+            // `Thread.sleep(delayMs)`, in short slices so a scenario that has already ended
+            // does not leave its browser thread sleeping on.
+            let until = Instant::now().checked_add(Duration::from_millis(delay_ms as u64));
+            while !cancelled.load(Ordering::SeqCst) && until.is_none_or(|t| Instant::now() < t) {
+                thread::sleep(Duration::from_millis(50));
+            }
         }
         if cancel {
             cancelled.store(true, Ordering::SeqCst);
@@ -2361,7 +2934,7 @@ fn browse(
         };
         let _ = served.send(path);
         if !empty {
-            let _ = connection.write_all(format!("{request}\r\n\r\n").as_bytes());
+            let _ = connection.write_all(&latin1_bytes(&format!("{request}\r\n\r\n")));
             let _ = connection.flush();
             let _ = connection.shutdown(std::net::Shutdown::Write);
         }
@@ -2444,5 +3017,71 @@ mod tests {
     fn java_trim_strips_controls_only() {
         assert_eq!(java_trim(" \t x \u{1}"), "x");
         assert_eq!(java_trim("\u{a0}x"), "\u{a0}x");
+    }
+
+    /// The JDK basic decoder's ending matrix, probed against JDK 11: each message verbatim.
+    #[test]
+    fn base64_endings_match_jdk() {
+        let ok = |text: &str, len: usize| {
+            assert_eq!(
+                base64_decode_strict(text).map(|v| v.len()),
+                Ok(len),
+                "{text:?}"
+            );
+        };
+        let err = |text: &str, message: &str| {
+            assert_eq!(
+                base64_decode_strict(text).map_err(|e| e.render()),
+                Err(format!("java.lang.IllegalArgumentException: {message}")),
+                "{text:?}"
+            );
+        };
+        ok("", 0);
+        ok("YQ", 1);
+        ok("YWI", 2);
+        ok("YWI=", 2);
+        ok("YQ==", 1);
+        ok("YWJjZA", 4);
+        ok("YWJjZA==", 4);
+        err(
+            "Y",
+            "Input byte[] should at least have 2 bytes for base64 bytes",
+        );
+        err(
+            "=",
+            "Input byte[] should at least have 2 bytes for base64 bytes",
+        );
+        err("a*b=", "Illegal base64 character 2a");
+        err("Y Q==", "Illegal base64 character 20");
+        err("YQ\n", "Illegal base64 character a");
+        err("abcde", "Last unit does not have enough valid bits");
+        err("Y=", "Last unit does not have enough valid bits");
+        err("Y===", "Last unit does not have enough valid bits");
+        err("YQ=", "Input byte array has wrong 4-byte ending unit");
+        err("====", "Input byte array has wrong 4-byte ending unit");
+        err("YQ=Y", "Input byte array has wrong 4-byte ending unit");
+        err("YWJj=", "Input byte array has wrong 4-byte ending unit");
+        err("YWJjZA=", "Input byte array has wrong 4-byte ending unit");
+        err("YWI==", "Input byte array has incorrect ending byte at 4");
+        err("YQ==YQ", "Input byte array has incorrect ending byte at 4");
+        err(
+            "YWJjYQ==YQ",
+            "Input byte array has incorrect ending byte at 8",
+        );
+    }
+
+    #[test]
+    fn lazily_long_matches_big_decimal() {
+        assert_eq!(lazily_long("200.9"), Some(200));
+        assert_eq!(lazily_long("1.5"), Some(1));
+        assert_eq!(lazily_long("1e2"), Some(100));
+        assert_eq!(lazily_long("9999999999"), Some(9999999999));
+        assert_eq!(
+            lazily_long("99999999999999999999"),
+            Some(7766279631452241919)
+        );
+        assert_eq!(lazily_long("-9223372036854775808"), Some(i64::MIN));
+        assert_eq!(lazily_long("0x10"), None);
+        assert_eq!(lazily_long("-Infinity"), None);
     }
 }

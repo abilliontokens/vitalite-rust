@@ -208,6 +208,75 @@ login(PORT, 5000, "not json")
 login(PORT, 5000, {"request": SHIM})
 login(PORT, 5000, [])
 
+# ---------------------------------------------------------------- review-fix cases (one per finding)
+# F1: only 301/302/303/307/308 are followed.
+for st in (300, 305):
+    case("sessionScenario", script([route(SESSIONS, status=st, headers={"Location": "{BASE}/target"}, body=""), route("/target", body='{"sessionId":"x"}')]), "t")
+# F2: four follows at most (five requests), the fifth response unfollowed.
+case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "{BASE}" + SESSIONS}, body="")]), "t")
+# F3/F19: a 303 on a GET keeps Authorization; a cf-mitigated hop is not a challenge.
+case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}'), route(ACCOUNTS, status=303, headers={"Location": "{BASE}/target"}, body=""), route("/target", body="[]")]), "sess")
+case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "{BASE}/target", "cf-mitigated": "challenge"}, body=""), route("/target", body='{"sessionId":"x"}')]), "t")
+# F4/F20: cookie Path/Secure/Max-Age scoping and send order.
+case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}', headers={"Set-Cookie": "clearance=abc; Path=/game-session/v1/sessions"}), route(ACCOUNTS, body="[]")]), "sess")
+case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}', headers={"Set-Cookie": "s=1; Secure; Path=/"}), route(ACCOUNTS, body="[]")]), "sess")
+case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}', headers={"Set-Cookie": "e=1; Path=/"}), route(ACCOUNTS, status=302, headers={"Location": "{BASE}/target", "Set-Cookie": "e=x; Max-Age=0; Path=/"}, body=""), route("/target", body="[]")]), "sess")
+case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}', headers={"Set-Cookie": "dd=1; Path=/"}), route(ACCOUNTS, status=302, headers={"Location": "{BASE}/target", "Set-Cookie": "ee=1; Path=/"}, body=""), route("/target", body="[]")]), "sess")
+# F5: a dead redirect target is the JDK connect message; DNS failure names the host.
+case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "http://127.0.0.1:1/target"}, body="")]), "t")
+case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "http://nonexistent.invalid/target"}, body="")]), "t")
+# F6/F24: the scripted browser encodes ISO-8859-1; serve stops a line at a lone CR.
+login(PORT, 5000, ["GET /capture?state={state}&id_token=héllo HTTP/1.1"])
+login(PORT, 5000, ["GET /capture?state={state}&id_token=€ HTTP/1.1"])
+login(PORT, 5000, ["GET /capture?state={state}&id_token=x\rIGNORE"])
+# F7: duplicated keys read back their last value (body and script level).
+case("sessionScenario", script([route(SESSIONS, body='{"sessionId":"bad","sessionId":"good"}')]), "t")
+case("sessionScenario", '{"refuse":true,"refuse":false,"routes":[{"path":"' + SESSIONS + '","status":200,"body":"{\\"sessionId\\":\\"x\\"}"}]}', "t")
+# F8: script route typing through the Gson accessors.
+case("sessionScenario", script([route(SESSIONS, status="403", body='{"sessionId":"x"}')]), "t")
+case("sessionScenario", script([route(SESSIONS, status=200.9, body='{"sessionId":"x"}')]), "t")
+case("sessionScenario", '{"routes":[{"path":"' + SESSIONS + '","status":9999999999,"body":"{\\"sessionId\\":\\"x\\"}"}]}', "t")
+case("sessionScenario", script([route(SESSIONS, status=True, body='{"sessionId":"x"}')]), "t")
+case("sessionScenario", script([route(SESSIONS, body_base64="a*b=")]), "t")
+case("sessionScenario", script([route(SESSIONS, body_base64="abcde")]), "t")
+case("sessionScenario", '{"routes":[5]}', "t")
+case("sessionScenario", script([route(SESSIONS, body='{"sessionId":"x"}', headers={"X-Test": None})]), "t")
+# F22: route headers go out in case-sensitive TreeMap order.
+case("sessionScenario", script([route(SESSIONS, body='{"sessionId":"x"}', headers={"cf-mitigated": "none", "CF-Mitigated": "challenge"})]), "t")
+# F9/F10/F11: lenient tokens, separators, surrogate pairs.
+for body in ('{"sessionId":-Infinity}', '{"sessionId":0x10}', '{"sessionId":1-2}', '{"sessionId"="x"}', '{"sessionId":"x";"z":2}', '{"sessionId":"\\ud83d\\ude00"}'):
+    case("sessionScenario", script([route(SESSIONS, body=body)]), "t")
+# F12: the session body writer leaves = raw and escapes U+2028.
+case("sessionScenario", script([route(SESSIONS, body='{"sessionId":"a"}')]), "a=b")
+case("sessionScenario", script([route(SESSIONS, body='{"sessionId":"a"}')]), "a\u2028b")
+# F13: array accessors delegate at size 1 and throw IllegalStateException (null) otherwise.
+case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}'), route(ACCOUNTS, body='[{"accountId":"1","displayName":["a","b"]}]')]), "sess")
+case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}'), route(ACCOUNTS, body='[{"accountId":"1","displayName":["bob"]}]')]), "sess")
+# F14/F15: delayMs truncates like a long; a null request keeps the default.
+login(PORT, 5000, [{"request": SHIM, "delayMs": 1.5}, CAPTURE])
+login(PORT, 5000, [{"request": None}, CAPTURE])
+# F16: dot segments, fragments, query-only and empty references.
+case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "../target"}, body=""), route("/game-session/target", body='{"sessionId":"x"}')]), "t")
+case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "{BASE}/target#frag"}, body=""), route("/target", body='{"sessionId":"x"}')]), "t")
+case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "#f"}, body="")]), "t")
+case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "?x=1"}, body="")]), "t")
+# F17/F18: illegal Location components; non-latin1 wire characters become '?'.
+case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "/x?a b"}, body="")]), "t")
+case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "ht tp://x"}, body="")]), "t")
+case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "//ho st/x"}, body="")]), "t")
+case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "€ bad"}, body="")]), "t")
+case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}'), route(ACCOUNTS, body="[]")]), "€")
+# An out-of-range status is an invalid script (refused before any request); a delayed route pins
+# the client's own 10 s timeout, once alone and once ahead of a normal request.
+case("sessionScenario", script([route(SESSIONS, status=-5, body='{"sessionId":"x"}')]), "t")
+case("sessionScenario", script([dict(route(SESSIONS, body='{"sessionId":"x"}'), delayMs=10500)]), "t")
+case("sessionScenario", script([dict(route(SESSIONS, body='{"sessionId":"x"}'), delayMs=300)]), "t")
+case("sessionScenario", script([dict(route(SESSIONS, body='{"sessionId":"x"}'), delayMs=None)]), "t")
+case("charactersScenario", script([dict(route(SESSIONS, body='{"sessionId":"s"}'), delayMs=10500), route(ACCOUNTS, body="[]")]), "sess")
+# F23: occupyPort is read before the timeout arithmetic; the browser starts before both fail.
+login(PORT, 9223372036854775807, [{"occupyPort": None}])
+login(PORT, 9223372036854775807, [{"occupyPort": True}])
+
 lines = [json.dumps(c, ensure_ascii=True) for c in cases]
 with open(OUT, "w", encoding="ascii", newline="\n") as f:
     f.write("\n".join(lines) + "\n")

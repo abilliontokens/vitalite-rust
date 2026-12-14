@@ -146,10 +146,11 @@ public final class JagexAuthSeam {
             }
         }
         List<String> served = new ArrayList<>();
+        java.util.concurrent.atomic.AtomicBoolean running = new java.util.concurrent.atomic.AtomicBoolean(true);
         JagexLogin login = new JagexLogin(port);
         String realAuthorizeUrl = login.getAuthorizeUrl();
         Thread browser = new Thread(
-                () -> browse(port, requests, login, realAuthorizeUrl, served), "JagexAuthSeamBrowser");
+                () -> browse(port, requests, login, realAuthorizeUrl, served, running), "JagexAuthSeamBrowser");
         browser.setDaemon(true);
         browser.start();
         String idToken = "";
@@ -169,6 +170,9 @@ public final class JagexAuthSeam {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
+        // The scripted browser must never outlive its scenario: a late connect would land on the
+        // next scenario's loopback port and answer it with a stale sign-in attempt.
+        running.set(false);
         if (held != null) {
             try {
                 held.close();
@@ -181,7 +185,7 @@ public final class JagexAuthSeam {
     }
 
     private static void browse(int port, JsonArray requests, JagexLogin login, String authorizeUrl,
-                               List<String> served) {
+                               List<String> served, java.util.concurrent.atomic.AtomicBoolean running) {
         Map<String, String> tokens = new TreeMap<>();
         int stateAt = authorizeUrl.indexOf("state=");
         if (stateAt >= 0) {
@@ -231,7 +235,7 @@ public final class JagexAuthSeam {
                 login.cancel();
                 return;
             }
-            Socket connection = connect(port);
+            Socket connection = connect(port, running);
             if (connection == null) {
                 return;
             }
@@ -255,9 +259,9 @@ public final class JagexAuthSeam {
         }
     }
 
-    private static Socket connect(int port) {
+    private static Socket connect(int port, java.util.concurrent.atomic.AtomicBoolean running) {
         long deadline = System.nanoTime() + 5_000_000_000L;
-        while (System.nanoTime() < deadline) {
+        while (running.get() && System.nanoTime() < deadline) {
             try {
                 return new Socket("127.0.0.1", port);
             } catch (IOException e) {
@@ -353,12 +357,14 @@ public final class JagexAuthSeam {
         final int status;
         final Map<String, String> headers;
         final byte[] body;
+        final long delayMs;
 
-        Route(String path, int status, Map<String, String> headers, byte[] body) {
+        Route(String path, int status, Map<String, String> headers, byte[] body, long delayMs) {
             this.path = path;
             this.status = status;
             this.headers = headers;
             this.body = body;
+            this.delayMs = delayMs;
         }
     }
 
@@ -371,6 +377,12 @@ public final class JagexAuthSeam {
             JsonObject o = element.getAsJsonObject();
             String path = o.has("path") ? o.get("path").getAsString() : "/";
             int status = o.has("status") ? o.get("status").getAsInt() : 200;
+            // The scripted server answers with a status line: a status it could not write is an
+            // invalid script, refused before any request is made.
+            if (status < 100 || status > 999) {
+                throw new IllegalArgumentException("route status out of range: " + status);
+            }
+            long delayMs = o.has("delayMs") ? o.get("delayMs").getAsLong() : 0;
             Map<String, String> headers = new TreeMap<>();
             if (o.has("headers") && o.get("headers").isJsonObject()) {
                 for (Map.Entry<String, JsonElement> h : o.getAsJsonObject("headers").entrySet()) {
@@ -385,7 +397,7 @@ public final class JagexAuthSeam {
             } else {
                 body = new byte[0];
             }
-            routes.add(new Route(path, status, headers, body));
+            routes.add(new Route(path, status, headers, body, delayMs));
         }
         return routes;
     }
@@ -430,6 +442,13 @@ public final class JagexAuthSeam {
                 out.write(notFound);
             }
             return;
+        }
+        if (matched.delayMs > 0) {
+            try {
+                Thread.sleep(matched.delayMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
         }
         for (Map.Entry<String, String> h : matched.headers.entrySet()) {
             exchange.getResponseHeaders().add(h.getKey(), h.getValue().replace("{BASE}", base));

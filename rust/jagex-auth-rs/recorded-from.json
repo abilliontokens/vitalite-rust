@@ -1,9 +1,9 @@
 {
   "unit": "plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java",
   "files": 1,
-  "fingerprint": "439aff2de7fc46f1",
+  "fingerprint": "57245f379c7e5b00",
   "file_sha256": {
-    "plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java": "9e0acacf977e8b09f98f3ab18aa1fb106c5cebd98895dbbb7a7b41fe0d40f761"
+    "plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java": "4bd1100fd2cdecb8a15bd7fb75e15bbf7a47ee717525a95d24d6158db04f4bc8"
   },
   "closure": 2,
   "loosened": {
@@ -21,9 +21,9 @@
     "LC_MESSAGES": null,
     "LANG": "C.UTF-8"
   },
-  "cases": 1689,
-  "cases_hash": "2527f5e5b4250d8f",
-  "generated": 1739,
+  "cases": 1775,
+  "cases_hash": "553cf4455faac524",
+  "generated": 1826,
   "dropped": 0,
   "inapplicable": 41,
   "explored": [],
@@ -35,10 +35,10 @@
   "invocation": {
     "args": [
       "record",
-      "rust\\jagex-auth-rs",
+      "rust/jagex-auth-rs",
       "--messages",
       "--inputs",
-      "rust\\inputs\\jagex-auth.jsonl"
+      "rust/inputs/jagex-auth.jsonl"
     ],
     "cwd": "../.."
   }
