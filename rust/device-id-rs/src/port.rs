@@ -74,14 +74,16 @@ pub fn probe(os_type: i64, fake_stdout: Option<String>) -> Result<String, String
     }
     let mut device_id = units_of(UNKNOWN_DEVICE_ID);
     if let Some(output) = fake_stdout {
-        let parsed = match os_type {
-            1 => parsed(parse_windows(output)?),
-            2 => parsed(parse_mac(output)?),
-            _ => parsed(parse_linux(output)?),
+        // a parser that throws is swallowed, as the original's catch does: the id stays unknown
+        let document = match os_type {
+            1 => parse_windows(output),
+            2 => parse_mac(output),
+            _ => parse_linux(output),
         };
-        match parsed {
-            Ok(value) => device_id = units_of(&value),
-            Err((class, message)) => return Ok(error_json(&class, message.as_deref())),
+        if let Ok(document) = document
+            && let Ok(value) = parsed(document)
+        {
+            device_id = units_of(&value);
         }
     }
     if os_type == 1 && (device_id.is_empty() || device_id == units_of(UNKNOWN_DEVICE_ID)) {
@@ -314,10 +316,10 @@ mod tests {
             probe(1, None).unwrap(),
             format!(r#"{{"value":"{UNKNOWN_DEVICE_ID}","error":null}}"#)
         );
-        // a parse that throws is the error document, after the Windows fallback has answered the unknown id
+        // a parse that throws is swallowed, as the original's catch does: the id stays unknown
         assert_eq!(
             probe(2, Some("no marker".to_string())).unwrap(),
-            r#"{"value":null,"error":{"class":"java.lang.StringIndexOutOfBoundsException","message":"begin -1, end 35, length 9"}}"#
+            format!(r#"{{"value":"{UNKNOWN_DEVICE_ID}","error":null}}"#)
         );
     }
 

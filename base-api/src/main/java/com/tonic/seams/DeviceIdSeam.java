@@ -54,16 +54,34 @@ public final class DeviceIdSeam {
     }
 
     /**
-     * The whole probe for an OS, the command's output given (the parser tests included, and the fallback a Windows id
-     * that comes out empty or unknown runs: it starts a process, so those cases are the real one).
+     * The whole probe for an OS, the command's output given. The original's Windows fallback (powershell, when nothing
+     * parsed) is not run: it is a real product UUID of the machine, which the recording must not hold. A Windows case
+     * that would run it answers the unknown id instead, which is the port's documented behaviour too.
      *
      * @param osType     the OS, as {@code OS} numbers it: 1 Windows, 2 macOS, 3 Linux, 4 unknown
      * @param fakeStdout the output the command prints, or null when it cannot run
      * @return the JSON {@code {"value":v,"error":null}} or {@code {"value":null,"error":{class,message}}}
      */
     public static String probe(int osType, String fakeStdout) {
+        if (osType == 1 && windowsWouldFallBack(fakeStdout)) {
+            return value(DeviceID.UNKNOWN_DEVICE_ID);
+        }
         Function<String[], String> run = command -> fakeStdout;
         return answer(VANILLA_WITH, osType, run);
+    }
+
+    /** Whether the Windows probe would reach the fallback: the id parsed from the output is empty or unknown. */
+    private static boolean windowsWouldFallBack(String output) {
+        if (output == null) {
+            return true;
+        }
+        try {
+            return answer(PARSE_WINDOWS, output).contains("\"error\":null") == false
+                    || answer(PARSE_WINDOWS, output).contains("\"value\":\"\"")
+                    || answer(PARSE_WINDOWS, output).contains(DeviceID.UNKNOWN_DEVICE_ID);
+        } catch (Exception e) {
+            return true;
+        }
     }
 
     /**

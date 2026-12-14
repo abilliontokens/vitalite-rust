@@ -674,17 +674,17 @@
 {"fn":"probe","args":[-2147483648,"a.b.ckey_name-1"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,"helloé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[255,"﻿bom"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[2,"ünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"probe","args":[2,"ünïcödé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[-2147483648,"ünïcödé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-100,".leading"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[255,"src/a/b.tsline1\nline2"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-2147483648,"﻿bom"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[2,"  padded  Hello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 21\"}}","post":true}
+{"fn":"probe","args":[2,"  padded  Hello World"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[255,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-1,"HELLO.leading"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[100,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,"hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[1,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 7, length 7\"}}","post":true}
+{"fn":"probe","args":[1,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[100,"hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,"\ud83d\ude00"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,"日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
@@ -692,9 +692,9 @@
 {"fn":"probe","args":[-1,".leading"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[0,"﻿bomHello World"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[7,"straße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[2,"emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 14\"}}","post":true}
+{"fn":"probe","args":[2,"emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[-2147483648,".leading"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[1,"abc"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 3, length 3\"}}","post":true}
+{"fn":"probe","args":[1,"abc"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,"src/a/b.ts"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[0,"tab\tseparated"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-100,"ns:key.path"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
@@ -706,7 +706,7 @@
 {"fn":"probe","args":[-1,"emoji \ud83d\udc4d\ud83c\udffd mix"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[255,"./x/**/*.json"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-100,"日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[1,"ab"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 2, length 2\"}}","post":true}
+{"fn":"probe","args":[1,"ab"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,"hello"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[100,"src/a/b.ts"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[42,".leading日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
@@ -715,7 +715,7 @@
 {"fn":"probe","args":[-100,"line1\nline2"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[100,"line1\nline2ünïcödé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[7,"﻿bom"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[2,"a..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 4\"}}","post":true}
+{"fn":"probe","args":[2,"a..b"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[100,"abc"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[42,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[7,"a:b:c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
@@ -726,10 +726,10 @@
 {"fn":"probe","args":[255,"日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[100,"Hello World{name} has {count} items"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[42,"straße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[2,"ns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 11\"}}","post":true}
+{"fn":"probe","args":[2,"ns:key.path"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[42,"hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[100,"line1\nline2"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[1,"a..b"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 4, length 4\"}}","post":true}
+{"fn":"probe","args":[1,"a..b"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[-2147483648,"a..b日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[42,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[100,"﻿bom"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
@@ -744,7 +744,7 @@
 {"fn":"probe","args":[-100,"hello"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[7,"Hello Worldkey_name-1"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[0,"İstanbul"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[2,"﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 4\"}}","post":true}
+{"fn":"probe","args":[2,"﻿bom"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[7,"éünïcödé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[42,":"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-100,"İstanbul"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
@@ -757,7 +757,7 @@
 {"fn":"probe","args":[255,"a\ud83d\ude00b\ud83d\ude00c日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-1,"hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[0,"key_name-1straße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[1,"﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 4, length 4\"}}","post":true}
+{"fn":"probe","args":[1,"﻿bom"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,"ns:key.path"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[0,"a..bHELLO"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[42,"{name} has {count} items"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
@@ -767,23 +767,23 @@
 {"fn":"probe","args":[0,"hello"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-2147483648,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-100,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[2,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"probe","args":[2,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,"key_name-1ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[255,"a:b:cstraße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[255,"trailing."],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-1,"  padded  a.b.c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[2,"hello"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true}
+{"fn":"probe","args":[2,"hello"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[255,"a\ud83d\ude00b\ud83d\ude00c:"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-100,"a.b.c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[1,"ns:key.path"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"probe","args":[1,"ns:key.path"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[-1,"﻿bomstraße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[7,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[255,"a.b.c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[0,"{name} has {count} items"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[2,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 7\"}}","post":true}
+{"fn":"probe","args":[2,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[-100,"a..bé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-100,""],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[1,"ΣΊΣΥΦΟΣünïcödé"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 14, length 14\"}}","post":true}
+{"fn":"probe","args":[1,"ΣΊΣΥΦΟΣünïcödé"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[0,"src/a/b.ts"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[255,"HELLOstraße"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-1,"./x/**/*.json"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
@@ -808,8 +808,8 @@
 {"fn":"probe","args":[2147483647,""],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[7,"\ud83d\ude00"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-1,"ünïcödé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[1,"{name} has {count} items"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 24, length 24\"}}","post":true}
-{"fn":"probe","args":[1,"İstanbul"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 8, length 8\"}}","post":true}
+{"fn":"probe","args":[1,"{name} has {count} items"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"İstanbul"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,"key_name-1"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-100,"hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[0,"a..bΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
@@ -820,9 +820,9 @@
 {"fn":"probe","args":[0,"key_name-1"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,"trailing."],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[7,"a:b:cHello World"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[2,"日本語のテキスト"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true}
-{"fn":"probe","args":[1,"a.b.c"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 5, length 5\"}}","post":true}
-{"fn":"probe","args":[1,""],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 0, length 0\"}}","post":true}
+{"fn":"probe","args":[2,"日本語のテキスト"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,"a.b.c"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
+{"fn":"probe","args":[1,""],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[-2147483648,"hello.leading"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-100,"tab\tseparated"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,"a.b.c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
@@ -839,7 +839,7 @@
 {"fn":"probe","args":[2147483647,"ΣΊΣΥΦΟΣ"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-1,"abc./x/**/*.json"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[100,"a"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[1,"Hello World"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 11, length 11\"}}","post":true}
+{"fn":"probe","args":[1,"Hello World"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,":hello world"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[255,"ünïcödé"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[2147483647,"a\ud83d\ude00b\ud83d\ude00c"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
@@ -849,7 +849,7 @@
 {"fn":"probe","args":[2147483647,"ΣΊΣΥΦΟΣ日本語のテキスト"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[7,"a..bhello"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[42,"é{name} has {count} items"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
-{"fn":"probe","args":[2,"a:b:c﻿bom"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 9\"}}","post":true}
+{"fn":"probe","args":[2,"a:b:c﻿bom"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true}
 {"fn":"probe","args":[-7,"abc"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[-1,"abc"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
 {"fn":"probe","args":[0,"abc"],"ok":"{\"value\":\"Unknown\",\"error\":null}","post":true}
@@ -1129,14 +1129,14 @@
 {"fn":"parseLinux","args":["zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\n"],"ok":"{\"value\":\"zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz\",\"error\":null}","post":true,"from":{"source":"inputs","line":25,"file":"rust/inputs/device-id.jsonl"}}
 {"fn":"parseLinux","args":["éééééééééééééééééééééééééééééééé"],"ok":"{\"value\":\"\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9-\\u00e9\\u00e9\\u00e9\\u00e9-\\u00e9\\u00e9\\u00e9\\u00e9-\\u00e9\\u00e9\\u00e9\\u00e9-\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\\u00e9\",\"error\":null}","post":true,"from":{"source":"inputs","line":26,"file":"rust/inputs/device-id.jsonl"}}
 {"fn":"probe","args":[1,"UUID\n4C4C4544-0032-3410-804A-CAC04F4E4733\n"],"ok":"{\"value\":\"4C4C4544-0032-3410-804A-CAC04F4E4733\",\"error\":null}","post":true,"from":{"source":"inputs","line":27,"file":"rust/inputs/device-id.jsonl"}}
-{"fn":"probe","args":[2,"UUID\n4C4C4544-0032-3410-804A-CAC04F4E4733\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 42\"}}","post":true,"from":{"source":"inputs","line":28,"file":"rust/inputs/device-id.jsonl"}}
-{"fn":"probe","args":[2,"UUID\n\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 6\"}}","post":true,"from":{"source":"inputs","line":29,"file":"rust/inputs/device-id.jsonl"}}
-{"fn":"probe","args":[2,"UUID\n12345678-0000-0000-0000-123456789012\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 42\"}}","post":true,"from":{"source":"inputs","line":30,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"UUID\n4C4C4544-0032-3410-804A-CAC04F4E4733\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":28,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"UUID\n\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":29,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"UUID\n12345678-0000-0000-0000-123456789012\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":30,"file":"rust/inputs/device-id.jsonl"}}
 {"fn":"probe","args":[2,"      UUID: 00000000-1111-2222-3333-444444444444\n"],"ok":"{\"value\":\"00000000-1111-2222-3333-444444\",\"error\":null}","post":true,"from":{"source":"inputs","line":31,"file":"rust/inputs/device-id.jsonl"}}
-{"fn":"probe","args":[2,"no uuid\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 8\"}}","post":true,"from":{"source":"inputs","line":32,"file":"rust/inputs/device-id.jsonl"}}
-{"fn":"probe","args":[2,"0123456789abcdef0123456789abcdef\n"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 33\"}}","post":true,"from":{"source":"inputs","line":33,"file":"rust/inputs/device-id.jsonl"}}
-{"fn":"probe","args":[2,"0123456789abcdef0123456789abcdef"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 32\"}}","post":true,"from":{"source":"inputs","line":34,"file":"rust/inputs/device-id.jsonl"}}
-{"fn":"probe","args":[2,"short"],"ok":"{\"value\":null,\"error\":{\"class\":\"java.lang.StringIndexOutOfBoundsException\",\"message\":\"begin -1, end 35, length 5\"}}","post":true,"from":{"source":"inputs","line":35,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"no uuid\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":32,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"0123456789abcdef0123456789abcdef\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":33,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"0123456789abcdef0123456789abcdef"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":34,"file":"rust/inputs/device-id.jsonl"}}
+{"fn":"probe","args":[2,"short"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":35,"file":"rust/inputs/device-id.jsonl"}}
 {"fn":"probe","args":[2,null],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":36,"file":"rust/inputs/device-id.jsonl"}}
 {"fn":"probe","args":[3,"UUID\n4C4C4544-0032-3410-804A-CAC04F4E4733\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":37,"file":"rust/inputs/device-id.jsonl"}}
 {"fn":"probe","args":[3,"UUID\n\n"],"ok":"{\"value\":\"12345678-0000-0000-0000-123456789012\",\"error\":null}","post":true,"from":{"source":"inputs","line":38,"file":"rust/inputs/device-id.jsonl"}}

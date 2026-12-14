@@ -23,6 +23,8 @@ sea-planner-rs = { path = "../../sea-planner-rs", default-features = false }
 mouse-packet-rs = { path = "../../mouse-packet-rs", default-features = false }
 packet-map-rs = { path = "../../packet-map-rs", default-features = false }
 trajectory-rs = { path = "../../trajectory-rs", default-features = false }
+device-id-rs = { path = "../../device-id-rs", default-features = false }
+serde_json = "1"
 jni = "0.22.4"
 memmap2 = "0.9"
 slab = "0.4"
