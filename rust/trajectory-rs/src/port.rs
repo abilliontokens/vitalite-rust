@@ -2,10 +2,13 @@
 //! `TrajectoryGenerator` with the recorded-trajectory database, the adaptive profile, the similarity retrieval, the dynamic
 //! time warping and the noise it stands on.
 //!
-//! Production code (`vitalite-jni`, later) calls the typed `pub` items: [`Database`], [`GeneratorState`], [`generate`],
-//! [`warp`], [`blend`], [`analyze_database`], [`JavaRandom`]. The seam exports (`generate_series` and its four siblings)
-//! are adapters that write what the seam writes. Time is an argument throughout, as in the seam: where the originals read
-//! the wall clock the caller passes it in, and where they print, [`generate`] returns the lines for the caller to print.
+//! Production code (`vitalite-jni`) calls the typed `pub` items: [`Database`], [`GeneratorState`], [`generate`],
+//! [`warp`], [`blend`], [`analyze_database`], [`JavaRandom`], and, for the file the database is kept in, [`save_vt2`]
+//! and [`load_vt2`]. The seam exports (`generate_series` and its four siblings) are adapters that write what the seam
+//! writes; no export reaches the two `.vt2` entries (the original wrote Java serialization, which the seam does not
+//! touch), so they are held by `tests/port.rs` and not by the recorded cases. Time is an argument throughout, as in the
+//! seam: where the originals read the wall clock the caller passes it in, and where they print, [`generate`] returns the
+//! lines for the caller to print.
 //!
 //! Arithmetic is Java's: `int` sums and products wrap, a `double` turns into an `int` by saturating, `Math.round` is
 //! JDK 11's, and `Math.min` and `Math.max` carry a NaN. `Math.atan2` is fdlibm's, as `libm::atan2` is, bit for bit;
@@ -383,10 +386,13 @@ pub fn compute_similarity(a: &Metadata, b: &Metadata) -> f64 {
     distance_ratio * 0.4 + angle_score * 0.35 + velocity_score * 0.15 + curvature_score * 0.1
 }
 
+/// A recorded path: its points, what it is summed up as, and the clock `Database::add` stamped it with (what
+/// `Trajectory.getRecordedTime` answers).
 #[derive(Clone, Debug)]
 pub struct Record {
     pub points: Vec<Point>,
     pub metadata: Metadata,
+    pub recorded_time: i64,
 }
 
 /// `TrajectoryDatabase`: the recorded paths and when it last changed.
@@ -406,10 +412,18 @@ impl Database {
 
     /// `addTrajectory`: a path of fewer than two points is dropped and leaves the update time alone.
     pub fn add(&mut self, points: &[Point], now_ms: i64) {
+        self.add_owned(points.to_vec(), now_ms);
+    }
+
+    /// [`Database::add`] for a path the caller owns, which is kept as it is: what the bindings and `load_vt2` use, so
+    /// that a path is not copied twice.
+    pub fn add_owned(&mut self, points: Vec<Point>, now_ms: i64) {
         if points.len() >= 2 {
+            let metadata = metadata_from_points(&points);
             self.records.push(Record {
-                points: points.to_vec(),
-                metadata: metadata_from_points(points),
+                points,
+                metadata,
+                recorded_time: now_ms,
             });
             self.last_update_time = now_ms;
         }
@@ -430,6 +444,96 @@ impl Database {
         scored.sort_by(|a, b| (-a.1).total_cmp(&(-b.1)));
         Ok(scored.into_iter().take(limit).map(|(i, _)| i).collect())
     }
+}
+
+// ───────────────────────────────────────── the `.vt2` file ─────────────────────────────────────────
+
+/// The first four bytes of a `.vt2` file: `VT2` and a NUL.
+const VT2_MAGIC: [u8; 4] = *b"VT2\0";
+const VT2_VERSION: u32 = 1;
+/// The bytes of a point in a `.vt2` file: an `i32` x, an `i32` y and an `i64` time.
+const VT2_POINT_LEN: usize = 16;
+
+/// The database as a `.vt2` file, which `TrajectoryService` keeps in place of the Java serialization of the original:
+/// `VT2\0`, a `u32` version (1) and a `u32` record count, then each record as a `u32` point count and its points as an
+/// `i32` x, an `i32` y and an `i64` time, all little-endian. What the records are summed up as and when they were
+/// recorded are not kept: reading the file makes them again.
+pub fn save_vt2(db: &Database) -> Vec<u8> {
+    let points: usize = db.records.iter().map(|r| r.points.len()).sum();
+    let mut out = Vec::with_capacity(12 + 4 * db.records.len() + VT2_POINT_LEN * points);
+    out.extend_from_slice(&VT2_MAGIC);
+    out.extend_from_slice(&VT2_VERSION.to_le_bytes());
+    out.extend_from_slice(&(db.records.len() as u32).to_le_bytes());
+    for record in &db.records {
+        out.extend_from_slice(&(record.points.len() as u32).to_le_bytes());
+        for p in &record.points {
+            out.extend_from_slice(&p.x.to_le_bytes());
+            out.extend_from_slice(&p.y.to_le_bytes());
+            out.extend_from_slice(&p.t.to_le_bytes());
+        }
+    }
+    out
+}
+
+/// The next `len` bytes of `bytes`, which then move on past them; `None` when fewer are left.
+fn take<'a>(bytes: &mut &'a [u8], len: usize) -> Option<&'a [u8]> {
+    let (head, tail) = bytes.split_at_checked(len)?;
+    *bytes = tail;
+    Some(head)
+}
+
+fn take_u32(bytes: &mut &[u8]) -> Option<u32> {
+    take(bytes, 4).map(|head| u32::from_le_bytes(le(head, 0)))
+}
+
+/// `N` bytes of `bytes` from `at`, a short stretch padded with zeros: [`take`] and `chunks_exact` never give one.
+fn le<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
+    std::array::from_fn(|i| bytes.get(at + i).copied().unwrap_or_default())
+}
+
+/// `TrajectoryService.loadFromFile` over a `.vt2` file: the database takes on what the file holds. Once the header is
+/// right (`VT2\0`, version 1, a record count) the database is emptied and stamped `now_ms`, as `clear(nowMillis)` does,
+/// and the records are added in file order as `addTrajectory(points, nowMillis)` adds them: one of fewer than two points
+/// is dropped and the others are stamped `now_ms`. The answer is the count in the header, whatever was dropped; bytes
+/// after the last record are ignored. A wrong magic or version is an error before the database is touched. A file that
+/// ends inside a record, or before its count is met, is an error that leaves the complete records before it in the
+/// database.
+pub fn load_vt2(db: &mut Database, bytes: &[u8], now_ms: i64) -> Result<u32, String> {
+    let mut rest = bytes;
+    if take(&mut rest, 4) != Some(&VT2_MAGIC[..]) {
+        return Err("not a trajectory file: bad magic".to_string());
+    }
+    let Some(version) = take_u32(&mut rest) else {
+        return Err("trajectory file ends inside its header".to_string());
+    };
+    if version != VT2_VERSION {
+        return Err(format!("unsupported trajectory file version {version}"));
+    }
+    let Some(count) = take_u32(&mut rest) else {
+        return Err("trajectory file ends inside its header".to_string());
+    };
+    db.records.clear();
+    db.last_update_time = now_ms;
+    for index in 0..count {
+        let body = take_u32(&mut rest)
+            .and_then(|n| usize::try_from(n).ok()?.checked_mul(VT2_POINT_LEN))
+            .and_then(|len| take(&mut rest, len));
+        let Some(body) = body else {
+            return Err(format!(
+                "trajectory file ends inside record {index} of {count}"
+            ));
+        };
+        let (chunks, _) = body.as_chunks::<VT2_POINT_LEN>();
+        let points = (chunks.iter())
+            .map(|c| Point {
+                x: i32::from_le_bytes(le(c, 0)),
+                y: i32::from_le_bytes(le(c, 4)),
+                t: i64::from_le_bytes(le(c, 8)),
+            })
+            .collect();
+        db.add_owned(points, now_ms);
+    }
+    Ok(count)
 }
 
 // ───────────────────────────────────────── the adaptive profile ─────────────────────────────────────────

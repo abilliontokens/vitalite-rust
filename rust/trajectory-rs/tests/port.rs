@@ -448,3 +448,224 @@ fn the_exports_refuse_arrays_that_do_not_add_up_in_the_order_the_seam_does() {
         Err("IllegalArgumentException: bad records".to_string())
     );
 }
+
+/// A database of the paths, every one stamped `now`.
+fn database_of(paths: &[Vec<Point>], now: i64) -> Database {
+    let mut db = Database::new(now);
+    for path in paths {
+        db.add(path, now);
+    }
+    db
+}
+
+fn same_bits(a: &Metadata, b: &Metadata) -> bool {
+    [a.distance, a.angle, a.avg_velocity, a.curvature].map(f64::to_bits)
+        == [b.distance, b.angle, b.avg_velocity, b.curvature].map(f64::to_bits)
+        && a.duration == b.duration
+}
+
+#[test]
+fn a_database_stamps_what_it_adds_with_the_clock_it_is_given() {
+    let mut db = Database::new(10);
+    db.add(&[p(1, 1, 1), p(2, 2, 2)], 20);
+    db.add(&[p(1, 1, 1)], 30);
+    db.add(&[p(3, 3, 3), p(4, 4, 4)], 40);
+    assert_eq!(
+        db.records
+            .iter()
+            .map(|r| r.recorded_time)
+            .collect::<Vec<_>>(),
+        vec![20, 40]
+    );
+    assert_eq!(db.last_update_time, 40);
+}
+
+#[test]
+fn a_vt2_file_is_the_magic_the_version_the_count_and_the_points_little_endian() {
+    let mut db = Database::new(1);
+    db.add(&[p(1, -2, 3), p(0x0102_0304, i32::MIN, -1)], 9);
+    #[rustfmt::skip]
+    let expected: Vec<u8> = vec![
+        b'V', b'T', b'2', 0,        // magic
+        1, 0, 0, 0,                 // version
+        1, 0, 0, 0,                 // one record
+        2, 0, 0, 0,                 // of two points
+        1, 0, 0, 0,  0xFE, 0xFF, 0xFF, 0xFF,  3, 0, 0, 0, 0, 0, 0, 0,
+        4, 3, 2, 1,  0, 0, 0, 0x80,  0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
+    ];
+    assert_eq!(save_vt2(&db), expected);
+    // an empty database is the header and nothing else
+    assert_eq!(
+        save_vt2(&Database::new(1)),
+        vec![b'V', b'T', b'2', 0, 1, 0, 0, 0, 0, 0, 0, 0]
+    );
+}
+
+#[test]
+fn a_saved_database_loads_back_as_the_same_records_in_place_of_what_the_database_held() {
+    let paths = vec![
+        vec![p(1, 2, 3), p(4, 5, 6)],
+        vec![
+            p(-1, -1, i64::MIN),
+            p(i32::MAX, i32::MIN, i64::MAX),
+            p(7, 7, 7),
+        ],
+        east(200, 300),
+        vec![p(0, 0, 0), p(0, 0, 0)],
+    ];
+    let saved = database_of(&paths, 100);
+    let bytes = save_vt2(&saved);
+
+    let mut loaded = database_of(&vec![vec![p(9, 9, 9), p(8, 8, 8)]; 3], 3);
+    assert_eq!(load_vt2(&mut loaded, &bytes, 777), Ok(4));
+    assert_eq!(loaded.records.len(), 4);
+    for (was, is) in saved.records.iter().zip(&loaded.records) {
+        assert_eq!(was.points, is.points);
+        assert!(same_bits(&was.metadata, &is.metadata));
+        assert_eq!(is.recorded_time, 777);
+    }
+    assert_eq!(loaded.last_update_time, 777);
+    assert_eq!(save_vt2(&loaded), bytes);
+}
+
+#[test]
+fn an_empty_file_body_empties_the_database_and_stamps_it() {
+    let mut db = database_of(&[east(200, 300)], 5);
+    assert_eq!(load_vt2(&mut db, &save_vt2(&Database::new(1)), 50), Ok(0));
+    assert_eq!((db.records.len(), db.last_update_time), (0, 50));
+}
+
+#[test]
+fn a_wrong_magic_or_version_is_an_error_that_leaves_the_database_alone() {
+    let mut db = database_of(&[east(200, 300)], 6);
+    let good = save_vt2(&db);
+    let with = |at: usize, byte: u8| {
+        let mut bytes = good.clone();
+        bytes[at] = byte;
+        bytes
+    };
+    let refused: [(Vec<u8>, &str); 8] = [
+        (vec![], "bad magic"),
+        (good[..3].to_vec(), "bad magic"),
+        (with(0, b'X'), "bad magic"),
+        (with(3, 1), "bad magic"),
+        (with(4, 0), "version 0"),
+        (with(4, 2), "version 2"),
+        (good[..6].to_vec(), "ends inside its header"),
+        (good[..11].to_vec(), "ends inside its header"),
+    ];
+    for (bytes, reason) in refused {
+        let error = load_vt2(&mut db, &bytes, 99).unwrap_err();
+        assert!(error.contains(reason), "{error:?} for {reason}");
+        assert_eq!((db.records.len(), db.last_update_time), (1, 6), "{reason}");
+    }
+    // the version is a whole u32
+    assert!(
+        load_vt2(&mut db, &with(7, 1), 99)
+            .unwrap_err()
+            .contains("version 16777217")
+    );
+}
+
+#[test]
+fn a_file_that_ends_inside_a_record_leaves_the_complete_records_before_it() {
+    let paths = [east(200, 300), east(100, 200), east(300, 400)];
+    let good = save_vt2(&database_of(&paths, 1));
+    let second_ends = 12 + (4 + 16 * 5) * 2;
+    // cut inside the third record's points, inside its point count, and exactly where it would begin
+    for (cut, kept) in [
+        (good.len() - 1, 2),
+        (second_ends + 2, 2),
+        (second_ends, 2),
+        (second_ends + 4, 2),
+        (12 + 4 + 16 * 5 + 7, 1),
+        (12, 0),
+    ] {
+        let mut db = database_of(&vec![east(50, 50); 4], 2);
+        let error = load_vt2(&mut db, &good[..cut], 88).unwrap_err();
+        assert!(error.contains("ends inside record"), "{cut}: {error}");
+        assert_eq!(db.records.len(), kept, "{cut}");
+        assert_eq!(db.last_update_time, 88, "{cut}");
+        let first = paths.iter().zip(&db.records);
+        assert!(first.clone().all(|(path, record)| path == &record.points));
+    }
+    // a count that promises more records than the file holds
+    let mut more = good.clone();
+    more[8] = 5;
+    let mut db = Database::new(0);
+    let error = load_vt2(&mut db, &more, 1).unwrap_err();
+    assert!(error.contains("ends inside record 3 of 5"), "{error}");
+    assert_eq!(db.records.len(), 3);
+}
+
+#[test]
+fn bytes_after_the_last_record_and_records_past_the_count_are_ignored() {
+    let paths = [east(200, 300), east(100, 200), east(300, 400)];
+    let good = save_vt2(&database_of(&paths, 1));
+    let mut trailing = good.clone();
+    trailing.extend_from_slice(b"anything at all");
+    let mut db = Database::new(0);
+    assert_eq!(load_vt2(&mut db, &trailing, 4), Ok(3));
+    assert_eq!(db.records.len(), 3);
+    // the header says two: the third record is trailing bytes
+    let mut two = good.clone();
+    two[8] = 2;
+    assert_eq!(load_vt2(&mut db, &two, 5), Ok(2));
+    assert_eq!(db.records.len(), 2);
+}
+
+#[test]
+fn a_record_of_fewer_than_two_points_in_a_file_is_dropped_as_the_database_drops_it() {
+    #[rustfmt::skip]
+    let bytes: Vec<u8> = vec![
+        b'V', b'T', b'2', 0, 1, 0, 0, 0, 3, 0, 0, 0,
+        1, 0, 0, 0,  1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0,
+        2, 0, 0, 0,  1, 0, 0, 0, 2, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0,  4, 0, 0, 0, 5, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    let mut db = Database::new(0);
+    // the count is the header's, as the original's lastSavedCount is
+    assert_eq!(load_vt2(&mut db, &bytes, 12), Ok(3));
+    assert_eq!(db.records.len(), 1);
+    assert_eq!(db.records[0].points, vec![p(1, 2, 3), p(4, 5, 6)]);
+}
+
+#[test]
+fn a_count_the_file_cannot_hold_costs_nothing() {
+    let header = |count: u32| {
+        let mut bytes = b"VT2\0".to_vec();
+        bytes.extend_from_slice(&1u32.to_le_bytes());
+        bytes.extend_from_slice(&count.to_le_bytes());
+        bytes
+    };
+    let mut db = Database::new(0);
+    let error = load_vt2(&mut db, &header(u32::MAX), 1).unwrap_err();
+    assert!(
+        error.contains("ends inside record 0 of 4294967295"),
+        "{error}"
+    );
+    // a record that claims 2^32 - 1 points
+    let mut huge = header(1);
+    huge.extend_from_slice(&u32::MAX.to_le_bytes());
+    huge.extend_from_slice(&[0; 64]);
+    let error = load_vt2(&mut db, &huge, 1).unwrap_err();
+    assert!(error.contains("ends inside record 0 of 1"), "{error}");
+    assert!(db.records.is_empty());
+}
+
+#[test]
+fn warp_keeps_the_correctly_rounded_cosine_where_hotspots_intrinsic_is_a_bit_out() {
+    // Found by the 10,000-movement shadow run of the façade. The turn is 0.6942434869863772, whose cosine rounds to
+    // 0.7685379418814565 and which HotSpot's intrinsic gives as ...566. With that last bit the middle point lands on
+    // y = 52 in Java and on y = 51 here and in exact arithmetic: the one divergence of the port that its review
+    // documented (a rotated coordinate within an ulp of a half), and a sample of what ADR-008 sends to the user.
+    let source = [p(77, 183, 1085176), p(40, 242, 1085446), p(3, 301, 1085716)];
+    assert_eq!(
+        warp(&source, 449, 33, 336, 70, 1_700_100_015_000),
+        vec![
+            p(449, 33, 1_700_100_015_000),
+            p(393, 51, 1_700_100_015_270),
+            p(336, 70, 1_700_100_015_540)
+        ]
+    );
+}

@@ -1,19 +1,28 @@
 package com.tonic.services.mouserecorder.trajectory;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeTrajectory;
 import com.tonic.services.mouserecorder.IMouseMovementGenerator;
 import com.tonic.services.mouserecorder.MouseDataPoint;
 import com.tonic.services.mouserecorder.MouseMovementSequence;
 import com.tonic.util.config.ConfigFactory;
 import lombok.Getter;
 
+import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Trajectory-based mouse movement generator using DTW and retrieval.
  * Generates movements by retrieving similar recorded trajectories, warping them to fit context,
  * blending multiple candidates, and optionally adding noise for variation.
+ * <p>
+ * Over a database that Rust holds, with the {@code trajectory} unit running natively, a movement is made by a Rust
+ * generator: the config is read off the live proxy for each call, one crossing carries the movement, and the lines the
+ * original prints come back to be printed here. The Java below is the original, kept for
+ * {@code -Dvitalite.unit.trajectory=java} and for a database that Java holds.
  */
 public class TrajectoryGenerator implements IMouseMovementGenerator
 {
@@ -26,19 +35,39 @@ public class TrajectoryGenerator implements IMouseMovementGenerator
     private long lastProfileUpdate;
     private long lastMovementTimestamp;
 
+    /**
+     * The Rust generator this one is a façade of, 0 when the Java below generates. Fixed at construction.
+     */
+    private final long nativeHandle;
+
+    /**
+     * @param random The source of every draw; null for one of its own. When Rust generates it takes over the draws from
+     *               the state this {@code Random} is in: the instance is not drawn from afterwards, and what its owner
+     *               draws from it later does not move the generator
+     */
     public TrajectoryGenerator(TrajectoryDatabase database, Random random, TrajectoryGeneratorConfig config)
     {
         this.database = database;
-        this.random = random;
         this.config = config;
-        this.noiseGenerator = new NoiseGenerator(random);
         this.lastProfileUpdate = 0;
-        updateAdaptiveProfile();
+        this.nativeHandle = createNative(database, random, config);
+        if (nativeHandle != 0)
+        {
+            this.random = random;
+            this.noiseGenerator = null;
+            TrajectoryDatabase.Cleaning.CLEANER.register(this, new Release(nativeHandle));
+        }
+        else
+        {
+            this.random = random != null ? random : new Random();
+            this.noiseGenerator = new NoiseGenerator(this.random);
+            updateAdaptiveProfile();
+        }
     }
 
     public TrajectoryGenerator(TrajectoryDatabase database)
     {
-        this(database, new Random(), ConfigFactory.create(TrajectoryGeneratorConfig.class));
+        this(database, null, ConfigFactory.create(TrajectoryGeneratorConfig.class));
     }
 
     private void updateAdaptiveProfile()
@@ -67,6 +96,11 @@ public class TrajectoryGenerator implements IMouseMovementGenerator
     @Override
     public MouseMovementSequence generate(int startX, int startY, int endX, int endY, long startTimeMs)
     {
+        if (nativeHandle != 0)
+        {
+            return generateNative(startX, startY, endX, endY, startTimeMs);
+        }
+
         updateAdaptiveProfile();
 
         int dx = endX - startX;
@@ -419,12 +453,20 @@ public class TrajectoryGenerator implements IMouseMovementGenerator
     @Override
     public String getDescription()
     {
-        String adaptive = adaptiveProfile != null && adaptiveProfile.hasData() ? " [Adaptive]" : "";
+        boolean hasData = nativeHandle != 0
+            ? NativeTrajectory.generatorHasAdaptiveData(nativeHandle)
+            : adaptiveProfile != null && adaptiveProfile.hasData();
+        String adaptive = hasData ? " [Adaptive]" : "";
         return String.format("Trajectory generator (recorded=%d)%s", database.getTrajectoryCount(), adaptive);
     }
 
     public void setSeed(long seed)
     {
+        if (nativeHandle != 0)
+        {
+            NativeTrajectory.generatorSetSeed(nativeHandle, seed);
+            return;
+        }
         random.setSeed(seed);
     }
 
@@ -485,5 +527,226 @@ public class TrajectoryGenerator implements IMouseMovementGenerator
     {
         int adjustedMaxSamples;
         double adjustedInstantJumpChance;
+    }
+
+    /**
+     * Makes one movement in Rust, with the config as it reads now, and prints the lines the original prints for it
+     */
+    private MouseMovementSequence generateNative(int startX, int startY, int endX, int endY, long startTimeMs)
+    {
+        Object[] result = NativeTrajectory.generatorGenerate(nativeHandle, startX, startY, endX, endY, startTimeMs,
+            configInts(config), configDoubles(config), config.getNoiseType());
+
+        for (String line : (String[]) result[3])
+        {
+            System.out.println(line);
+        }
+
+        String errorClass = (String) result[4];
+        if (errorClass != null)
+        {
+            throw error(errorClass, (String) result[5]);
+        }
+
+        int[] xs = (int[]) result[0];
+        int[] ys = (int[]) result[1];
+        long[] ts = (long[]) result[2];
+        List<MouseDataPoint> points = new ArrayList<>(xs.length);
+        for (int i = 0; i < xs.length; i++)
+        {
+            points.add(new MouseDataPoint(xs[i], ys[i], ts[i]));
+        }
+        return new MouseMovementSequence(points);
+    }
+
+    /**
+     * Makes the Rust generator for a database that Rust holds, when the unit runs natively
+     * @return its handle, 0 when the Java code generates: the unit is off, the database is Java's, or the state of
+     * {@code random} cannot be read
+     */
+    private static long createNative(TrajectoryDatabase database, Random random, TrajectoryGeneratorConfig config)
+    {
+        long databaseHandle = database.nativeHandle();
+        if (databaseHandle == 0 || !NativeBridge.use("trajectory"))
+        {
+            return 0;
+        }
+
+        long seed48;
+        boolean hasGaussian = false;
+        double cachedGaussian = 0.0;
+        if (random == null)
+        {
+            // new Random() seeds itself from a counter and the clock, so any seed of this many bits is as good
+            seed48 = (System.nanoTime() ^ 0x5DEECE66DL) & ((1L << 48) - 1);
+        }
+        else
+        {
+            RandomState state = RandomState.of(random);
+            if (state == null)
+            {
+                return 0;
+            }
+            seed48 = state.seed48;
+            hasGaussian = state.hasGaussian;
+            cachedGaussian = state.cachedGaussian;
+        }
+
+        return NativeTrajectory.createGenerator(databaseHandle, seed48, hasGaussian, cachedGaussian,
+            configInts(config), configDoubles(config), config.getNoiseType());
+    }
+
+    /**
+     * The int fields of the config, in the order the native generator reads them: retrievalCount,
+     * variationAnalysisCount, maxSamplesPerMovement, movementDurationMs, minDistanceForTrajectory,
+     * maxDistanceForInstantJump, rapidModeThresholdMs, rapidModeShortDistanceThreshold,
+     * rapidModeMediumDistanceThreshold, useAdaptiveProfiling, rapidModeEnabled (the last two as 1 or 0)
+     */
+    private static int[] configInts(TrajectoryGeneratorConfig config)
+    {
+        return new int[]{
+            config.getRetrievalCount(),
+            config.getVariationAnalysisCount(),
+            config.getMaxSamplesPerMovement(),
+            config.getMovementDurationMs(),
+            config.getMinDistanceForTrajectory(),
+            config.getMaxDistanceForInstantJump(),
+            config.getRapidModeThresholdMs(),
+            config.getRapidModeShortDistanceThreshold(),
+            config.getRapidModeMediumDistanceThreshold(),
+            config.shouldUseAdaptiveProfiling() ? 1 : 0,
+            config.isRapidModeEnabled() ? 1 : 0
+        };
+    }
+
+    /**
+     * The double fields of the config, in the order the native generator reads them: whiteNoiseSigma,
+     * correlatedNoiseSigma, correlatedNoiseCorrelation, blendRandomness, instantJumpChance, rapidModeSampleReduction,
+     * rapidModeRandomChance
+     */
+    private static double[] configDoubles(TrajectoryGeneratorConfig config)
+    {
+        return new double[]{
+            config.getWhiteNoiseSigma(),
+            config.getCorrelatedNoiseSigma(),
+            config.getCorrelatedNoiseCorrelation(),
+            config.getBlendRandomness(),
+            config.getInstantJumpChance(),
+            config.getRapidModeSampleReduction(),
+            config.getRapidModeRandomChance()
+        };
+    }
+
+    /**
+     * The exception the Rust generator ended its movement in. The classes the port throws are made directly; any other
+     * is looked up by name.
+     */
+    private static RuntimeException error(String className, String message)
+    {
+        switch (className)
+        {
+            case "java.lang.IllegalArgumentException":
+                return new IllegalArgumentException(message);
+            case "java.lang.IndexOutOfBoundsException":
+                return new IndexOutOfBoundsException(message);
+            case "java.lang.ArrayIndexOutOfBoundsException":
+                return new ArrayIndexOutOfBoundsException(message);
+            case "java.lang.NullPointerException":
+                return new NullPointerException(message);
+            default:
+                break;
+        }
+
+        try
+        {
+            Object thrown = Class.forName(className).getConstructor(String.class).newInstance(message);
+            if (thrown instanceof RuntimeException)
+            {
+                return (RuntimeException) thrown;
+            }
+        }
+        catch (ReflectiveOperationException | RuntimeException e)
+        {
+            // not a class this can make: reported below by its name
+        }
+        return new IllegalStateException(message == null ? className : className + ": " + message);
+    }
+
+    /**
+     * What the cleaner does for one native generator. It holds the handle and nothing else, so it never keeps its owner
+     * alive; freeing a handle that was freed already is harmless.
+     */
+    private static final class Release implements Runnable
+    {
+        private final long handle;
+
+        Release(long handle)
+        {
+            this.handle = handle;
+        }
+
+        @Override
+        public void run()
+        {
+            NativeTrajectory.closeGenerator(handle);
+        }
+    }
+
+    /**
+     * Where a {@code java.util.Random} is: the state of its 48-bit generator and the second Gaussian it holds back. The
+     * fields are read by reflection when first needed, which JDK 11 allows with a warning; where they cannot be read
+     * (a newer JDK, or a subclass that may draw its own way) there is no state and the Java generator runs.
+     */
+    private static final class RandomState
+    {
+        private static final Field SEED = field("seed");
+        private static final Field HAVE_GAUSSIAN = field("haveNextNextGaussian");
+        private static final Field NEXT_GAUSSIAN = field("nextNextGaussian");
+
+        final long seed48;
+        final boolean hasGaussian;
+        final double cachedGaussian;
+
+        private RandomState(long seed48, boolean hasGaussian, double cachedGaussian)
+        {
+            this.seed48 = seed48;
+            this.hasGaussian = hasGaussian;
+            this.cachedGaussian = cachedGaussian;
+        }
+
+        /**
+         * @return the state of {@code random}, or null when it cannot be read
+         */
+        static RandomState of(Random random)
+        {
+            if (random.getClass() != Random.class || SEED == null || HAVE_GAUSSIAN == null || NEXT_GAUSSIAN == null)
+            {
+                return null;
+            }
+
+            try
+            {
+                long seed = ((AtomicLong) SEED.get(random)).get();
+                return new RandomState(seed, HAVE_GAUSSIAN.getBoolean(random), NEXT_GAUSSIAN.getDouble(random));
+            }
+            catch (IllegalAccessException | RuntimeException e)
+            {
+                return null;
+            }
+        }
+
+        private static Field field(String name)
+        {
+            try
+            {
+                Field field = Random.class.getDeclaredField(name);
+                field.setAccessible(true);
+                return field;
+            }
+            catch (ReflectiveOperationException | RuntimeException e)
+            {
+                return null;
+            }
+        }
     }
 }

@@ -14,6 +14,12 @@ import java.util.concurrent.Executors;
 /**
  * Service layer for managing trajectory recording, storage, and persistence.
  * Handles training data lifecycle and provides access to the trajectory database.
+ * <p>
+ * With the {@code trajectory} unit running natively the database is saved to, and loaded from, {@code trajectories.vt2},
+ * which Rust reads and writes. The legacy {@code trajectories.dat} (Java serialization) is then only read: when no
+ * {@code .vt2} exists yet it is loaded once by the code below and written out as one, and it is left where it is, so
+ * that {@code -Dvitalite.unit.trajectory=java} still finds what it found. With the unit off, or natives not bound, only
+ * the {@code .dat} is used, as before.
  */
 public class TrajectoryService
 {
@@ -23,6 +29,10 @@ public class TrajectoryService
     private static final String SAVE_PATH = Static.VITA_DIR
             .resolve("data")
             .resolve("trajectories.dat")
+            .toString();
+    private static final String VT2_PATH = Static.VITA_DIR
+            .resolve("data")
+            .resolve("trajectories.vt2")
             .toString();
     private static volatile boolean isRecording = false;
     private static final Timer autoSaveTimer = new Timer("TrajectoryAutoSave", true);
@@ -107,6 +117,12 @@ public class TrajectoryService
     public static void saveToFile()
     {
         saveExecutor.submit(() -> {
+            if (database.isNative())
+            {
+                saveVt2();
+                return;
+            }
+
             try
             {
                 File file = new File(SAVE_PATH);
@@ -132,8 +148,31 @@ public class TrajectoryService
         });
     }
 
+    /**
+     * Writes the database to {@code trajectories.vt2} in Rust, which makes the folder and replaces the file whole. What
+     * was saved is counted as saved only once it has been.
+     */
+    private static void saveVt2()
+    {
+        TrajectoryDatabase.FileResult result = database.saveFile(VT2_PATH);
+        if (result.ok)
+        {
+            lastSavedCount = result.count;
+        }
+        else
+        {
+            Logger.error("Failed to save trajectories: " + result.error);
+        }
+    }
+
     public static void loadFromFile()
     {
+        if (database.isNative() && new File(VT2_PATH).exists())
+        {
+            loadVt2();
+            return;
+        }
+
         File file = new File(SAVE_PATH);
         if (!file.exists())
         {
@@ -141,6 +180,36 @@ public class TrajectoryService
             return;
         }
 
+        if (loadLegacy(file) && database.isNative())
+        {
+            migrateToVt2();
+        }
+    }
+
+    /**
+     * Loads {@code trajectories.vt2} in Rust. A file that cannot be read in full leaves the records read before the
+     * fault in the database, as a legacy file that fails half way does.
+     */
+    private static void loadVt2()
+    {
+        TrajectoryDatabase.FileResult result = database.loadFile(VT2_PATH, System.currentTimeMillis());
+        if (result.ok)
+        {
+            lastSavedCount = result.count;
+            Logger.info("Loaded " + result.count + " trajectories");
+        }
+        else
+        {
+            Logger.error("Failed to load trajectories: " + result.error);
+        }
+    }
+
+    /**
+     * Reads the legacy {@code trajectories.dat}, which only Java can.
+     * @return whether the whole file was read
+     */
+    private static boolean loadLegacy(File file)
+    {
         try (ObjectInputStream ois = new ObjectInputStream(new FileInputStream(file)))
         {
             int count = ois.readInt();
@@ -155,10 +224,29 @@ public class TrajectoryService
 
             lastSavedCount = count;
             Logger.info("Loaded " + count + " trajectories");
+            return true;
         }
         catch (IOException | ClassNotFoundException e)
         {
             Logger.error("Failed to load trajectories: " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Writes what the legacy file held as {@code trajectories.vt2}, from which it is read from now on. A failure is
+     * only logged: the records are in memory, and the legacy file is as it was.
+     */
+    private static void migrateToVt2()
+    {
+        TrajectoryDatabase.FileResult result = database.saveFile(VT2_PATH);
+        if (result.ok)
+        {
+            Logger.info("Saved " + result.count + " trajectories as trajectories.vt2");
+        }
+        else
+        {
+            Logger.error("Failed to save trajectories: " + result.error);
         }
     }
 

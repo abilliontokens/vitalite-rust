@@ -1,5 +1,7 @@
 package com.tonic.services.mouserecorder.trajectory;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeTrajectory;
 import com.tonic.services.mouserecorder.MouseDataPoint;
 
 import java.util.ArrayList;
@@ -8,12 +10,20 @@ import java.util.List;
 /**
  * Dynamic Time Warping algorithm for trajectory alignment and warping.
  * Warps a source trajectory to match target start and end points while preserving path shape.
+ * <p>
+ * With the {@code trajectory} unit running natively {@link #warp} and {@link #blend} cross to Rust once per call, a path
+ * as three arrays; the Java below is the original, kept for {@code -Dvitalite.unit.trajectory=java}.
  */
 public class DynamicTimeWarping
 {
     public static List<MouseDataPoint> warp(List<MouseDataPoint> source, int targetStartX, int targetStartY,
                                             int targetEndX, int targetEndY, long startTime)
     {
+        if (NativeBridge.use("trajectory"))
+        {
+            return warpNative(source, targetStartX, targetStartY, targetEndX, targetEndY, startTime);
+        }
+
         if (source.size() < 2)
         {
             List<MouseDataPoint> result = new ArrayList<>();
@@ -78,6 +88,11 @@ public class DynamicTimeWarping
         if (trajectories.isEmpty()) return new ArrayList<>();
         if (trajectories.size() == 1) return new ArrayList<>(trajectories.get(0));
 
+        if (NativeBridge.use("trajectory"))
+        {
+            return blendNative(trajectories, weights);
+        }
+
         int maxLength = trajectories.stream().mapToInt(List::size).max().orElse(0);
         List<List<MouseDataPoint>> resampled = new ArrayList<>();
 
@@ -133,5 +148,67 @@ public class DynamicTimeWarping
         }
 
         return resampled;
+    }
+
+    private static List<MouseDataPoint> warpNative(List<MouseDataPoint> source, int targetStartX, int targetStartY,
+                                                   int targetEndX, int targetEndY, long startTime)
+    {
+        MouseDataPoint[] path = source.toArray(new MouseDataPoint[0]);
+        int[] xs = new int[path.length];
+        int[] ys = new int[path.length];
+        long[] ts = new long[path.length];
+        for (int i = 0; i < path.length; i++)
+        {
+            xs[i] = path[i].getX();
+            ys[i] = path[i].getY();
+            ts[i] = path[i].getTimestampMillis();
+        }
+
+        return points(NativeTrajectory.dtwWarp(xs, ys, ts, targetStartX, targetStartY, targetEndX, targetEndY,
+            startTime));
+    }
+
+    private static List<MouseDataPoint> blendNative(List<List<MouseDataPoint>> trajectories, double[] weights)
+    {
+        int[] counts = new int[trajectories.size()];
+        int total = 0;
+        for (int i = 0; i < counts.length; i++)
+        {
+            counts[i] = trajectories.get(i).size();
+            total += counts[i];
+        }
+
+        int[] xs = new int[total];
+        int[] ys = new int[total];
+        long[] ts = new long[total];
+        int at = 0;
+        for (int i = 0; i < counts.length; i++)
+        {
+            for (MouseDataPoint point : trajectories.get(i))
+            {
+                xs[at] = point.getX();
+                ys[at] = point.getY();
+                ts[at] = point.getTimestampMillis();
+                at++;
+            }
+        }
+
+        return points(NativeTrajectory.dtwBlend(counts, xs, ys, ts, weights));
+    }
+
+    /**
+     * The path of an {@code {int[] xs, int[] ys, long[] ts}} the native side answers
+     */
+    private static List<MouseDataPoint> points(Object[] path)
+    {
+        int[] xs = (int[]) path[0];
+        int[] ys = (int[]) path[1];
+        long[] ts = (long[]) path[2];
+        List<MouseDataPoint> points = new ArrayList<>(xs.length);
+        for (int i = 0; i < xs.length; i++)
+        {
+            points.add(new MouseDataPoint(xs[i], ys[i], ts[i]));
+        }
+        return points;
     }
 }

@@ -12,6 +12,7 @@ mod sea_map;
 mod sea_planner;
 mod shared_map;
 mod totp;
+mod trajectory;
 pub mod transfer;
 use std::ffi::c_void;
 
@@ -65,6 +66,7 @@ pub fn register_all(env: &mut jni::Env<'_>) -> Result<(), RegistrationError> {
     sea_planner::register(env)?;
     mouse_packet::register(env)?;
     packet_map::register(env)?;
+    trajectory::register(env)?;
     Ok(())
 }
 /// Entry point when loaded via `System.load` (`-Dvitalite.native.lib=...`).

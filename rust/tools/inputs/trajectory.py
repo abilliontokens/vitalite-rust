@@ -28,6 +28,15 @@ real data       when ~/.runelite/vitalite/data/trajectories.dat exists it is rea
                 records feeds a few generateSeries and findSimilar cases; on a machine without it nothing is added. That
                 file is user data: do not commit a recording made from it
 
+shadow          `--shadow N [--out PATH]` writes, instead of the recorded inputs, N generateSeries scenarios for the façade
+                replay's shadow run (`FacadeReplay.java rust/trajectory-rs shadow PATH`, which plays every line through the
+                Java original and through the native route and requires the same answers). Ten kinds in turn, each with
+                its own seed (scenario i is the same whatever N is): what the click manager does, rapid-mode runs, the
+                boundary distances, records added between calls, every noise type, databases that fall back, the instant
+                jump, a fuzzed config, databases around the profile thresholds, and the biggest databases (at most 80
+                records, mostly a few dozen). PATH defaults to $TMP/trajectory-shadow.jsonl, which is a temporary file:
+                delete it after the run. The recorded inputs the default mode writes are not touched by it.
+
 `record` also draws its own cases from the declared types; these are the ones that carry the unit.
 """
 
@@ -39,6 +48,7 @@ import math
 import os
 import random
 import struct
+import tempfile
 from pathlib import Path
 
 SEED = 20261214
@@ -809,6 +819,165 @@ def blend_cases(rng: random.Random) -> list[Case]:
     return cases
 
 
+# ───────────────────────────── shadow run ─────────────────────────────
+
+SHADOW_SEED = 20261215
+SHADOW_KINDS = ["typical", "rapid", "distances", "adds", "noise", "fallback", "jump", "config", "profile", "big"]
+SHADOW_DISTANCES = [0, 20, 49, 50, 119, 120, 121, 150, 200, 260, 330, 400, 520, 650]
+SHADOW_MIXES = ["mixed", "mixed", "plain", "near200", "curvy", "sparse"]
+SHADOW_NOISES = ["NONE", "WHITE", "CORRELATED", "white", "correlated", "BOGUS", "WhItE", "", "none"]
+# what each config field is drawn from; the defaults are the ones that matter most, so they are the most often drawn
+SHADOW_PICKS = {
+    "retrieval": [0, 1, 2, 3, 3, 3, 4, 7, -2],
+    "variation": [0, 1, 2, 3, 5, 5, 5, 9, 30],
+    "maxSamples": [0, 1, 2, 3, 4, 5, 5, 5, 7, 12, 40],
+    "duration": [0, 100, 250, 250, 250, 800, -100, 3000],
+    "minDist": [0, 20, 50, 50, 50, 100, 300],
+    "maxJump": [0, 60, 120, 120, 120, 250, 700],
+    "rapidThreshold": [0, 500, 1800, 1800, 1800, 5000],
+    "rapidShort": [0, 50, 100, 100, 100, 150, 400],
+    "rapidMedium": [0, 100, 200, 200, 200, 300, 600],
+    "adaptive": [0, 1, 1, 1],
+    "rapidEnabled": [0, 1, 1, 1],
+    "white": [0.0, 0.5, 1.5, 1.5, 4.0],
+    "corrSigma": [0.0, 1.0, 2.0, 2.0, 5.0],
+    "corr": [0.0, 0.3, 0.7, 0.7, 0.99, -0.5],
+    "blend": [0.0, 0.1, 0.3, 0.3, 0.9, 1.0],
+    "jumpChance": [0.0, 0.05, 0.15, 0.15, 0.4, 1.0],
+    "rapidReduction": [0.2, 0.6, 0.6, 0.9, 1.0],
+    "rapidRandom": [0.0, 0.0, 0.0, 0.2, 0.7],
+}
+
+
+def shadow_db_size(rng: random.Random) -> int:
+    """How many records a scenario's database starts with: at most 80, and most often a few dozen."""
+    roll = rng.random()
+    if roll < 0.03:
+        return 0
+    if roll < 0.10:
+        return rng.randint(1, 3)
+    if roll < 0.30:
+        return rng.randint(4, 19)
+    if roll < 0.65:
+        return rng.randint(20, 30)
+    if roll < 0.90:
+        return rng.randint(31, 50)
+    return rng.randint(51, 80)
+
+
+def shadow_config(rng: random.Random, **fixed):
+    """(ints, doubles) of a config with up to six random fields drawn from SHADOW_PICKS and `fixed` on top."""
+    names = rng.sample(INT_NAMES + DBL_NAMES, rng.randint(0, 6))
+    drawn = {name: rng.choice(SHADOW_PICKS[name]) for name in names}
+    drawn.update(fixed)
+    return cfg(**drawn)
+
+
+def shadow_adds(rng: random.Random, calls) -> list:
+    """One record added just before each call: most often none, sometimes one point (which the database drops)."""
+    adds = []
+    for _ in calls:
+        roll = rng.random()
+        if roll < 0.4:
+            adds.append(None)
+        elif roll < 0.5:
+            adds.append(make_db(rng, 1, "plain")[0][:1])
+        else:
+            adds.append(make_db(rng, 1, "plain" if roll < 0.9 else "mixed")[0])
+    return adds
+
+
+def shadow_scenario(i: int) -> tuple[str, list]:
+    """Scenario `i`: (kind, the 17 arguments of generateSeries). Seeded by `i` alone."""
+    rng = random.Random(SHADOW_SEED * 1_000_003 + i)
+    kind = SHADOW_KINDS[i % len(SHADOW_KINDS)]
+    seed = rng.getrandbits(63) if rng.random() < 0.95 else rng.choice([0, 1, -1, 42, LONG_MAX, LONG_MIN])
+    ints, dbls = cfg()
+    noise = "NONE"
+    adds = None
+    if kind == "typical":  # a few dozen records, a few clicks seconds apart, the config as shipped
+        db = make_db(rng, rng.randint(20, 45), rng.choice(SHADOW_MIXES))
+        calls = calls_rand(rng, rng.randint(2, 6))
+    elif kind == "rapid":  # clicks in the same millisecond, inside the threshold, and a long gap
+        db = make_db(rng, rng.randint(20, 50), rng.choice(SHADOW_MIXES))
+        calls = calls_rapid(rng)
+        if rng.random() < 0.5:
+            ints, dbls = cfg(rapidThreshold=rng.choice(SHADOW_PICKS["rapidThreshold"]),
+                             rapidRandom=rng.choice([0.0, 0.2, 0.5, 1.0]))
+    elif kind == "distances":  # the distances either side of every threshold, in order
+        db = make_db(rng, rng.randint(20, 80), rng.choice(SHADOW_MIXES))
+        dists = [0, 49, 50, 119, 120, 121, 400] + [rng.choice(SHADOW_DISTANCES) for _ in range(rng.randint(0, 2))]
+        calls = calls_at(rng, dists, gap=rng.choice([300, 900, 5000, 300_000]))
+    elif kind == "adds":  # a database that grows between the calls, across the profile's threshold
+        db = make_db(rng, rng.choice([0, 3, 12, 18, 19, 20, 24]), "plain")
+        calls = calls_at(rng, [rng.choice([60, 130, 220, 330, 480]) for _ in range(rng.randint(3, 7))],
+                         gap=rng.choice([900, 5000]))
+        adds = shadow_adds(rng, calls)
+        noise = rng.choice(["NONE", "WHITE"])
+    elif kind == "noise":  # noise types and sigmas, the names in every case
+        db = make_db(rng, rng.randint(20, 60), rng.choice(["mixed", "near200", "plain"]))
+        calls = calls_rand(rng, rng.randint(3, 6))
+        noise = rng.choice(SHADOW_NOISES)
+        ints, dbls = cfg(white=rng.choice(SHADOW_PICKS["white"] + [-2.0, 15.0]),
+                         corrSigma=rng.choice(SHADOW_PICKS["corrSigma"] + [-1.0, 40.0]),
+                         corr=rng.choice(SHADOW_PICKS["corr"] + [1.0, 1.5]),
+                         blend=rng.choice(SHADOW_PICKS["blend"]))
+    elif kind == "fallback":  # nothing recorded, one record, or nothing like the movement
+        shape = rng.choice(["empty", "one", "few", "eight", "nineteen", "opposite"])
+        if shape == "opposite":
+            db = [mk_path(rng, "line", 300, 300, 450 + k, 300, 6, EPOCH + 5000 * k, 300) for k in range(rng.randint(20, 30))]
+            calls = [(400, 400, 150, 380, EPOCH), (500, 100, 250, 150, EPOCH + 9000), (300, 300, 600, 300, EPOCH + 20_000)]
+        else:
+            size = {"empty": 0, "one": 1, "few": rng.randint(2, 3), "eight": 8, "nineteen": 19}[shape]
+            db = make_db(rng, size, "plain")
+            calls = calls_at(rng, [rng.choice([60, 130, 220, 330, 480, 650]) for _ in range(rng.randint(2, 5))])
+        ints, dbls = shadow_config(rng) if rng.random() < 0.5 else cfg()
+    elif kind == "jump":  # the instant jump: short moves, a chance of 0 and 1, thresholds that move
+        db = make_db(rng, rng.randint(20, 40), rng.choice(SHADOW_MIXES))
+        calls = calls_rand(rng, rng.randint(3, 6)) + calls_at(rng, [rng.choice([20, 49, 50, 100, 119, 120, 121, 200]) for _ in range(3)],
+                                                              t0=EPOCH + 10**9)
+        ints, dbls = cfg(jumpChance=rng.choice([0.0, 0.15, 0.5, 1.0]), maxJump=rng.choice(SHADOW_PICKS["maxJump"]),
+                         minDist=rng.choice(SHADOW_PICKS["minDist"]))
+    elif kind == "config":  # every field of the config at once, with a few calls and sometimes records added
+        db = make_db(rng, rng.randint(0, 40), rng.choice(SHADOW_MIXES))
+        calls = calls_rand(rng, rng.randint(1, 9))
+        ints, dbls = shadow_config(rng)
+        noise = rng.choice(SHADOW_NOISES)
+        if rng.random() < 0.3:
+            adds = shadow_adds(rng, calls)
+    elif kind == "profile":  # a database at, under and over the twenty records and three to a bucket the profile needs
+        if rng.random() < 0.5:
+            per = [rng.choice([2, 3, 3, 4]) for _ in range(7)]
+            db = bucket_db(rng, per)
+        else:
+            db = make_db(rng, rng.choice([18, 19, 20, 21, 22]), "plain")
+        calls = calls_at(rng, [rng.choice([30, 80, 130, 180, 250, 400, 600]) for _ in range(rng.randint(4, 8))],
+                         gap=rng.choice([900, 5000]))
+        adds = shadow_adds(rng, calls) if rng.random() < 0.6 else None
+        ints, dbls = cfg(adaptive=rng.choice([1, 1, 1, 0]))
+    else:  # big: the largest databases and the longest moves
+        db = make_db(rng, rng.randint(55, 80), rng.choice(["dense", "curvy", "sparse", "straight", "equalts", "mixed"]))
+        calls = calls_at(rng, [rng.choice([200, 260, 330, 400, 520, 650]) for _ in range(rng.randint(1, 3))])
+        noise = rng.choice(["NONE", "NONE", "WHITE", "CORRELATED"])
+    return kind, series_args(db, calls, ints, dbls, noise, seed, adds)
+
+
+def shadow(n: int, out: Path) -> None:
+    """Writes scenarios 0 .. n-1 to `out`, one `{"fn", "kind", "args"}` per line."""
+    out.parent.mkdir(parents=True, exist_ok=True)
+    kinds: dict[str, int] = {}
+    movements = 0
+    with out.open("w", encoding="utf-8", newline="\n") as fh:
+        for i in range(n):
+            kind, args = shadow_scenario(i)
+            kinds[kind] = kinds.get(kind, 0) + 1
+            movements += len(args[4])
+            fh.write(json.dumps({"fn": "generateSeries", "kind": kind, "args": args}, separators=(",", ":")) + "\n")
+    size = out.stat().st_size
+    print(f"Wrote {n} generateSeries scenarios with {movements} movements ({size / 1024 / 1024:.1f} MiB) to {out}: "
+          + ", ".join(f"{kind} {count}" for kind, count in kinds.items()))
+
+
 # ───────────────────────────── main ─────────────────────────────
 
 
@@ -833,8 +1002,18 @@ def main() -> None:
 
 
 def cli() -> None:
-    argparse.ArgumentParser(description="Inputs of the trajectory unit.").parse_args()
-    main()
+    parser = argparse.ArgumentParser(description="Inputs of the trajectory unit.")
+    parser.add_argument("--shadow", type=int, metavar="N", help="write N generateSeries scenarios for the shadow run, "
+                        "instead of the recorded inputs")
+    parser.add_argument("--out", type=Path, metavar="PATH", help="where --shadow writes (default: "
+                        "$TMP/trajectory-shadow.jsonl)")
+    args = parser.parse_args()
+    if args.shadow is None:
+        if args.out is not None:
+            parser.error("--out goes with --shadow")
+        main()
+    else:
+        shadow(args.shadow, args.out or Path(tempfile.gettempdir()) / "trajectory-shadow.jsonl")
 
 
 if __name__ == "__main__":
