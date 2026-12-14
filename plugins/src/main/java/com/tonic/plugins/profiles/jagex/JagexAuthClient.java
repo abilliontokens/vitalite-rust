@@ -128,7 +128,7 @@ public class JagexAuthClient {
         return response;
     }
 
-    static boolean isChallenge(int status, Optional<String> cfMitigated, String body) {
+    public static boolean isChallenge(int status, Optional<String> cfMitigated, String body) {
         if (cfMitigated.isPresent() && cfMitigated.get().trim().equalsIgnoreCase("challenge")) {
             return true;
         }
@@ -143,7 +143,7 @@ public class JagexAuthClient {
         return false;
     }
 
-    static String stringField(String json, String field, String what) throws JagexAuthException {
+    public static String stringField(String json, String field, String what) throws JagexAuthException {
         JsonElement value;
         try {
             JsonElement root = new JsonParser().parse(json);
@@ -157,7 +157,7 @@ public class JagexAuthClient {
         return value.getAsString();
     }
 
-    static List<JagCharacter> parseCharacters(String json) throws JagexAuthException {
+    public static List<JagCharacter> parseCharacters(String json) throws JagexAuthException {
         JsonElement root;
         try {
             root = new JsonParser().parse(json);

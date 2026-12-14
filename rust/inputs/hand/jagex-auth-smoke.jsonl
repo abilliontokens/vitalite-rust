@@ -1,0 +1,3 @@
+{"fn": "challengeScenario", "args": [403, null, "Just a moment"]}
+{"fn": "challengeScenario", "args": [200, "challenge", "x"]}
+{"fn": "sessionScenario", "args": ["{\"routes\":[{\"path\":\"/game-session/v1/sessions\",\"status\":200,\"body\":\"{\\\"sessionId\\\":\\\"abc\\\"}\"}]}", "tok"]}

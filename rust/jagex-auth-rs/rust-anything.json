@@ -1,0 +1,140 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "jagex-auth-rs",
+  "exports": [
+    {
+      "name": "sessionScenario",
+      "file": "plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java",
+      "line": 60,
+      "params": [
+        {
+          "name": "scriptJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "idToken",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.JagexAuthSeam.sessionScenario(String scriptJson, String idToken)"
+    },
+    {
+      "name": "charactersScenario",
+      "file": "plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java",
+      "line": 91,
+      "params": [
+        {
+          "name": "scriptJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "sessionId",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.JagexAuthSeam.charactersScenario(String scriptJson, String sessionId)"
+    },
+    {
+      "name": "challengeScenario",
+      "file": "plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java",
+      "line": 128,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "cfMitigatedOrNull",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "body",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.JagexAuthSeam.challengeScenario(int status, String cfMitigatedOrNull, String body)"
+    },
+    {
+      "name": "loginScenario",
+      "file": "plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java",
+      "line": 133,
+      "params": [
+        {
+          "name": "port",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "timeoutMs",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        },
+        {
+          "name": "requestsJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.JagexAuthSeam.loginScenario(int port, long timeoutMs, String requestsJson)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
