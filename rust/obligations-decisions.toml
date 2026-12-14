@@ -127,9 +127,9 @@ reason = "port of DeviceID.java (150 code lines, the parsers and the probe's con
 [[size]]
 adr = "ADR-017"
 unit = "plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java"
-max = 4.5
+max = 5.5
 date = "2026-12-14"
-reason = "port of JagexLogin.java, JagexAuthClient.java, JagexLoginException.java, JagexAuthException.java, JagCharacter.java (386 code lines) plus the JDK HttpClient, Gson lenient parser and loopback server surface they stand on; the bridged file is a 480-line seam (it carries the scripted HTTP server)"
+reason = "port of JagexLogin.java, JagexAuthClient.java, JagexLoginException.java, JagexAuthException.java, JagCharacter.java (404 code lines) plus the JDK 11 HttpClient, URI and Base64 and the Gson 2.8.9 reader and accessor behavior they call, and the seam's scripted server and loopback sign-in harness; the bridged file is a 544-line seam (495 code lines). Library-surface amendment of ADR-017 (user decision 2026-12-14): the formula gives 2.6, the port measures 5.5x"
 
 [[size]]
 adr = "ADR-017"

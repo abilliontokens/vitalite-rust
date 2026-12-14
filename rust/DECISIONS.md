@@ -70,6 +70,8 @@ Every wired call site retains its Java original behind `NativeBridge.use("<unit-
 
 `rust-anything gate` permits `3 * lines(bridged_file) + 50` lines of Rust. Units bridged through a thin seam file (~40–80 lines) receive a `[[size]]` row in `rust/obligations-decisions.toml` with `max` rounded up to `0.1` from `(3 * original_code_lines + 50) / seam_code_lines` (non-blank, non-comment code lines) whenever that ratio exceeds `3.0`. Every row is quoted in `rust/MAP.md` and in the phase checkpoint report.
 
+Amendment — library-surface units (user decision 2026-12-14). A unit whose originals are thin wrappers over library behavior that the port has to replicate before the recordings can match (the JDK 11 `HttpClient`, `URI` and `Base64`; Gson's reader and accessors), and whose seam carries the harness that drives them (a scripted server, a scripted loopback sign-in), gets no room from the formula above, because the originals' code lines do not count the library. For such a unit the row's `max` is the measured ratio of the port's lines to the seam's code lines, rounded up to `0.1`, and its `reason` names the library surfaces and the seam's harness. Nothing else loosens: the gate's other checks bind as before, and a later change that grows such a port past its row re-measures the ratio and raises the row in the same commit, named in the checkpoint report.
+
 Approved seam units:
 - `plugins/src/main/java/com/tonic/seams/TotpSeam.java` (max `35.0`: `TOTP.java` + `aerogear-otp-java` `Totp`, `Clock`, `Base32`, `Hmac`, plus HMAC-SHA1).
 - `base-api/src/main/java/com/tonic/seams/LogTeeSeam.java` (max `43.6`: `LogFileManager.java`, `TimestampedOutputStream.java`, `TeeOutputStream.java`).
@@ -89,7 +91,7 @@ Approved seam units:
 - `api/src/main/java/com/tonic/seams/SeaPlannerSeam.java` (max `15.4`: `SeaPlanner.java`, `SeaGrid.java`, `SeaRoute.java`, `BoatHull.java`, `HullRule.java`, `BoatProfile.java`, `BoatKinematics.java`, `BoatPose.java`, `Compass.java`, `SeaArea.java`, `FetidWaters.java`, `WaterFamily.java`, `Rapids.java`, `RapidsBoost.java`).
 - `base-api/src/main/java/com/tonic/seams/TrajectorySeam.java` (max `9.9`: `TrajectoryGenerator.java`, `DynamicTimeWarping.java`, `NoiseGenerator.java`, `TrajectoryMetadata.java`, `TrajectoryAnalyzer.java`, `AdaptiveMovementProfile.java`, `TrajectoryDatabase.java`, `Trajectory.java`).
 - `base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java` (max `8.7`: `DeviceID.java`).
-- `plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java` (max `4.5`: `JagexLogin.java`, `JagexAuthClient.java`, `JagexLoginException.java`, `JagexAuthException.java`, `JagCharacter.java`).
+- `plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java` (max `5.5`, library-surface amendment: `JagexLogin.java`, `JagexAuthClient.java`, `JagexLoginException.java`, `JagexAuthException.java`, `JagCharacter.java`, plus the JDK 11 `HttpClient`, `URI` and `Base64` and the Gson 2.8.9 reader and accessors they call, and the seam's scripted server and loopback sign-in).
 - `plugins/src/main/java/com/tonic/seams/ProfilesSeam.java` (max `6.1`: `ProfilesSession.java`, `Profile.java`, `JagexAccount.java`, `JagexAccountCharacter.java`, `ProfileRef.java`, `OS.java`, `GsonUtil.java`).
 
 ## ADR-018 — Seam contract
