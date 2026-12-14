@@ -1,9 +1,9 @@
 {
   "unit": "base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java",
   "files": 1,
-  "fingerprint": "7aa2b4cf50b48052",
+  "fingerprint": "e1f2aa8a741f9cf9",
   "file_sha256": {
-    "base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java": "86b9d505f5af4ca776184d05e1beb10172e058f0f8892c87783623fd23229df8"
+    "base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java": "788fae05d840f8044be05d5b30f951be0a32a7a51939fdbab70d933d855bfd82"
   },
   "closure": 2,
   "loosened": {

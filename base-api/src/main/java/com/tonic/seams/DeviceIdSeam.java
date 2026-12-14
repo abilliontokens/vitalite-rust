@@ -2,14 +2,24 @@ package com.tonic.seams;
 
 import com.tonic.model.DeviceID;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.function.Function;
 
 /**
- * The device id probes as one seam: the three parsers of {@code DeviceID} (package-private statics since the port) and
- * the whole probe over a scripted command. The original reaches no process here: the probe is given a {@code run} that
- * answers the command's output, so a case is the OS and the lines the command would print.
+ * The device id probes as one seam: the three parsers of {@code DeviceID} and the whole probe over a scripted command.
+ * The original reaches no process here: the probe is given a {@code run} that answers the command's output, so a case is
+ * the OS and the lines the command would print.
+ *
+ * <p>The parsers and the probe are package-private statics of {@code com.tonic.model}, so they are reached by
+ * reflection: nothing of {@code DeviceID}'s public surface changes for the port.
  */
 public final class DeviceIdSeam {
+    private static final Method PARSE_WINDOWS = method("parseWindows", String.class);
+    private static final Method PARSE_MAC = method("parseMac", String.class);
+    private static final Method PARSE_LINUX = method("parseLinux", String.class);
+    private static final Method VANILLA_WITH = method("vanillaWith", int.class, Function.class);
+
     private DeviceIdSeam() {
     }
 
@@ -20,11 +30,7 @@ public final class DeviceIdSeam {
      * @return the JSON {@code {"value":v,"error":null}} or {@code {"value":null,"error":{class,message}}}
      */
     public static String parseWindows(String output) {
-        try {
-            return value(DeviceID.parseWindows(output));
-        } catch (Throwable t) {
-            return error(t);
-        }
+        return answer(PARSE_WINDOWS, output);
     }
 
     /**
@@ -34,11 +40,7 @@ public final class DeviceIdSeam {
      * @return the JSON {@code {"value":v,"error":null}} or {@code {"value":null,"error":{class,message}}}
      */
     public static String parseMac(String output) {
-        try {
-            return value(DeviceID.parseMac(output));
-        } catch (Throwable t) {
-            return error(t);
-        }
+        return answer(PARSE_MAC, output);
     }
 
     /**
@@ -48,11 +50,7 @@ public final class DeviceIdSeam {
      * @return the JSON {@code {"value":v,"error":null}} or {@code {"value":null,"error":{class,message}}}
      */
     public static String parseLinux(String output) {
-        try {
-            return value(DeviceID.parseLinux(output));
-        } catch (Throwable t) {
-            return error(t);
-        }
+        return answer(PARSE_LINUX, output);
     }
 
     /**
@@ -64,12 +62,8 @@ public final class DeviceIdSeam {
      * @return the JSON {@code {"value":v,"error":null}} or {@code {"value":null,"error":{class,message}}}
      */
     public static String probe(int osType, String fakeStdout) {
-        try {
-            Function<String[], String> run = command -> fakeStdout;
-            return value(DeviceID.vanillaWith(osType, run));
-        } catch (Throwable t) {
-            return error(t);
-        }
+        Function<String[], String> run = command -> fakeStdout;
+        return answer(VANILLA_WITH, osType, run);
     }
 
     /**
@@ -86,6 +80,34 @@ public final class DeviceIdSeam {
             json.append(i > 0 ? "," : "").append(SeamJson.escapeString(words[i]));
         }
         return json.append(']').toString();
+    }
+
+    /**
+     * Calls one of the originals and writes its value or the exception it throws as JSON. The reflective call wraps
+     * what the original throws in an {@link InvocationTargetException}, whose cause is what a direct call would throw.
+     */
+    private static String answer(Method method, Object... args) {
+        try {
+            return value((String) method.invoke(null, args));
+        } catch (InvocationTargetException e) {
+            return error(e.getCause());
+        } catch (Throwable t) {
+            return error(t);
+        }
+    }
+
+    /**
+     * One of {@code DeviceID}'s members by name and parameter types. It is package-private, so it is looked up among
+     * the declared methods, not the public ones.
+     */
+    private static Method method(String name, Class<?>... parameterTypes) {
+        try {
+            Method method = DeviceID.class.getDeclaredMethod(name, parameterTypes);
+            method.setAccessible(true);
+            return method;
+        } catch (NoSuchMethodException e) {
+            throw new ExceptionInInitializerError(e);
+        }
     }
 
     private static String value(String value) {

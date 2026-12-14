@@ -30,7 +30,7 @@ public class DeviceID
      * of the command line (as {@code Runtime.exec(String)} splits them) and returns the output lines joined with a
      * newline, one per line read, or {@code null} when the command could not run.
      */
-    public static String vanillaWith(int osType, Function<String[], String> run)
+    static String vanillaWith(int osType, Function<String[], String> run)
     {
         String command = "";
         String deviceId = UNKNOWN_DEVICE_ID;
@@ -70,7 +70,7 @@ public class DeviceID
      * The UUID line of {@code wmic csproduct get UUID}'s output (its first line is the header), trimmed; a string
      * without a line break throws as {@code substring} does.
      */
-    public static String parseWindows(String output)
+    static String parseWindows(String output)
     {
         return output.substring(output.indexOf("\n"), output.length()).trim();
     }
@@ -79,7 +79,7 @@ public class DeviceID
      * The UUID of {@code system_profiler SPHardwareDataType}'s output: 36 characters from {@code "UUID: "}; a missing
      * marker throws as {@code substring(-1, ...)} does.
      */
-    public static String parseMac(String output)
+    static String parseMac(String output)
     {
         int uuidEndIndex = output.indexOf("UUID: ") + 36;
         return output.substring(output.indexOf("UUID: "), uuidEndIndex).replace("UUID: ", "");
@@ -89,7 +89,7 @@ public class DeviceID
      * The machine id as a UUID: a 33-character file (with its newline) loses its last character, a 32-character one
      * gains the four dashes; anything else is the unknown id.
      */
-    public static String parseLinux(String output)
+    static String parseLinux(String output)
     {
         StringBuilder machineId = new StringBuilder(output);
         if (machineId.length() == 33) {
