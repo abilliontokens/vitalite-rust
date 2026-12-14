@@ -1,8 +1,6 @@
 package com.tonic.services.mouserecorder;
 
 import com.tonic.Logger;
-import com.tonic.nativebridge.NativeBridge;
-import com.tonic.nativebridge.NativeMouse;
 import com.tonic.packets.PacketBuffer;
 import com.tonic.packets.PacketMapReader;
 
@@ -23,11 +21,6 @@ public class MousePacketEncoder
     private static int persistentLastY = -1;
     private static long persistentLastTime = -1;
     private static int mousePacket = -1;
-
-    // The Rust encoder that keeps this state when "mouse-packet" runs natively. It is made on first use and kept for
-    // the life of the JVM; 0 until then.
-    private static volatile long nativeEncoderHandle;
-    private static final Object NATIVE_ENCODER_LOCK = new Object();
 
     /**
      * Encodes a mouse movement sequence into packet format.
@@ -52,11 +45,6 @@ public class MousePacketEncoder
                 Logger.error("MousePacketEncoder: Failed to get mouse movement packet ID");
                 return null;
             }
-        }
-
-        if (NativeBridge.use("mouse-packet"))
-        {
-            return encodeNative(points);
         }
 
         PacketBuffer buffer = new PacketBuffer(mousePacket, 3 + MAX_PACKET_SIZE + MAX_SAMPLE_SIZE);
@@ -177,72 +165,6 @@ public class MousePacketEncoder
         persistentLastX = -1;
         persistentLastY = -1;
         persistentLastTime = -1;
-
-        // The Rust encoder is reset too: the unit's switch can flip while the JVM runs, and neither route may find
-        // the other's last position.
-        long handle = nativeEncoderHandle;
-        if (handle != 0 && NativeBridge.available())
-        {
-            NativeMouse.encoderReset(handle);
-        }
-    }
-
-    /**
-     * Encodes through the Rust encoder, which keeps the last position and time as the statics above do. One crossing
-     * per frame: the points go over as three arrays and the packet comes back as its bytes and five counters.
-     */
-    private static EncodedMousePacket encodeNative(List<MouseDataPoint> points)
-    {
-        int count = points.size();
-        int[] xs = new int[count];
-        int[] ys = new int[count];
-        long[] ts = new long[count];
-        for (int i = 0; i < count; i++)
-        {
-            MouseDataPoint point = points.get(i);
-            xs[i] = point.getX();
-            ys[i] = point.getY();
-            ts[i] = point.getTimestampMillis();
-        }
-
-        Object[] result = NativeMouse.encoderEncode(ensureEncoderHandle(), xs, ys, ts);
-        if (result == null)
-        {
-            // Every sample was a duplicate: consumed, and no packet to send
-            return null;
-        }
-
-        byte[] bytes = (byte[]) result[0];
-        int[] meta = (int[]) result[1];
-
-        PacketBuffer buffer = new PacketBuffer(mousePacket, bytes);
-        buffer.setTrueLength(bytes.length);
-        buffer.setOffset(bytes.length);
-
-        EncodedMousePacket.CompressionStats stats = new EncodedMousePacket.CompressionStats();
-        stats.smallDelta = meta[1];
-        stats.mediumDelta = meta[2];
-        stats.largeDelta = meta[3];
-        stats.xlargeDelta = meta[4];
-        return new EncodedMousePacket(buffer, meta[0], stats);
-    }
-
-    private static long ensureEncoderHandle()
-    {
-        long handle = nativeEncoderHandle;
-        if (handle == 0)
-        {
-            synchronized (NATIVE_ENCODER_LOCK)
-            {
-                handle = nativeEncoderHandle;
-                if (handle == 0)
-                {
-                    handle = NativeMouse.createEncoder();
-                    nativeEncoderHandle = handle;
-                }
-            }
-        }
-        return handle;
     }
 
     /**

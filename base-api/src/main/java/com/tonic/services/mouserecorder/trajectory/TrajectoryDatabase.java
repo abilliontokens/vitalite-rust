@@ -154,12 +154,6 @@ public class TrajectoryDatabase
         List<Trajectory> source = trajectories;
         if (nativeHandle != 0)
         {
-            // Rust ranks what it can express: a query with no curvature, as TrajectoryMetadata.create makes. One read
-            // off a path is ranked below, over the snapshot
-            if (query.getCurvature() == 0.0)
-            {
-                return findSimilarNative(query, count);
-            }
             source = snapshot();
         }
 
@@ -172,22 +166,6 @@ public class TrajectoryDatabase
             .limit(count)
             .map(st -> st.trajectory)
             .collect(Collectors.toList());
-    }
-
-    private List<Trajectory> findSimilarNative(TrajectoryMetadata query, int count)
-    {
-        synchronized (lock)
-        {
-            int[] indices = NativeTrajectory.databaseFindSimilar(nativeHandle, query.getStartX(), query.getStartY(),
-                query.getEndX(), query.getEndY(), query.getDuration(), count);
-            List<Trajectory> all = snapshot();
-            List<Trajectory> found = new ArrayList<>(indices.length);
-            for (int index : indices)
-            {
-                found.add(all.get(index));
-            }
-            return found;
-        }
     }
 
     public int getTrajectoryCount()
