@@ -76,9 +76,8 @@ public final class DeviceIdSeam {
             return true;
         }
         try {
-            return answer(PARSE_WINDOWS, output).contains("\"error\":null") == false
-                    || answer(PARSE_WINDOWS, output).contains("\"value\":\"\"")
-                    || answer(PARSE_WINDOWS, output).contains(DeviceID.UNKNOWN_DEVICE_ID);
+            String id = (String) PARSE_WINDOWS.invoke(null, output);
+            return id.isEmpty() || id.equals(DeviceID.UNKNOWN_DEVICE_ID);
         } catch (Exception e) {
             return true;
         }
