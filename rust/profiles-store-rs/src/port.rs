@@ -906,6 +906,67 @@ impl Store {
     }
 }
 
+/// An operation's failure as the binding throws it: the exception's class and message. The cause
+/// chain is not crossed (the store's load path already folds a cause into its load error text).
+#[derive(Clone, Debug)]
+pub struct OpError {
+    pub class: String,
+    pub message: Option<String>,
+}
+
+/// A live store for the host binding (`NativeProfiles`): one `ProfilesSession`, opened but not
+/// loaded, exactly as the Java constructor leaves it. Operations arrive as the seam's op JSON and
+/// answer as the seam's details; `state_json` is the held state the Java mirror is rebuilt from.
+pub struct Session {
+    store: Store,
+}
+
+impl Session {
+    pub fn open(file: PathBuf, key: StoreKey) -> Session {
+        Session {
+            store: Store::new(file, key),
+        }
+    }
+
+    /// One operation, as the seam's `runOp` runs it.
+    pub fn apply(&mut self, op_json: &str) -> Result<Option<String>, OpError> {
+        let mapped = |error: JavaError| OpError {
+            class: error.class,
+            message: error.message,
+        };
+        let op = gson_parse(op_json).map_err(mapped)?;
+        let op = as_object(&op).map_err(mapped)?;
+        let name = match op.get("op") {
+            Some(value) => value.as_string_lossy(),
+            None => {
+                return Err(OpError {
+                    class: "java.lang.NullPointerException".to_string(),
+                    message: Some(
+                        "Cannot invoke \"com.google.gson.JsonElement.getAsString()\" because \"value\" is null"
+                            .to_string(),
+                    ),
+                });
+            }
+        };
+        run_op(&mut self.store, op, &name).map_err(mapped)
+    }
+
+    /// The held state as JSON: legacy profiles, Jagex accounts, the load error and the migrated flag.
+    pub fn state_json(&self) -> String {
+        let load_error = match &self.store.load_error {
+            Some(text) => gson_to_json_string(text),
+            None => "null".to_string(),
+        };
+        format!(
+            "{{\"legacy\":{},\"jagex\":{},\"loadError\":{},\"migrated\":{}}}",
+            gson_write_legacy(&self.store.legacy),
+            gson_write_jagex(&self.store.jagex),
+            load_error,
+            self.store.migrated
+        )
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // The result JSON
 // ---------------------------------------------------------------------------------------------
@@ -1083,7 +1144,7 @@ fn hex_bytes(text: &str) -> Vec<u8> {
 /// The key the store holds: the device key when the script passes none, else the text it gave,
 /// decoded (and its length checked) only when a cipher uses it, as Java does.
 /// `generateAESKey`'s derivation: Base64(SHA-256(device id)) — here the raw hash bytes.
-fn key_from_device_id(device_id: &str) -> Vec<u8> {
+pub fn key_from_device_id(device_id: &str) -> Vec<u8> {
     Sha256::digest(device_id.as_bytes()).to_vec()
 }
 
@@ -1099,7 +1160,7 @@ fn derive_key(base64_key: Option<&str>) -> StoreKey {
 }
 
 #[derive(Clone)]
-enum StoreKey {
+pub enum StoreKey {
     /// Bytes the key already is (the device key's SHA-256).
     Raw(Vec<u8>),
     /// Base64 text from the script, decoded when a cipher first uses it.

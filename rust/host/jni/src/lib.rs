@@ -5,6 +5,7 @@ mod mouse_packet;
 mod object_map;
 mod packet_map;
 mod pathfinder;
+mod profiles;
 mod rapids;
 pub mod registry;
 mod scene_reach;
@@ -69,6 +70,7 @@ pub fn register_all(env: &mut jni::Env<'_>) -> Result<(), RegistrationError> {
     packet_map::register(env)?;
     trajectory::register(env)?;
     identity::register(env)?;
+    profiles::register(env)?;
     Ok(())
 }
 /// Entry point when loaded via `System.load` (`-Dvitalite.native.lib=...`).

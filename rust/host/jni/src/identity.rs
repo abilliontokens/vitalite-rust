@@ -114,7 +114,7 @@ fn parsed(document: &str) -> Result<String, JavaException> {
 
 /// `DeviceID.vanillaGetDeviceID`: the id for an OS, run and parsed as the original does. A parse that throws is
 /// swallowed, as the original's catch does, and leaves the id unknown (the Windows fallback then runs).
-fn vanilla_get_device_id(os_type: i32) -> Result<String, JavaException> {
+pub(crate) fn vanilla_get_device_id(os_type: i32) -> Result<String, JavaException> {
     let Some(command) = command_line(os_type) else {
         return Ok("Unknown".to_string());
     };
