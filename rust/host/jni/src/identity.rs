@@ -235,6 +235,7 @@ mod tests {
         );
     }
 
+    #[cfg(windows)]
     #[test]
     fn exec_splits_like_runtime_exec_and_keeps_the_line_endings() {
         // cmd is a real program of every Windows box; its output of /c echo is the text, wrapped as the reader gives it
@@ -243,7 +244,16 @@ mod tests {
         assert!(output.ends_with('\n'));
         // a program that does not exist cannot run: no output, as the original's catch leaves the id unknown
         assert_eq!(exec("this-program-does-not-exist-anywhere"), None);
-        // the pipe in the macOS line is an argument, not a shell pipe
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn exec_splits_like_runtime_exec_and_keeps_the_line_endings() {
+        // echo is a real program of every Unix box
+        let output = exec("echo hello").expect("echo runs");
+        assert!(output.starts_with("hello"), "{output:?}");
+        assert!(output.ends_with('\n'));
+        assert_eq!(exec("this-program-does-not-exist-anywhere"), None);
         assert!(exec("cat /etc/machine-id").is_some());
     }
 }
