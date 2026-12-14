@@ -19,9 +19,17 @@ public class Trajectory
 
     public Trajectory(List<MouseDataPoint> points)
     {
+        this(points, System.currentTimeMillis());
+    }
+
+    /**
+     * A trajectory recorded at {@code recordedTime}, for callers that own the clock.
+     */
+    public Trajectory(List<MouseDataPoint> points, long recordedTime)
+    {
         this.points = new ArrayList<>(points);
         this.metadata = TrajectoryMetadata.fromPoints(points);
-        this.recordedTime = System.currentTimeMillis();
+        this.recordedTime = recordedTime;
     }
 
     public int size()

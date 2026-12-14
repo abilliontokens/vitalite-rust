@@ -1,0 +1,11 @@
+[package]
+name = "trajectory-corpus"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Runs trajectory-rs's generate_series over the scenarios LegacyCorpus.java wrote from a legacy trajectories.dat and compares with the answers the Java generator gave"
+
+[dependencies]
+trajectory-rs = { path = "../../../trajectory-rs", default-features = false }
+
+[workspace]

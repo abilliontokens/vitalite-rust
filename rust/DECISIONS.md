@@ -87,6 +87,7 @@ Approved seam units:
 - `api/src/main/java/com/tonic/seams/SeaMapSeam.java` (max `5.6`: `SeaMap.java`, `SeaCodec.java`, `WaterFamily.java`, `SeaView.java`).
 - `api/src/main/java/com/tonic/seams/RapidsSeam.java` (max `5.6`: `Rapids.java`, `RapidsBoost.java`, `SeaRapids.java`).
 - `api/src/main/java/com/tonic/seams/SeaPlannerSeam.java` (max `15.4`: `SeaPlanner.java`, `SeaGrid.java`, `SeaRoute.java`, `BoatHull.java`, `HullRule.java`, `BoatProfile.java`, `BoatKinematics.java`, `BoatPose.java`, `Compass.java`, `SeaArea.java`, `FetidWaters.java`, `WaterFamily.java`, `Rapids.java`, `RapidsBoost.java`).
+- `base-api/src/main/java/com/tonic/seams/TrajectorySeam.java` (max `9.9`: `TrajectoryGenerator.java`, `DynamicTimeWarping.java`, `NoiseGenerator.java`, `TrajectoryMetadata.java`, `TrajectoryAnalyzer.java`, `AdaptiveMovementProfile.java`, `TrajectoryDatabase.java`, `Trajectory.java`).
 
 ## ADR-018 — Seam contract
 

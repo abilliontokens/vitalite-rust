@@ -1,0 +1,428 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "base-api/src/main/java/com/tonic/seams/TrajectorySeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "trajectory-rs",
+  "exports": [
+    {
+      "name": "generateSeries",
+      "file": "base-api/src/main/java/com/tonic/seams/TrajectorySeam.java",
+      "line": 92,
+      "params": [
+        {
+          "name": "dbCounts",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "dbXs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "dbYs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "dbTs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "long[]"
+        },
+        {
+          "name": "callStartX",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "callStartY",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "callEndX",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "callEndY",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "callStartTimes",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "long[]"
+        },
+        {
+          "name": "addCountsPerCall",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "addXs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "addYs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "addTs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "long[]"
+        },
+        {
+          "name": "seed",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        },
+        {
+          "name": "configInts",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "configDoubles",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "double[]"
+        },
+        {
+          "name": "noiseType",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.TrajectorySeam.generateSeries(int[] dbCounts, int[] dbXs, int[] dbYs, long[] dbTs, int[] callStartX, int[] callStartY, int[] callEndX, int[] callEndY, long[] callStartTimes, int[] addCountsPerCall, int[] addXs, int[] addYs, long[] addTs, long seed, int[] configInts, double[] configDoubles, String noiseType)"
+    },
+    {
+      "name": "findSimilar",
+      "file": "base-api/src/main/java/com/tonic/seams/TrajectorySeam.java",
+      "line": 163,
+      "params": [
+        {
+          "name": "dbCounts",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "dbXs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "dbYs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "dbTs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "long[]"
+        },
+        {
+          "name": "qStartX",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "qStartY",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "qEndX",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "qEndY",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "qDuration",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        },
+        {
+          "name": "limit",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "number[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "double[]",
+      "prototype": "com.tonic.seams.TrajectorySeam.findSimilar(int[] dbCounts, int[] dbXs, int[] dbYs, long[] dbTs, int qStartX, int qStartY, int qEndX, int qEndY, long qDuration, int limit)"
+    },
+    {
+      "name": "analyzeProfile",
+      "file": "base-api/src/main/java/com/tonic/seams/TrajectorySeam.java",
+      "line": 187,
+      "params": [
+        {
+          "name": "dbCounts",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "dbXs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "dbYs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "dbTs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "long[]"
+        },
+        {
+          "name": "configInts",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "configDoubles",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "double[]"
+        },
+        {
+          "name": "noiseType",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "probeDistances",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "double[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.TrajectorySeam.analyzeProfile(int[] dbCounts, int[] dbXs, int[] dbYs, long[] dbTs, int[] configInts, double[] configDoubles, String noiseType, double[] probeDistances)"
+    },
+    {
+      "name": "dtwWarp",
+      "file": "base-api/src/main/java/com/tonic/seams/TrajectorySeam.java",
+      "line": 215,
+      "params": [
+        {
+          "name": "xs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "ys",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "ts",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "long[]"
+        },
+        {
+          "name": "sx",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "sy",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "ex",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "ey",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "t0",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.TrajectorySeam.dtwWarp(int[] xs, int[] ys, long[] ts, int sx, int sy, int ex, int ey, long t0)"
+    },
+    {
+      "name": "dtwBlend",
+      "file": "base-api/src/main/java/com/tonic/seams/TrajectorySeam.java",
+      "line": 234,
+      "params": [
+        {
+          "name": "counts",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "xs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "ys",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "int[]"
+        },
+        {
+          "name": "ts",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "long[]"
+        },
+        {
+          "name": "weights",
+          "ts_type": "number[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "double[]"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.TrajectorySeam.dtwBlend(int[] counts, int[] xs, int[] ys, long[] ts, double[] weights)"
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "generateFromLegacyFile",
+      "file": "base-api/src/main/java/com/tonic/seams/TrajectorySeam.java",
+      "line": 254,
+      "reason": "the legacy trajectories.dat is a Java serialization that only the retained Java migrator reads; this export feeds the corpus run"
+    }
+  ],
+  "float_tolerance": 1e-12,
+  "messages": true,
+  "end_state": "replace"
+}

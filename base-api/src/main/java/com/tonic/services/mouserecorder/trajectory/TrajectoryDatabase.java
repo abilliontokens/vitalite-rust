@@ -21,17 +21,33 @@ public class TrajectoryDatabase
 
     public TrajectoryDatabase()
     {
+        this(System.currentTimeMillis());
+    }
+
+    /**
+     * A database whose update time starts at {@code nowMillis}, for callers that own the clock.
+     */
+    public TrajectoryDatabase(long nowMillis)
+    {
         this.trajectories = new CopyOnWriteArrayList<>();
-        this.lastUpdateTime = System.currentTimeMillis();
+        this.lastUpdateTime = nowMillis;
     }
 
     public void addTrajectory(List<MouseDataPoint> points)
     {
+        addTrajectory(points, System.currentTimeMillis());
+    }
+
+    /**
+     * Adds a trajectory of two or more points and stamps it, and the database, with {@code nowMillis}.
+     */
+    public void addTrajectory(List<MouseDataPoint> points, long nowMillis)
+    {
         if (points.size() < 2) return;
 
-        Trajectory trajectory = new Trajectory(points);
+        Trajectory trajectory = new Trajectory(points, nowMillis);
         trajectories.add(trajectory);
-        lastUpdateTime = System.currentTimeMillis();
+        lastUpdateTime = nowMillis;
     }
 
     public List<Trajectory> findSimilar(TrajectoryMetadata query, int count)
@@ -59,8 +75,16 @@ public class TrajectoryDatabase
 
     public void clear()
     {
+        clear(System.currentTimeMillis());
+    }
+
+    /**
+     * Removes every trajectory and stamps the database with {@code nowMillis}.
+     */
+    public void clear(long nowMillis)
+    {
         trajectories.clear();
-        lastUpdateTime = System.currentTimeMillis();
+        lastUpdateTime = nowMillis;
     }
 
     public TrajectoryStatistics getStatistics()
