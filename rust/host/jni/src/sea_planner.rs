@@ -393,10 +393,7 @@ fn derive_planner(parent: jlong, change: &Derivation<'_>) -> Result<jlong, JavaE
         .map(|[min_x, min_y, max_x, max_y]| SeaArea::new(min_x, min_y, max_x, max_y))
         .transpose()
         .map_err(|error| exception_of(&error))?;
-    let lane = change
-        .lane
-        .map(|flat| pairs(flat, "laneXY"))
-        .transpose()?;
+    let lane = change.lane.map(|flat| pairs(flat, "laneXY")).transpose()?;
     let fetid = change
         .fetid
         .map(|flat| pairs(flat, "fetidXY"))
@@ -455,7 +452,8 @@ fn plan_input(request: &PlanRequest<'_>) -> Result<PlanInput, JavaException> {
         speed: request.speed,
         mode: request.mode,
         hold_ticks: request.hold_ticks,
-        gust: Gust::new(gust_from, gust_moves, gust_immune).map_err(|error| exception_of(&error))?,
+        gust: Gust::new(gust_from, gust_moves, gust_immune)
+            .map_err(|error| exception_of(&error))?,
         rapids: patches_of(request.rapids)?,
         rapids_boost: RapidsBoost::new(stacks, clock).map_err(|error| exception_of(&error))?,
         entering: request.entering,
@@ -551,10 +549,7 @@ fn clearance_to_fit(hull: (jint, jint)) -> Result<jint, JavaException> {
 // ───────────────────────────────── the natives ─────────────────────────────────
 
 /// A `int[]` that may be null, copied into a scratch buffer; a null array is an empty one.
-fn read_optional(
-    env: &Env<'_>,
-    array: &JIntArray<'_>,
-) -> jni::errors::Result<ScratchVec<i32>> {
+fn read_optional(env: &Env<'_>, array: &JIntArray<'_>) -> jni::errors::Result<ScratchVec<i32>> {
     if array.is_null() {
         Ok(scratch_i32(0))
     } else {
@@ -943,7 +938,8 @@ mod tests {
     /// The raft's hull: half across and half along, in fine units.
     const RAFT_HULL: (jint, jint) = (192, 320);
     /// The families a boat always avoids (`WaterFamily.avoided`): the numbers 13, 2, 7, 6, 10, 11 and 12.
-    const BASE_AVOIDED: jint = (1 << 12) | (1 << 1) | (1 << 6) | (1 << 5) | (1 << 9) | (1 << 10) | (1 << 11);
+    const BASE_AVOIDED: jint =
+        (1 << 12) | (1 << 1) | (1 << 6) | (1 << 5) | (1 << 9) | (1 << 10) | (1 << 11);
 
     /// The sea and the web the repository bundles, read once.
     static WORLD: LazyLock<(Arc<SeaMap>, Arc<SeaGraph>)> = LazyLock::new(|| {
@@ -1001,7 +997,8 @@ mod tests {
         for ring in 0..400i32 {
             for dx in -ring..=ring {
                 for dy in -ring..=ring {
-                    if dx.abs().max(dy.abs()) == ring && sea.info(near.0 + dx, near.1 + dy) & 15 == 0
+                    if dx.abs().max(dy.abs()) == ring
+                        && sea.info(near.0 + dx, near.1 + dy) & 15 == 0
                     {
                         return (near.0 + dx, near.1 + dy);
                     }
@@ -1231,7 +1228,10 @@ mod tests {
                 "laneXY must hold whole groups of 2 ints, but holds 3"
             )
         );
-        assert_eq!(triples(&[1, 2, 3, 4, 5, 6], "t").unwrap(), [(1, 2, 3), (4, 5, 6)]);
+        assert_eq!(
+            triples(&[1, 2, 3, 4, 5, 6], "t").unwrap(),
+            [(1, 2, 3), (4, 5, 6)]
+        );
         assert!(triples(&[1, 2, 3, 4], "avoidedTiles").is_err());
         // two tiles at the first tick, none at the second, one at the third
         assert_eq!(
@@ -1348,9 +1348,18 @@ mod tests {
         assert_eq!(route.throttles.len(), route.poses.len());
         assert_eq!(route.speeds.len(), route.poses.len());
         let end = route.poses[route.poses.len() - 1];
-        assert!(((end.0 >> 7) - goal.0).abs().max(((end.1 >> 7) - goal.1).abs()) <= 1);
+        assert!(
+            ((end.0 >> 7) - goal.0)
+                .abs()
+                .max(((end.1 >> 7) - goal.1).abs())
+                <= 1
+        );
         assert_eq!(route.goal, (goal.0, goal.1, 0));
-        assert!(route.stats.polls > 0 && route.stats.pushes > 0, "{:?}", route.stats);
+        assert!(
+            route.stats.polls > 0 && route.stats.pushes > 0,
+            "{:?}",
+            route.stats
+        );
         // standing still at the start, and stopped at the end as the plan asks
         assert_eq!(route.speeds[0], 0);
         assert_eq!(route.speeds[route.speeds.len() - 1], 0);
@@ -1493,9 +1502,11 @@ mod tests {
         same_route(&route, &direct_route);
         assert!(!route.is_empty());
         // the route passes within 2 tiles of the first objective on its way to the last
-        assert!(route.poses.iter().any(|&(x, y, _)| {
-            ((x >> 7) - first.0).abs().max(((y >> 7) - first.1).abs()) <= 2
-        }));
+        assert!(
+            route.poses.iter().any(|&(x, y, _)| {
+                ((x >> 7) - first.0).abs().max(((y >> 7) - first.1).abs()) <= 2
+            })
+        );
 
         // by hull and swept objectives read their flags
         let swept = [first.0, first.1, 0, 3, 0, 1];
@@ -1677,7 +1688,10 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(plan(laned, &fast).is_err(), "a lane keeps the parent's profile");
+        assert!(
+            plan(laned, &fast).is_err(),
+            "a lane keeps the parent's profile"
+        );
 
         let upgraded = derive_planner(
             laned,
@@ -1698,7 +1712,10 @@ mod tests {
             },
         )
         .unwrap();
-        assert!(plan(emptied, &fast).is_ok(), "the profile of the parent is kept");
+        assert!(
+            plan(emptied, &fast).is_ok(),
+            "the profile of the parent is kept"
+        );
         for handle in [parent, laned, upgraded, emptied] {
             PLANNERS.remove(handle);
         }
@@ -1876,7 +1893,8 @@ mod tests {
         let poses = poses_east(start, 8);
         let last = (poses[3 * 7] >> 7, start.1);
         let ahead = [last.0, last.1, 0];
-        let typed_poses: Vec<(i32, i32, i32)> = poses.chunks(3).map(|p| (p[0], p[1], p[2])).collect();
+        let typed_poses: Vec<(i32, i32, i32)> =
+            poses.chunks(3).map(|p| (p[0], p[1], p[2])).collect();
 
         assert!(clear_of(RAFT_HULL, &poses, 0, &[], &[]).unwrap());
         // a tile the last pose lies on is struck from the start, and the same tile in another plane is no obstacle
@@ -1898,12 +1916,16 @@ mod tests {
         // the port's own answer for the same arguments, made of typed ones, is the same
         for (always, by_tick) in [
             (vec![ahead], Vec::new()),
-            (Vec::new(), vec![Vec::new(); 7].into_iter().chain([vec![(last.0, last.1, 0)]]).collect()),
+            (
+                Vec::new(),
+                vec![Vec::new(); 7]
+                    .into_iter()
+                    .chain([vec![(last.0, last.1, 0)]])
+                    .collect(),
+            ),
         ] {
-            let obstacles = Obstacles::new(
-                always.iter().map(|t| (t[0], t[1], t[2])).collect(),
-                by_tick,
-            );
+            let obstacles =
+                Obstacles::new(always.iter().map(|t| (t[0], t[1], t[2])).collect(), by_tick);
             assert!(!clear_of_poses(RAFT_HULL, &typed_poses, 0, &obstacles).unwrap());
         }
     }
@@ -2013,12 +2035,20 @@ mod tests {
         }
         let water = fine(start, 0);
         let ground = fine(shore, 0);
-        assert!(offending(sea(), RAFT_HULL, CALIBRATED, water).unwrap().is_empty());
+        assert!(
+            offending(sea(), RAFT_HULL, CALIBRATED, water)
+                .unwrap()
+                .is_empty()
+        );
         let cells = offending(sea(), RAFT_HULL, CALIBRATED, ground).unwrap();
         // the cell a quarter tile in from the pivot's corner is land, and every hull's reach holds it
         assert!(cells.contains(&(shore.0 * 4 + 2, shore.1 * 4 + 2)));
         // the cells come nearest the stern first: row by row, each row from the west
-        assert!(cells.windows(2).all(|w| (w[0].1, w[0].0) < (w[1].1, w[1].0)));
+        assert!(
+            cells
+                .windows(2)
+                .all(|w| (w[0].1, w[0].0) < (w[1].1, w[1].0))
+        );
     }
 
     #[test]
@@ -2084,7 +2114,15 @@ mod tests {
             );
             assert_eq!(
                 calibrated,
-                hull_fits(&host, RAFT_HULL, HullRule::CALIBRATED, pose.0, pose.1, pose.2).unwrap()
+                hull_fits(
+                    &host,
+                    RAFT_HULL,
+                    HullRule::CALIBRATED,
+                    pose.0,
+                    pose.1,
+                    pose.2
+                )
+                .unwrap()
             );
             differing += usize::from(strict != calibrated);
 
