@@ -1,0 +1,140 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "api/src/main/java/com/tonic/seams/HubSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "hub-rs",
+  "exports": [
+    {
+      "name": "manifestScenario",
+      "file": "api/src/main/java/com/tonic/seams/HubSeam.java",
+      "line": 297,
+      "params": [
+        {
+          "name": "scenarioJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.HubSeam.manifestScenario(String scenarioJson)"
+    },
+    {
+      "name": "stateScenario",
+      "file": "api/src/main/java/com/tonic/seams/HubSeam.java",
+      "line": 459,
+      "params": [
+        {
+          "name": "scenarioJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.HubSeam.stateScenario(String scenarioJson)"
+    },
+    {
+      "name": "downloadScenario",
+      "file": "api/src/main/java/com/tonic/seams/HubSeam.java",
+      "line": 510,
+      "params": [
+        {
+          "name": "scenarioJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.HubSeam.downloadScenario(String scenarioJson)"
+    },
+    {
+      "name": "verifyScenario",
+      "file": "api/src/main/java/com/tonic/seams/HubSeam.java",
+      "line": 611,
+      "params": [
+        {
+          "name": "scenarioJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.HubSeam.verifyScenario(String scenarioJson)"
+    },
+    {
+      "name": "versionsScenario",
+      "file": "api/src/main/java/com/tonic/seams/HubSeam.java",
+      "line": 652,
+      "params": [
+        {
+          "name": "scenarioJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.HubSeam.versionsScenario(String scenarioJson)"
+    },
+    {
+      "name": "repoScenario",
+      "file": "api/src/main/java/com/tonic/seams/HubSeam.java",
+      "line": 684,
+      "params": [
+        {
+          "name": "scenarioJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.HubSeam.repoScenario(String scenarioJson)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
