@@ -4,7 +4,7 @@
 
 - Branch: `rust-port` on `vitalite-rust` (`https://github.com/abilliontokens/vitalite-rust`, off `main` at `8776ddc`; `origin` `Tonic-Box/VitaLite` returned HTTP 403 for `abilliontokens`)
 - VitaLauncher branch: `rust-exe-entry` on `fork` (`https://github.com/abilliontokens/VitaLauncher`, commit `95d696e95b`); it already extracts the four executables and launches `vitalite[.exe]` with `-J<jvm arg> -safeLaunch <args> --launcherCom <port>`, so it needs no change for Phase 1 — it receives `Done` from the Rust host (process model step 12).
-- Current phase: **Phase 2 — Pathfinding** — **COMPLETE**. All five units gated; four wired, `collision-map` on the Java path by ADR-007. Phase 3 (Sailing) in progress.
+- Current phase: **Phase 3 (Sailing) and Phase 4 (Packets, mouse, trajectories) unit work complete**; checkpoint reports pending. All nine units of the two phases are gated, reviewed, and wired or reverted per ADR-007.
 
 ## Phase 1 Summary
 
@@ -94,6 +94,24 @@ Process changes learned in Phase 2 (binding for Phases 3–7):
 3. **JNI handles need a sign bit for two registries**: table handles carry `jlong::MIN` so map handles (positive) and table handles (negative) can never collide.
 4. **A shared map view should open lazily and be closed by a `Cleaner`** (`GlobalCollisionMap.nativeView`, double-checked locking on a `volatile long`).
 5. **A written-once array can be flattened once**: `LiveLayer.Flat` and `InstanceMap.flattened()` cache their arrays because nothing writes them after `of(...)`.
+
+
+## Phase 3 / Phase 4 Summary (units)
+
+| Unit | Status | Bench (ADR-007) |
+|---|---|---|
+| `sea-map` | done (JNI-wired) | load 0.59x, render-block 0.51x — wired |
+| `rapids` | done (JNI-wired) | load-rapids 0.69x/0.60x — wired |
+| `sea-graph` | wired + reviewed | neighbours/edgeMask/path pass; nearest + stats slower |
+| `sea-planner` | wired + reviewed | hull 1.15x; clearOf pass on re-run; plan faster in every rep |
+| `packet-map` | wired + reviewed | analyze/prettify/createBuffer slower → switches reverted (Java path) |
+| `mouse-packet` | wired + reviewed | encodeFrames/decodeMouse/testMouse slower → switches reverted (Java path) |
+| `trajectory` | wired + reviewed | generateSeries pass; findSimilar/dtwWarp/dtwBlend slower → switches reverted (database stays native) |
+
+## Open items for the user
+
+1. **ADR-008 known-diff proposal (trajectory)**: the 10,000-movement shadow run had one difference in 10,000 (a warped point's y is 52 in Java and 51 natively) because HotSpot's `Math.cos` is wrongly rounded for that argument and the port computes the correctly rounded value. It is not written to `known-diffs.jsonl`; approve or reject it.
+2. **Idle-bench noise**: several exports were near the 2% line; the mixed ones got a third run before their verdicts.
 
 ## Next Phase
 
