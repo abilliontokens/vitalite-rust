@@ -1,0 +1,57 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "plugins/src/main/java/com/tonic/seams/ProfilesSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "profiles-store-rs",
+  "exports": [
+    {
+      "name": "scenario",
+      "file": "plugins/src/main/java/com/tonic/seams/ProfilesSeam.java",
+      "line": 97,
+      "params": [
+        {
+          "name": "workDir",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "base64Key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "scriptJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.ProfilesSeam.scenario(String workDir, String base64Key, String scriptJson)"
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "encryptWithKey",
+      "file": "plugins/src/main/java/com/tonic/seams/ProfilesSeam.java",
+      "line": 53,
+      "reason": "reads app state (`Cipher.getInstance`)"
+    }
+  ],
+  "ignore_key_order": true,
+  "messages": true,
+  "end_state": "replace"
+}

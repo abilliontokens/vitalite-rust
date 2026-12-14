@@ -123,3 +123,10 @@ unit = "base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java"
 max = 8.7
 date = "2026-12-13"
 reason = "port of DeviceID.java (150 code lines, the parsers and the probe's control flow); the bridged file is a 51-line seam. The Windows powershell fallback cannot run in the port (documented known difference)"
+
+[[size]]
+adr = "ADR-017"
+unit = "plugins/src/main/java/com/tonic/seams/ProfilesSeam.java"
+max = 6.1
+date = "2026-12-13"
+reason = "port of ProfilesSession.java, Profile.java, JagexAccount.java, JagexAccountCharacter.java, ProfileRef.java, OS.java, GsonUtil.java (771 code lines; the device-id key derivation runs in the host binding, not here); the bridged file is a 392-line seam"
