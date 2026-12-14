@@ -448,6 +448,29 @@ def main() -> None:
     ):
         file_case(encrypt(plaintext), ops=[{"op": "getLegacy"}, {"op": "getJagexList"}])
 
+
+    # --- re-review round ---------------------------------------------------------------------------
+    file_case(encrypt('{"version":2.0000000000,"legacy":[],"jagex":[]}'), ops=[{"op": "getLegacy"}])
+    file_case(encrypt('{"version":1000000000.0,"legacy":[],"jagex":[]}'), ops=[{"op": "getLegacy"}])
+    v1_emoji = gson([
+        profile(identifier="\U0001F680", isJagexAccount=True, sessionId="s1", characterId="c1"),
+        profile(identifier="\U0001F600", isJagexAccount=True, sessionId="s1", characterId="c2"),
+    ])
+    file_case(encrypt(v1_emoji), ops=[{"op": "getJagexList"}, {"op": "refs"}])
+    file_case(encrypt('{"version":2,"legacy":[{"identifier":"x","isJagexAccount":1}],"jagex":[]}'))
+    NL = chr(10)
+    for plaintext in (
+        "/* unclosed",
+        V2_EMPTY + " 1",
+        V2_EMPTY + V2_EMPTY,
+        "{\"version\":2,\"legacy\":[{\"identifier\":Alice;\"username\":\"u\"}],\"jagex\":[]}",
+        "{\"version\":2,\"legacy\":[{\"identifier\":\"a\\" + NL + "b\"}],\"jagex\":[]}",
+    ):
+        file_case(encrypt(plaintext), ops=[{"op": "getLegacy"}, {"op": "getJagexList"}])
+    file_case(encrypt(V2_EMPTY), ops=[
+        {"op": "addJagex", "account": {"label": "A", "characters": [{"accountId": None}]}},
+        {"op": "refs"}, {"op": "getJagexList"}])
+
     OUT.parent.mkdir(parents=True, exist_ok=True)
     with OUT.open("w", encoding="utf-8", newline="\n") as handle:
         for case in CASES:

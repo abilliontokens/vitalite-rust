@@ -60,23 +60,19 @@ pub fn scenario(
     }
     // Files.deleteIfExists on each leftover: an empty directory goes, anything else errors.
     for path in [&file, &backup, &tmp] {
-        match fs::remove_file(path) {
-            Ok(()) => {}
-            Err(_) if !path.exists() => {}
-            Err(e) if e.kind() == std::io::ErrorKind::IsADirectory => {
-                if let Err(e) = fs::remove_dir(path) {
-                    return Ok(format!(
-                        "{{\"setup\":{}}}",
-                        gson_to_json_string(&format!("{e}"))
-                    ));
-                }
-            }
-            Err(e) => {
-                return Ok(format!(
-                    "{{\"setup\":{}}}",
-                    gson_to_json_string(&format!("{e}"))
-                ));
-            }
+        let is_dir = path.symlink_metadata().map(|m| m.is_dir()).unwrap_or(false);
+        let removed = if is_dir {
+            fs::remove_dir(path)
+        } else {
+            fs::remove_file(path)
+        };
+        if let Err(e) = removed
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            return Ok(format!(
+                "{{\"setup\":{}}}",
+                gson_to_json_string(&format!("{e}"))
+            ));
         }
     }
 
@@ -260,10 +256,14 @@ fn run_op(store: &mut Store, op: &JsonObject, name: &str) -> Result<Option<Strin
                 if n > 0 {
                     out.push(',');
                 }
+                let id = match &reference.id {
+                    Some(id) => format!("\"{}\"", gson_escape(id)),
+                    None => "null".to_string(),
+                };
                 out.push_str(&format!(
-                    "[\"{}\",\"{}\",\"{}\",\"{}\"]",
+                    "[\"{}\",{},\"{}\",\"{}\"]",
                     reference.kind.name(),
-                    gson_escape(&reference.id),
+                    id,
                     gson_escape(&reference.name),
                     gson_escape(&reference.key())
                 ));
@@ -414,7 +414,7 @@ impl Kind {
 #[derive(Clone)]
 struct ProfileRef {
     kind: Kind,
-    id: String,
+    id: Option<String>,
     name: String,
 }
 
@@ -424,7 +424,7 @@ impl ProfileRef {
             Kind::Legacy => "legacy:",
             Kind::Jagex => "jagex:",
         };
-        format!("{prefix}{}", self.id)
+        format!("{prefix}{}", self.id.as_deref().unwrap_or("null"))
     }
 }
 
@@ -651,14 +651,9 @@ impl Store {
                 &format!("{} -> {}", win_path(&temp), win_path(&self.file)),
             )
         };
-        match fs::rename(&temp, &self.file) {
-            Ok(()) => {}
-            Err(e) if e.kind() == std::io::ErrorKind::Unsupported => {
-                // AtomicMoveNotSupportedException: the plain replace-move.
-                fs::rename(&temp, &self.file).map_err(|e2| move_failed(&e2))?;
-            }
-            Err(e) => return Err(move_failed(&e)),
-        }
+        // fs::rename is the plain replace-move; an atomic move within one directory is
+        // never unsupported there, so a failure is reported, not retried.
+        fs::rename(&temp, &self.file).map_err(|e| move_failed(&e))?;
         self.migrated = false;
         Ok(())
     }
@@ -793,14 +788,13 @@ impl Store {
     fn profile_refs(&self) -> Vec<ProfileRef> {
         let mut refs = Vec::new();
         for profile in &self.legacy {
-            let id = profile
-                .identifier
-                .clone()
-                .unwrap_or_else(|| "null".to_string());
             refs.push(ProfileRef {
                 kind: Kind::Legacy,
-                id: id.clone(),
-                name: id,
+                name: profile
+                    .identifier
+                    .clone()
+                    .unwrap_or_else(|| "null".to_string()),
+                id: profile.identifier.clone(),
             });
         }
         for account in &self.jagex {
@@ -808,10 +802,7 @@ impl Store {
                 for character in list.iter().flatten() {
                     refs.push(ProfileRef {
                         kind: Kind::Jagex,
-                        id: character
-                            .account_id
-                            .clone()
-                            .unwrap_or_else(|| "null".to_string()),
+                        id: character.account_id.clone(),
                         name: character.entry_name(account.label.as_deref().unwrap_or("null")),
                     });
                 }
@@ -1257,7 +1248,9 @@ fn java_compare_ignore_case(a: &str, b: &str) -> std::cmp::Ordering {
 
 /// `Character.toUpperCase(char)`: the simple (1:1) mapping; a multi-char mapping keeps the char.
 fn java_upper(c: u16) -> u16 {
-    let ch = char::from_u32(c as u32).unwrap_or('\u{FFFD}');
+    let Some(ch) = char::from_u32(c as u32) else {
+        return c;
+    };
     let mut mapped = ch.to_uppercase();
     match (mapped.next(), mapped.next()) {
         (Some(one), None) => one as u32 as u16,
@@ -1266,7 +1259,9 @@ fn java_upper(c: u16) -> u16 {
 }
 
 fn java_lower(c: u16) -> u16 {
-    let ch = char::from_u32(c as u32).unwrap_or('\u{FFFD}');
+    let Some(ch) = char::from_u32(c as u32) else {
+        return c;
+    };
     let mut mapped = ch.to_lowercase();
     match (mapped.next(), mapped.next()) {
         (Some(one), None) => one as u32 as u16,
@@ -1628,28 +1623,21 @@ fn parse_java_int(text: &str) -> Option<i64> {
 /// `BigDecimal.intValue`: the integer part, truncated toward zero, wrapped into 32 bits.
 fn big_decimal_int_value(text: &str) -> i32 {
     let (negative, digits, exponent) = decimal_parts(text);
-    let mut value: u32 = 0;
-    for digit in digits.iter().copied() {
-        value = value.wrapping_mul(10).wrapping_add(digit as u32);
-    }
-    let value = if exponent >= 0 {
-        let mut v = value;
-        for _ in 0..exponent.min(64) {
-            v = v.wrapping_mul(10);
-        }
-        v
+    // Drop the fractional digits first (BigDecimal truncates toward zero), then wrap.
+    let keep = if exponent >= 0 {
+        digits.len()
     } else {
-        // Divide by 10^-exponent, truncating: drop the low decimal digits.
-        if (-exponent as usize) >= digits.len() {
-            0
-        } else {
-            let mut v = value;
-            for _ in 0..(-exponent).min(64) {
-                v /= 10;
-            }
-            v
-        }
+        digits.len().saturating_sub((-exponent) as usize)
     };
+    let mut value: u32 = 0;
+    for digit in &digits[..keep] {
+        value = value.wrapping_mul(10).wrapping_add(*digit as u32);
+    }
+    if exponent > 0 {
+        for _ in 0..exponent.min(32) {
+            value = value.wrapping_mul(10);
+        }
+    }
     let value = value as i32;
     if negative {
         value.wrapping_neg()
@@ -1659,7 +1647,7 @@ fn big_decimal_int_value(text: &str) -> i32 {
 }
 
 /// Splits a decimal literal into (sign, digits, power-of-ten shift applied to the digit run).
-fn decimal_parts(text: &str) -> (bool, Vec<u8>, i32) {
+fn decimal_parts(text: &str) -> (bool, Vec<u8>, i64) {
     let bytes = text.as_bytes();
     let mut i = 0;
     let negative = i < bytes.len() && bytes[i] == b'-';
@@ -1667,7 +1655,7 @@ fn decimal_parts(text: &str) -> (bool, Vec<u8>, i32) {
         i += 1;
     }
     let mut digits = Vec::new();
-    let mut fraction = 0i32;
+    let mut fraction: i64 = 0;
     let mut seen_dot = false;
     while i < bytes.len() {
         match bytes[i] {
@@ -1684,7 +1672,7 @@ fn decimal_parts(text: &str) -> (bool, Vec<u8>, i32) {
     }
     let mut exponent = -fraction;
     if i < bytes.len() && (bytes[i] == b'e' || bytes[i] == b'E') {
-        exponent += text[i + 1..].parse::<i32>().unwrap_or(0);
+        exponent += text[i + 1..].parse::<i64>().unwrap_or(0);
     }
     (negative, digits, exponent)
 }
@@ -1722,7 +1710,7 @@ fn as_object(value: &JsonValue) -> Result<&JsonObject, JavaError> {
 /// `JsonParser.parse` on a string: empty or blank text is `JsonNull`.
 fn gson_parse(text: &str) -> Result<JsonValue, JavaError> {
     let mut parser = Parser::new(text);
-    parser.next_non_whitespace();
+    parser.next_non_whitespace()?;
     if parser.index >= parser.units.len() {
         return Ok(JsonValue::Null);
     }
@@ -1780,7 +1768,7 @@ impl Parser {
         matches!(unit, 32 | 9 | 10 | 13)
     }
 
-    fn next_non_whitespace(&mut self) {
+    fn next_non_whitespace(&mut self) -> Result<(), JavaError> {
         loop {
             match self.peek() {
                 Some(unit) if Self::is_space(unit) => self.index += 1,
@@ -1806,11 +1794,11 @@ impl Parser {
                             }
                         }
                         if !closed {
-                            self.index = self.units.len();
-                            return;
+                            self.index -= 1;
+                            return Err(self.malformed_detail("Unterminated comment"));
                         }
                     }
-                    _ => return,
+                    _ => return Ok(()),
                 },
                 Some(35) => {
                     while let Some(u) = self.peek() {
@@ -1820,7 +1808,7 @@ impl Parser {
                         self.index += 1;
                     }
                 }
-                _ => return,
+                _ => return Ok(()),
             }
         }
     }
@@ -1938,7 +1926,11 @@ impl Parser {
     }
 
     fn is_literal_stop(unit: u16) -> bool {
-        Self::is_space(unit) || matches!(unit, 44 | 91 | 93 | 123 | 125 | 58 | 61 | 47 | 35)
+        Self::is_space(unit)
+            || matches!(
+                unit,
+                44 | 91 | 93 | 123 | 125 | 58 | 61 | 59 | 92 | 12 | 47 | 35
+            )
     }
 
     fn literal(&mut self) -> Result<JsonValue, JavaError> {
@@ -1967,14 +1959,14 @@ impl Parser {
     fn object(&mut self) -> Result<JsonValue, JavaError> {
         self.index += 1;
         let mut object = JsonObject::new();
-        self.next_non_whitespace();
+        self.next_non_whitespace()?;
         if self.peek() == Some(125) {
             self.index += 1;
             return Ok(JsonValue::Object(object));
         }
         let mut last_name: Option<String> = None;
         loop {
-            self.next_non_whitespace();
+            self.next_non_whitespace()?;
             match self.peek() {
                 Some(125) => {
                     if let Some(name) = &last_name {
@@ -2010,7 +2002,7 @@ impl Parser {
                 }
             };
             self.path.push(format!(".{name}"));
-            self.next_non_whitespace();
+            self.next_non_whitespace()?;
             match self.peek() {
                 Some(58) => self.index += 1,
                 Some(61) => {
@@ -2021,12 +2013,12 @@ impl Parser {
                 }
                 _ => return Err(self.malformed_detail("Expected ':'")),
             }
-            self.next_non_whitespace();
+            self.next_non_whitespace()?;
             let value = self.value()?;
             self.path.pop();
             last_name = Some(name.clone());
             object.insert(name, value);
-            self.next_non_whitespace();
+            self.next_non_whitespace()?;
             match self.peek() {
                 Some(unit) if unit == 44 || unit == 59 => self.index += 1,
                 Some(125) => {
@@ -2042,13 +2034,13 @@ impl Parser {
     fn array(&mut self) -> Result<JsonValue, JavaError> {
         self.index += 1;
         let mut items = Vec::new();
-        self.next_non_whitespace();
+        self.next_non_whitespace()?;
         if self.peek() == Some(93) {
             self.index += 1;
             return Ok(JsonValue::Array(items));
         }
         loop {
-            self.next_non_whitespace();
+            self.next_non_whitespace()?;
             self.path.push(format!("[{}]", items.len()));
             // An elided element (a comma or the closing bracket where a value belongs) is null.
             let item = if matches!(self.peek(), Some(44) | Some(93)) {
@@ -2058,7 +2050,7 @@ impl Parser {
             };
             self.path.pop();
             items.push(item?);
-            self.next_non_whitespace();
+            self.next_non_whitespace()?;
             match self.peek() {
                 Some(unit) if unit == 44 || unit == 59 => self.index += 1,
                 Some(93) => {
@@ -2086,16 +2078,23 @@ impl Parser {
             if unit == 92 {
                 let next = match self.peek() {
                     Some(next) => next,
-                    None => return Err(self.malformed_detail("Unterminated string")),
+                    None => return Err(self.malformed_detail("Unterminated escape sequence")),
                 };
                 self.index += 1;
                 match next {
                     117 => {
+                        if self.units.len() - self.index < 4 {
+                            return Err(self.malformed_detail("Unterminated escape sequence"));
+                        }
                         let mut hex: Vec<u16> = Vec::new();
                         for _ in 0..4 {
                             let digit = match self.peek() {
                                 Some(digit) => digit,
-                                None => return Err(self.eof()),
+                                None => {
+                                    return Err(
+                                        self.malformed_detail("Unterminated escape sequence")
+                                    );
+                                }
                             };
                             self.index += 1;
                             hex.push(digit);
@@ -2128,7 +2127,7 @@ impl Parser {
                     110 => out.push(0x0a),
                     114 => out.push(0x0d),
                     102 => out.push(0x0c),
-                    c if c == 34 || c == 39 || c == 92 || c == 47 => out.push(next),
+                    c if c == 34 || c == 39 || c == 92 || c == 47 || c == 10 => out.push(next),
                     _ => return Err(self.malformed_detail("Invalid escape sequence")),
                 }
             } else {
@@ -2420,7 +2419,7 @@ fn read_field_bool(value: Option<&JsonValue>, path: &str) -> Result<bool, JavaEr
         None | Some(JsonValue::Null) => Ok(false),
         Some(JsonValue::Bool(value)) => Ok(*value),
         Some(JsonValue::String(text)) => Ok(text.eq_ignore_ascii_case("true")),
-        Some(other) => Err(bind_error("a boolean", other, path)),
+        Some(other) => Err(bind_error("BOOLEAN", other, path)),
     }
 }
 
