@@ -8,10 +8,14 @@
 //! export [`render_scenario`] parses the scenario JSON and dispatches. Output text
 //! matches the server's Gson (`disableHtmlEscaping().serializeNulls()`) byte for byte:
 //! same key order, same string escaping, and doubles formatted as Java's
-//! `Double.toString` (probed against JDK 11; the one known divergence is the
-//! subnormal `Double.MIN_VALUE`, which no `round()` output can reach). Sorted views
-//! are stable sorts over the caller's row order with the Java HashMap tie order as
-//! the documented deviation (generator cases avoid ties).
+//! `Double.toString` (probed against JDK 11: the port's shortest-digits choice
+//! diverges from JDK 11's FloatingDecimal digit generation only at >= 16
+//! significant digits — Java `2.1017423291340072E15` vs port
+//! `2.1017423291340073E15` — which no `round()` output in production shapes
+//! reaches: exact-row totals would need >= 8.8e12 ms, percents are bounded by
+//! sample counts). Sorted views are stable sorts over the caller's row order
+//! with the Java HashMap tie order as the documented deviation (generator
+//! cases avoid ties).
 
 #![forbid(unsafe_code)]
 
@@ -189,6 +193,98 @@ fn objects<T, const N: usize>(items: &[T], fields: impl Fn(&T) -> [(&str, Field)
     out
 }
 
+/// JDK 11 `HashMap` iteration-order simulator (list bins): `touch` mirrors
+/// `computeIfAbsent`/`merge` (prepend on new key, entry resize check), `touch_put`
+/// mirrors `put` (append at tail, post-insert resize check). Tree bins at
+/// capacity 64 and above keep list order — the one remaining deviation, shared
+/// with the stack-analyzer port (see its `HashSim` doc).
+#[derive(Debug, Clone, Default)]
+struct HashSim {
+    cap: usize,
+    thr: usize,
+    buckets: Vec<Vec<usize>>,
+    keys: Vec<String>,
+    index: std::collections::HashMap<String, usize>,
+    hashes: Vec<u32>,
+}
+
+impl HashSim {
+    fn new() -> Self {
+        HashSim {
+            cap: 16,
+            thr: 12,
+            buckets: vec![Vec::new(); 16],
+            ..Self::default()
+        }
+    }
+
+    fn spread(key: &str) -> u32 {
+        let h = key
+            .encode_utf16()
+            .fold(0u32, |h, u| h.wrapping_mul(31).wrapping_add(u32::from(u)));
+        h ^ (h >> 16)
+    }
+
+    fn order(&self) -> Vec<usize> {
+        self.buckets.iter().flatten().copied().collect()
+    }
+
+    fn resize(&mut self) {
+        let new_cap = self.cap * 2;
+        self.thr *= 2;
+        let mut new_buckets: Vec<Vec<usize>> = vec![Vec::new(); new_cap];
+        for chain in std::mem::take(&mut self.buckets) {
+            for &i in &chain {
+                let at = (Self::spread(&self.keys[i]) as usize) & (new_cap - 1);
+                new_buckets[at].push(i);
+            }
+        }
+        self.buckets = new_buckets;
+        self.cap = new_cap;
+    }
+
+    fn insert_new(&mut self, key: &str, h: u32) -> usize {
+        let idx = self.keys.len();
+        self.keys.push(key.to_string());
+        self.index.insert(key.to_string(), idx);
+        self.hashes.push(h);
+        idx
+    }
+
+    fn touch(&mut self, key: &str) -> usize {
+        if self.keys.len() > self.thr {
+            self.resize();
+        }
+        if let Some(&idx) = self.index.get(key) {
+            return idx;
+        }
+        let h = Self::spread(key);
+        let b = (h as usize) & (self.cap - 1);
+        let idx = self.insert_new(key, h);
+        self.buckets[b].insert(0, idx);
+        if self.buckets[b].len() >= 8 && self.cap < 64 {
+            self.resize();
+        }
+        idx
+    }
+
+    fn touch_put(&mut self, key: &str) -> usize {
+        if let Some(&idx) = self.index.get(key) {
+            return idx;
+        }
+        let h = Self::spread(key);
+        let b = (h as usize) & (self.cap - 1);
+        let idx = self.insert_new(key, h);
+        self.buckets[b].push(idx);
+        if self.buckets[b].len() >= 9 && self.cap < 64 {
+            self.resize();
+        }
+        if self.keys.len() > self.thr {
+            self.resize();
+        }
+        idx
+    }
+}
 /// `HeapSnapshot.readable(String)`: leading `[` count is the dimensions; the element
 /// maps through the primitive letters or `L…;` stripping, else verbatim.
 fn readable(name: &str) -> String {
@@ -244,12 +340,14 @@ pub fn render_methods_json(
     method_count: i64,
     rows_key: &str,
 ) -> String {
+    let key_index: std::collections::HashMap<&str, usize> = keys
+        .iter()
+        .enumerate()
+        .map(|(i, k)| (k.as_str(), i))
+        .collect();
     if native_mode {
         let rows = objects(keys, |key| {
-            let index = keys
-                .iter()
-                .position(|candidate| candidate == key)
-                .unwrap_or(0);
+            let index = key_index.get(key.as_str()).copied().unwrap_or(0);
             [
                 ("method", Field::Str(key.clone())),
                 (
@@ -280,10 +378,7 @@ pub fn render_methods_json(
         ]);
     }
     let rows = objects(keys, |key| {
-        let index = keys
-            .iter()
-            .position(|candidate| candidate == key)
-            .unwrap_or(0);
+        let index = key_index.get(key.as_str()).copied().unwrap_or(0);
         let self_samples = selfs.get(index).copied().unwrap_or(0);
         let total = totals.get(index).copied().unwrap_or(0);
         [
@@ -376,6 +471,8 @@ pub fn render_alloc_rows_json(
 /// Port of the `/locks` rows (`handleLocks`): sorted by total nanos descending
 /// (stable), then thread-filtered, stopping after `top` emitted rows. Keys split
 /// Java `split("\0", 3)` style; production keys always have at least two separators.
+/// Below two separators Java throws `ArrayIndexOutOfBoundsException` at `parts[2]`;
+/// the port renders missing parts as empty (unreachable from `LockWaits.key` keys).
 pub fn render_lock_rows_json(
     keys: &[String],
     totals: &[(i64, i64, i64)],
@@ -425,11 +522,13 @@ pub fn render_exact_json(
     timestamp_ms: i64,
     enabled: bool,
 ) -> String {
+    let label_index: std::collections::HashMap<&str, usize> = labels
+        .iter()
+        .enumerate()
+        .map(|(i, k)| (k.as_str(), i))
+        .collect();
     let rows = objects(labels, |label| {
-        let index = labels
-            .iter()
-            .position(|candidate| candidate == label)
-            .unwrap_or(0);
+        let index = label_index.get(label.as_str()).copied().unwrap_or(0);
         [
             ("label", Field::Str(label.clone())),
             ("calls", Field::Num(calls.get(index).copied().unwrap_or(0))),
@@ -474,11 +573,13 @@ pub fn render_method_json(
     callee_counts: &[i64],
 ) -> String {
     let pairs = |keys: &[String], counts: &[i64]| {
+        let index_of: std::collections::HashMap<&str, usize> = keys
+            .iter()
+            .enumerate()
+            .map(|(i, k)| (k.as_str(), i))
+            .collect();
         objects(keys, |key| {
-            let index = keys
-                .iter()
-                .position(|candidate| candidate == key)
-                .unwrap_or(0);
+            let index = index_of.get(key.as_str()).copied().unwrap_or(0);
             [
                 ("method", Field::Str(key.clone())),
                 ("count", Field::Num(counts.get(index).copied().unwrap_or(0))),
@@ -551,6 +652,19 @@ pub fn render_scenario(scenario_json: String) -> Result<String, String> {
                 selfs.push(as_num(row.get("self").ok_or_else(scenario_error)?)?);
                 totals.push(as_num(row.get("total").ok_or_else(scenario_error)?)?);
             }
+            let mut sim = HashSim::new();
+            for key in &keys {
+                sim.touch_put(key);
+            }
+            let mut order = sim.order();
+            order.sort_by_key(|&i| Reverse(selfs[i]));
+            let pick_str =
+                |values: &[String]| order.iter().map(|&i| values[i].clone()).collect::<Vec<_>>();
+            let mut keys = pick_str(&keys);
+            let mut classes = pick_str(&classes);
+            let mut method_names = pick_str(&method_names);
+            let mut selfs: Vec<i64> = order.iter().map(|&i| selfs[i]).collect();
+            let mut totals: Vec<i64> = order.iter().map(|&i| totals[i]).collect();
             let hotspots = kind == "hotspots";
             let (method_count, rows_key) = if hotspots {
                 let top = usize::try_from((as_num(need("top")?)?).max(0))
@@ -587,11 +701,21 @@ pub fn render_scenario(scenario_json: String) -> Result<String, String> {
             let mut keys = Vec::new();
             let mut selfs = Vec::new();
             let mut totals = Vec::new();
-            for row in rows.iter().take(top) {
+            for row in rows {
                 keys.push(as_text(row.get("key").ok_or_else(scenario_error)?)?.to_string());
                 selfs.push(as_num(row.get("self").ok_or_else(scenario_error)?)?);
                 totals.push(as_num(row.get("total").ok_or_else(scenario_error)?)?);
             }
+            let mut sim = HashSim::new();
+            for key in &keys {
+                sim.touch_put(key);
+            }
+            let mut order = sim.order();
+            order.sort_by_key(|&i| Reverse(selfs[i]));
+            order.truncate(top);
+            keys = order.iter().map(|&i| keys[i].clone()).collect();
+            selfs = order.iter().map(|&i| selfs[i]).collect();
+            totals = order.iter().map(|&i| totals[i]).collect();
             render_methods_json(
                 &keys,
                 &[],
@@ -622,8 +746,20 @@ pub fn render_scenario(scenario_json: String) -> Result<String, String> {
             };
             let total_bytes = as_num(need("totalBytes")?)?;
             let top = as_num(need("top")?)?;
-            let (class_names, class_bytes, class_events) = rows_of("byClass")?;
-            let (site_names, site_bytes, site_events) = rows_of("bySite")?;
+            let reorder = |names: &mut Vec<String>, bytes: &mut Vec<i64>, events: &mut Vec<i64>| {
+                let mut sim = HashSim::new();
+                for name in names.iter() {
+                    sim.touch_put(name);
+                }
+                let order = sim.order();
+                *names = order.iter().map(|&i| names[i].clone()).collect();
+                *bytes = order.iter().map(|&i| bytes[i]).collect();
+                *events = order.iter().map(|&i| events[i]).collect();
+            };
+            let (mut class_names, mut class_bytes, mut class_events) = rows_of("byClass")?;
+            let (mut site_names, mut site_bytes, mut site_events) = rows_of("bySite")?;
+            reorder(&mut class_names, &mut class_bytes, &mut class_events);
+            reorder(&mut site_names, &mut site_bytes, &mut site_events);
             object(&[
                 ("hasResults", Field::Bool(true)),
                 ("totalBytes", Field::Num(total_bytes)),
@@ -670,6 +806,13 @@ pub fn render_scenario(scenario_json: String) -> Result<String, String> {
                     as_num(row.get("max").ok_or_else(scenario_error)?)?,
                 ));
             }
+            let mut sim = HashSim::new();
+            for key in &keys {
+                sim.touch_put(key);
+            }
+            let order = sim.order();
+            keys = order.iter().map(|&i| keys[i].clone()).collect();
+            totals = order.iter().map(|&i| totals[i]).collect();
             object(&[
                 ("hasResults", Field::Bool(true)),
                 (
@@ -717,6 +860,7 @@ pub fn render_scenario(scenario_json: String) -> Result<String, String> {
         }
         _ => {
             let pairs = |key: &str| -> Result<(Vec<String>, Vec<i64>), String> {
+                let mut sim = HashSim::new();
                 let mut keys = Vec::new();
                 let mut counts = Vec::new();
                 for pair in need(key)?.as_array().ok_or_else(scenario_error)? {
@@ -724,10 +868,20 @@ pub fn render_scenario(scenario_json: String) -> Result<String, String> {
                     if pair.len() != 2 {
                         return Err(scenario_error());
                     }
-                    keys.push(as_text(&pair[0])?.to_string());
-                    counts.push(as_num(&pair[1])?);
+                    let name = as_text(&pair[0])?.to_string();
+                    let count = as_num(&pair[1])?;
+                    for _ in 0..count {
+                        sim.touch(&name);
+                    }
+                    keys.push(name);
+                    counts.push(count);
                 }
-                Ok((keys, counts))
+                let mut order = sim.order();
+                order.sort_by_key(|&i| Reverse(counts[i]));
+                Ok((
+                    order.iter().map(|&i| keys[i].clone()).collect(),
+                    order.iter().map(|&i| counts[i]).collect(),
+                ))
             };
             let (caller_keys, caller_counts) = pairs("callers")?;
             let (callee_keys, callee_counts) = pairs("callees")?;

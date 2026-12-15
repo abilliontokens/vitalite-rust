@@ -135,6 +135,17 @@ def methods_cases() -> list[dict]:
              {"key": "com.example.Caf\u00e9.m\u00e9thode", "self": 200000, "total": 250000},
              {"key": "com.example.Emoji\U0001F600.run\U0001F525", "self": 100, "total": 100},
          ]},
+        # Tied self counts: order is the Java HashMap iteration order.
+        {"kind": "methods", **base, "rows": [
+            {"key": "com.example.TieA.a", "self": 50, "total": 50},
+            {"key": "com.example.TieB.b", "self": 50, "total": 60},
+            {"key": "com.example.TieC.c", "self": 50, "total": 40},
+        ]},
+        {"kind": "hotspots", **base, "top": 2, "rows": [
+            {"key": "com.example.TieA.a", "self": 50, "total": 50},
+            {"key": "com.example.TieB.b", "self": 50, "total": 60},
+            {"key": "com.example.TieC.c", "self": 50, "total": 40},
+        ]},
     ]
     return cases
 
@@ -152,6 +163,8 @@ def native_cases() -> list[dict]:
         {"kind": "native", "rows": rows, "nativeSamples": 107, "samplePeriodMs": 10, "top": -2},
         {"kind": "native", "rows": rows, "nativeSamples": 0, "samplePeriodMs": 10, "top": 20},
         {"kind": "native", "rows": [], "nativeSamples": 0, "samplePeriodMs": 10, "top": 20},
+        {"kind": "native", "rows": [{"key": "n.A", "self": 40, "total": 40}, {"key": "n.B", "self": 40, "total": 41}, {"key": "n.C", "self": 40, "total": 42}],
+         "nativeSamples": 120, "samplePeriodMs": 10, "top": 20},
     ]
 
 
@@ -178,6 +191,10 @@ def allocations_cases() -> list[dict]:
          "bySite": [], "totalBytes": 0, "top": 20},
         {"kind": "allocations", "byClass": [{"name": "big.Cls", "bytes": LONG_MAX, "events": 3}],
          "bySite": [{"name": "m.M", "bytes": LONG_MAX, "events": 3}], "totalBytes": LONG_MAX, "top": 20},
+        {"kind": "allocations",
+         "byClass": [{"name": "t.A", "bytes": 1000, "events": 3}, {"name": "t.B", "bytes": 1000, "events": 2}, {"name": "t.C", "bytes": 1000, "events": 1}],
+         "bySite": [{"name": "s.A", "bytes": 1000, "events": 1}, {"name": "s.B", "bytes": 1000, "events": 1}],
+         "totalBytes": 3000, "top": 20},
     ]
 
 
@@ -197,6 +214,11 @@ def locks_cases() -> list[dict]:
         {"kind": "locks", "waits": waits, "top": 20, "thread": "nomatch"},
         {"kind": "locks", "waits": [], "top": 20, "thread": ""},
         {"kind": "locks", "waits": [{"key": "t\x00l.L\x00w", "total": -5, "count": 0, "max": -9}],
+         "top": 20, "thread": ""},
+        {"kind": "locks", "waits": [
+            {"key": "t1\x00l.L\x00w1", "total": 1000, "count": 2, "max": 700},
+            {"key": "t2\x00l.L\x00w2", "total": 1000, "count": 1, "max": 1000},
+            {"key": "t3\x00l.L\x00w3", "total": 1000, "count": 3, "max": 400}],
          "top": 20, "thread": ""},
     ]
 
@@ -237,6 +259,11 @@ def method_cases() -> list[dict]:
          "callers": [["a.B", 5000]], "callees": [["c.D", 4999], ["e.F", 1]]},
         {"kind": "method", "key": ".foo", "className": "", "methodName": "foo", "packageName": "",
          "self": 1, "nodeTotal": 1, "totalSamples": 1, "callers": [], "callees": []},
+        {"kind": "method", "key": "com.example.Beta.work", "className": "com.example.Beta",
+         "methodName": "work", "packageName": "com.example", "self": 45, "nodeTotal": 90,
+         "totalSamples": 200,
+         "callers": [["a.B", 5], ["c.D", 5], ["e.F", 5]],
+         "callees": [["g.H", 3], ["i.J", 3]]},
     ]
 
 

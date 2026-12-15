@@ -21,9 +21,9 @@
     "LC_MESSAGES": null,
     "LANG": "C.UTF-8"
   },
-  "cases": 40,
-  "cases_hash": "3d89277ed1f0d161",
-  "generated": 40,
+  "cases": 46,
+  "cases_hash": "40af3b0efc84228f",
+  "generated": 46,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
