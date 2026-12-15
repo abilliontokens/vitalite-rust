@@ -130,7 +130,7 @@ Deviations (full text in `rust/MAP.md`):
 
 - Host `cargo test --workspace`: 170 passed (18 `vitalite`, 152 `vitalite-jni`), 0 failed. Unit crates: device-id 5, profiles-store 6, jagex-auth 16 (1 ignored), hub 2 — all pass.
 - Local Windows smokes: `help` passes (run with every wiring and revert round); `check-jni-rules.py` OK (119 descriptors at the last revert round).
-- All-platform CI: https://github.com/abilliontokens/vitalite-rust/actions/runs/49501432471 (`workflow_dispatch`) — results appended when the run finishes.
+- All-platform CI: https://github.com/abilliontokens/vitalite-rust/actions/runs/49506972134 (`workflow_dispatch` at `18ab3fc9`), green in full: `jar` (incl. `check-jni-rules`), all four `build` jobs (`cargo test --workspace`, release build, `help`, `badint`) on windows-x64, linux-x64, macos-x64 and macos-arm64, `smoke-linux` (`client`), and all four `smoke-all` jobs (`client` + `badport`). (An earlier dispatch, 49501432471 at `b5fab91f`, was cancelled by the branch concurrency group when later pushes landed; it contained no failure.)
 
 ## Phase 6 Summary
 
@@ -157,14 +157,14 @@ Deviations (full text in `rust/MAP.md`):
 
 - Host `cargo test --workspace`: 170 passed (18 `vitalite`, 152 `vitalite-jni`), 0 failed. Unit crates: stack-analyzer 2, heap-diff 1, gc-pause-stats 1, profiler-json 1, frame-stats 1, dcmd-parsers 1 — all pass.
 - Local Windows smokes: `help` passes (run with every wiring and revert round); `check-jni-rules.py` OK (119 descriptors).
-- All-platform CI: https://github.com/abilliontokens/vitalite-rust/actions/runs/49501432471 (`workflow_dispatch`) — results appended when the run finishes.
+- All-platform CI: https://github.com/abilliontokens/vitalite-rust/actions/runs/49506972134 (`workflow_dispatch` at `18ab3fc9`), green in full: `jar` (incl. `check-jni-rules`), all four `build` jobs (`cargo test --workspace`, release build, `help`, `badint`) on windows-x64, linux-x64, macos-x64 and macos-arm64, `smoke-linux` (`client`), and all four `smoke-all` jobs (`client` + `badport`). (An earlier dispatch, 49501432471 at `b5fab91f`, was cancelled by the branch concurrency group when later pushes landed; it contained no failure.)
 
 ## Open items for the user
 
 1. **ADR-008 known-diff proposal (trajectory)**: the 10,000-movement shadow run had one difference in 10,000 (a warped point's y is 52 in Java and 51 natively) because HotSpot's `Math.cos` is wrongly rounded for that argument and the port computes the correctly rounded value. It is not written to `known-diffs.jsonl`; approve or reject it.
 2. **Idle-bench noise**: several exports were near the 2% line (Phase 6 `hub.state` and `profiler-json` split across runs); the mixed ones got extra runs before their verdicts.
 3. **Phase 5 live tests (below)**: needed before Phase 8 may delete these originals.
-4. **Checkpoint 5/6 CI results**: appended to the verification sections above when run 49501432471 finishes.
+4. **Checkpoint 5/6 CI**: run 49506972134 at `18ab3fc9` is green on all four platforms (see the verification sections above).
 
 ## Next Phase
 
