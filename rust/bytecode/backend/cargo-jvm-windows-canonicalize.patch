@@ -1,0 +1,28 @@
+diff --git a/cargo-jvm/src/lib.rs b/cargo-jvm/src/lib.rs
+index 2496f73..da15125 100644
+--- a/cargo-jvm/src/lib.rs
++++ b/cargo-jvm/src/lib.rs
+@@ -1369,12 +1369,21 @@ fn validate_stack(stack: &str) -> DynResult<()> {
+ }
+ 
+ fn canonicalize_existing(path: &Path, description: &str) -> DynResult<PathBuf> {
+-    path.canonicalize().map_err(|error| {
++    let canonical = path.canonicalize().map_err(|error| {
+         user_error(format!(
+             "cannot open {description} {}: {error}",
+             path.display()
+         ))
+-    })
++    })?;
++    // Windows canonicalize yields a verbatim \\?\ path that javac (JDK 11) rejects.
++    #[cfg(windows)]
++    {
++        let text = canonical.to_string_lossy();
++        if let Some(stripped) = text.strip_prefix(r"\\?\") {
++            return Ok(PathBuf::from(stripped));
++        }
++    }
++    Ok(canonical)
+ }
+ 
+ fn require_success(status: ExitStatus, operation: &str) -> DynResult<()> {

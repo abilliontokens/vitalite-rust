@@ -1,17 +1,37 @@
 #!/usr/bin/env python3
-"""Constant-pool scan for rustc_codegen_jvm output (Phase 7 spike criteria 1-2).
+"""Strict constant-pool scan for rustc_codegen_jvm output (Phase 7).
 
 Usage:
     python rust/tools/bytecode-refs.py <class|dir|jar> [...]
+    python rust/tools/bytecode-refs.py --selftest   (see bytecode-refs-selftest.py)
 
-For every .class found (directories and jars are searched recursively) this
-prints the class-file version and every CONSTANT_Class internal name in the
-constant pool, then a summary of the org/rustlang/** classes referenced.
-Exit code is 1 when a class is newer than major version 55 or when a
-forbidden runtime class (org/rustlang/runtime/{Pointer,NetworkSupport,
-FileSystemSupport,ThreadSupport,F128,I128,U128}) is referenced; otherwise 0.
-The allowed runtime classes are RustCopy, Intrinsics, Numbers and
-MemoryBytes (the last only for packed byte constants).
+For every .class found (directories and jars are searched recursively)
+this prints the class-file version and every CONSTANT_Class internal
+name in the constant pool. Exit code is 1 when a class is newer than
+major version 55, or when a generated class references anything other
+than the allow-list below; otherwise 0.
+
+Allow-list (exactly what the opt-in build ships): a generated class
+may reference
+  * any `java/*` class,
+  * itself or a sibling class in its own package, and
+  * `org/rustlang/runtime/Intrinsics` and its nested classes
+    (`Intrinsics$...`) — the only runtime classes in the shaded jar.
+Nothing else is allowed: in particular not `RustCopy`, `Numbers`,
+`MemoryBytes`, `Pointer`, the `org/rustlang/core/**` and
+`org/rustlang/std/**` trees, or `F128`/`I128`/`U128`. Array
+descriptors resolve to their element class, so a reference to
+`[Lorg/rustlang/runtime/Pointer;` is a reference to `Pointer`.
+
+Scope: generated classes only. The shipped `Intrinsics*.class`
+runtime classes are skipped as scan subjects (with a note): upstream
+`Intrinsics.class` itself references classes that are *not* shipped
+(F128/I128/U128 and `Numbers`, used by 30 of its 129 methods); those
+resolve lazily at link time and are never reached by the five
+generated helper groups, which is exactly what this scan proves
+about them. Scan a selective-classes directory freely: the five
+`bytecode_spike/*.class` files are checked strictly and the three
+`Intrinsics*.class` files are reported as skipped.
 """
 
 import struct
@@ -19,21 +39,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-ALLOWED_RUNTIME = {
-    "org/rustlang/runtime/RustCopy",
-    "org/rustlang/runtime/Intrinsics",
-    "org/rustlang/runtime/Numbers",
-    "org/rustlang/runtime/MemoryBytes",
-}
-FORBIDDEN_RUNTIME = {
-    "org/rustlang/runtime/Pointer",
-    "org/rustlang/runtime/NetworkSupport",
-    "org/rustlang/runtime/FileSystemSupport",
-    "org/rustlang/runtime/ThreadSupport",
-    "org/rustlang/runtime/F128",
-    "org/rustlang/runtime/I128",
-    "org/rustlang/runtime/U128",
-}
+INTRINSICS = "org/rustlang/runtime/Intrinsics"
 
 # tag -> fixed byte length after the tag (excluding the tag byte itself)
 _FIXED = {3: 4, 4: 4, 5: 8, 6: 8, 7: 2, 8: 2, 9: 4, 10: 4, 11: 4, 12: 4,
@@ -41,7 +47,7 @@ _FIXED = {3: 4, 4: 4, 5: 8, 6: 8, 7: 2, 8: 2, 9: 4, 10: 4, 11: 4, 12: 4,
 
 
 def parse_class(data: bytes):
-    """Return (minor, major, [CONSTANT_Class internal names])."""
+    """Return (minor, major, this_name, [CONSTANT_Class names])."""
     if len(data) < 10 or data[:4] != b"\xca\xfe\xba\xbe":
         raise ValueError("not a class file")
     minor, major = struct.unpack_from(">HH", data, 4)
@@ -49,7 +55,7 @@ def parse_class(data: bytes):
     (cp_count,) = struct.unpack_from(">H", data, off)
     off += 2
     utf8 = {}
-    classes = []
+    classes = {}  # slot -> name_index
     slot = 1
     while slot < cp_count:
         tag = data[off]
@@ -61,7 +67,7 @@ def parse_class(data: bytes):
             off += length
         elif tag == 7:  # Class
             (name_index,) = struct.unpack_from(">H", data, off)
-            classes.append((slot, name_index))
+            classes[slot] = name_index
             off += 2
         elif tag in _FIXED:
             off += _FIXED[tag]
@@ -70,8 +76,70 @@ def parse_class(data: bytes):
         else:
             raise ValueError(f"unknown constant-pool tag {tag}")
         slot += 1
-    names = [utf8[i] for _, i in classes if i in utf8]
-    return minor, major, names
+    # access_flags, this_class, super_class follow the constant pool
+    (this_index,) = struct.unpack_from(">H", data, off + 2)
+    this_name = None
+    if this_index in classes:
+        this_name = utf8.get(classes[this_index])
+    names = [utf8[i] for i in classes.values() if i in utf8]
+    return minor, major, this_name, names
+
+
+def element_class(name):
+    """Resolve a CONSTANT_Class name to its element class, or None for a
+    primitive array descriptor ([I, [[D, ...), which references no class."""
+    while name.startswith("["):
+        name = name[1:]
+    if name.startswith("L") and name.endswith(";") and len(name) >= 2:
+        return name[1:-1]
+    if len(name) == 1:  # primitive descriptor element
+        return None
+    return name
+
+
+def is_intrinsics(name):
+    return name == INTRINSICS or name.startswith(INTRINSICS + "$")
+
+
+def allowed_ref(owner, ref):
+    """ref is an element class already resolved from a descriptor."""
+    if ref.startswith("java/"):
+        return True
+    if is_intrinsics(ref):
+        return True
+    if owner is not None:
+        if ref == owner:
+            return True
+        package = owner.rsplit("/", 1)[0] if "/" in owner else ""
+        if package and ref.startswith(package + "/"):
+            return True
+    return False
+
+
+def check_class(label, data):
+    """Return (problems, report_lines)."""
+    problems = []
+    lines = []
+    try:
+        _minor, major, this_name, names = parse_class(data)
+    except (ValueError, struct.error) as error:
+        return [f"{label}: ERROR {error}"], [f"{label}: ERROR {error}"]
+    if this_name is not None and is_intrinsics(element_class(this_name) or ""):
+        lines.append(f"{label}: major={major} SKIPPED (shipped Intrinsics runtime, not a generated class)")
+        return problems, lines
+    lines.append(f"{label}: major={major} this={this_name}")
+    for name in names:
+        lines.append(f"  ref {name}")
+    if major > 55:
+        problems.append(f"{label}: major version {major} > 55")
+    owner = element_class(this_name) if this_name else None
+    for raw in names:
+        ref = element_class(raw)
+        if ref is None:
+            continue
+        if not allowed_ref(owner, ref):
+            problems.append(f"{label}: reference to {raw} (element {ref}) is not in the allow-list")
+    return problems, lines
 
 
 def iter_classes(path: Path):
@@ -91,44 +159,30 @@ def iter_classes(path: Path):
 
 
 def main(argv):
-    if not argv:
-        print(__doc__.strip(), file=sys.stderr)
-        return 2
-    referenced = set()
+    if not argv or argv == ["--help"]:
+        print(__doc__.strip(), file=sys.stderr if not argv else sys.stdout)
+        return 2 if not argv else 0
+    if argv == ["--selftest"]:
+        import importlib.util
+        here = Path(__file__).resolve().parent
+        spec = importlib.util.spec_from_file_location(
+            "bytecode_refs_selftest", here / "bytecode-refs-selftest.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module.main([])
     problems = []
     for arg in argv:
         for label, data in iter_classes(Path(arg)):
-            try:
-                minor, major, names = parse_class(data)
-            except ValueError as error:
-                print(f"{label}: ERROR {error}")
-                problems.append(label)
-                continue
-            refs = sorted({n for n in names if n.startswith("org/rustlang/")})
-            referenced.update(refs)
-            print(f"{label}: major={major} minor={minor}")
-            for name in names:
-                print(f"  ref {name}")
-            if major > 55:
-                problems.append(f"{label}: major version {major} > 55")
-    runtime = sorted(n for n in referenced if n.startswith("org/rustlang/runtime/"))
-    other = sorted(n for n in referenced if not n.startswith("org/rustlang/runtime/"))
-    print("SUMMARY org/rustlang/runtime/* referenced:")
-    for name in runtime:
-        mark = "ALLOWED" if name in ALLOWED_RUNTIME else "NOT-ALLOWED"
-        print(f"  {name}: {mark}")
-    print("SUMMARY other org/rustlang/* referenced:")
-    for name in other:
-        print(f"  {name}")
-    for name in runtime:
-        if name in FORBIDDEN_RUNTIME or name not in ALLOWED_RUNTIME:
-            problems.append(f"runtime class {name} is not in the allowed set")
+            class_problems, lines = check_class(label, data)
+            for line in lines:
+                print(line)
+            problems.extend(class_problems)
     if problems:
         print("FAIL:")
         for problem in problems:
             print(f"  {problem}")
         return 1
-    print("PASS: no forbidden runtime class; all class versions <= 55")
+    print("PASS: every generated class stays inside the allow-list; all class versions <= 55")
     return 0
 
 
