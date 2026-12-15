@@ -96,7 +96,7 @@ Approved seam units:
 - `base-api/src/main/java/com/tonic/seams/GcStatsSeam.java` (max `13.3`: `GCPauseAnalyzer.java`'s `getStatistics` and its private `percentile`, 23 code lines; `getStatistics` now delegates to the new `statisticsOf`, `percentile` did not move and is ported as its own function).
 - `base-api/src/main/java/com/tonic/seams/FrameStatsSeam.java` (max `10.7`: `FrameProfiler.java`'s frame-time kernel — `lastSecond`, `frameTimes`, `percentile`, `round`, 33 code lines — moved to `FrameStats.java`).
 - `api/src/main/java/com/tonic/seams/HubSeam.java` (max `9.2`, library-surface amendment: `HubFetcher.java`, `HubSignature.java`, `HubState.java`, `HubRepo.java`, `HubVersions.java`, `HubManifest.java`, `HubPlugin.java`, plus the JDK 11 `HttpClient`, `URI`, `Paths` and `Base64` behavior they call, Gson 2.8.9's lenient reader and reflective binder, SunEC's ECDSA and DER rules, and the seam's scripted HTTP and raw servers; raised from `8.0` after the verification round added JDK `URI` character classes and authority parsing, SunEC DER strictness, and `HttpClient` header-parser and chunked-body error texts).
-- `base-api/src/main/java/com/tonic/seams/TextUtilSeam.java` (max `9.2`: `TextUtil.java`'s codecs, 151 code lines).
+- `base-api/src/main/java/com/tonic/seams/TextUtilSeam.java` (max `9.5`: `TextUtil.java`'s codecs, 151 code lines; `(3×151+50)/53`).
 
 ## ADR-018 — Seam contract
 
