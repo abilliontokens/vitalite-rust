@@ -158,3 +158,10 @@ unit = "base-api/src/main/java/com/tonic/seams/FrameStatsSeam.java"
 max = 10.7
 date = "2026-12-14"
 reason = "port of FrameProfiler.java's frame-time kernel: lastSecond, frameTimes, percentile and round (33 code lines), moved unchanged into FrameStats.java; the bridged file is a 14-line seam"
+
+[[size]]
+adr = "ADR-017"
+unit = "base-api/src/main/java/com/tonic/seams/TextUtilSeam.java"
+max = 9.5
+date = "2026-12-15"
+reason = "port of TextUtil.java's four codecs (151 code lines); the bridged file is a 53-line seam"
