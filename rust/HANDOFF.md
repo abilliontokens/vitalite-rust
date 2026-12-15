@@ -4,7 +4,7 @@
 
 - Branch: `rust-port` on `vitalite-rust` (`https://github.com/abilliontokens/vitalite-rust`, off `main` at `8776ddc`; `origin` `Tonic-Box/VitaLite` returned HTTP 403 for `abilliontokens`)
 - VitaLauncher branch: `rust-exe-entry` on `fork` (`https://github.com/abilliontokens/VitaLauncher`, commit `95d696e95b`); it already extracts the four executables and launches `vitalite[.exe]` with `-J<jvm arg> -safeLaunch <args> --launcherCom <port>`, so it needs no change for Phase 1 — it receives `Done` from the Rust host (process model step 12).
-- Current phase: **Phase 3 (Sailing) and Phase 4 (Packets, mouse, trajectories) unit work complete**; checkpoint reports pending. All nine units of the two phases are gated, reviewed, and wired or reverted per ADR-007.
+- Current phase: **Phase 5 (Accounts, identity, hub) and Phase 6 (Profiler) unit work complete** — all ten units gated, reviewed (port and ADR-023 wiring), wired or reverted per ADR-007 with idle-machine benches run. Checkpoint reports below; the Phase 5 live tests are the user's. Next: Phase 7 (bytecode spike).
 
 ## Phase 1 Summary
 
@@ -108,17 +108,80 @@ Process changes learned in Phase 2 (binding for Phases 3–7):
 | `mouse-packet` | wired + reviewed | encodeFrames/decodeMouse/testMouse slower → switches reverted (Java path) |
 | `trajectory` | wired + reviewed | generateSeries pass; findSimilar/dtwWarp/dtwBlend slower → switches reverted (database stays native) |
 
+## Phase 5 Summary
+
+All four Phase 5 units are gated (`rust-anything gate` → `Gate passed.`), independently reviewed (port and ADR-023 wiring), and decided per call site by the ADR-007 bench (idle machine, five interleaved reps; mixed sites re-run to a majority). Every declaration and binding is kept; reverted sites run their original Java bodies.
+
+| Unit | Status | Gate | Bench (ADR-007) |
+|---|---|---|---|
+| `device-id` | gated, on the Java path | 1192/1192 | java 787 vs native 847 ns/call (+7.7%; re-run +8.6%) — reverted |
+| `profiles-store` | gated, on the Java path | 168/168 | +19.6% (re-run +21.8%) — reverted |
+| `jagex-auth` | gated, on the Java path except loginPoll | 1775/1775 | createSession +17.8%, listCharacters +12.0% — reverted; loginPoll parity — kept |
+| `hub` | gated, on the Java path except its state mirror | 2680/2680 | fetch +77.7%, download +514.7%, verify +688%, versions +7.3%/+13.6%, repo +39.9% — reverted; state kept (mixed runs) |
+
+Deviations (full text in `rust/MAP.md`):
+
+- `jagex-auth`: a Java interrupt does not abort a native call; the TLS stack fingerprint and rustls error texts differ from JSSE; no `cacerts`/`trustStore` support; proxy authentication (407) not mirrored; proxy properties captured at client construction.
+- `hub`: TLS failure texts, plus thirteen documented P3 edge divergences (fragment-with-`?` split, empty-authority `Location`, exotic `file:` authorities and directory/file download targets, malformed status-line texts, no retry after a reset following a partial response, `installed`/`sequences` as JSON arrays, UTF-8 replacement grouping, the IPv6-tail byte text, the cleartext h2c/keep-alive wire shape, sub-second timeouts, reconstructed-exception fields, the unserialized internal state save, one transient-text case) — none producible by the real hub manifest flow.
+- `device-id`: the Windows powershell fallback cannot run in the port (documented). The wiring commit's `try/catch` refactor of `vanillaWith` was reverted with the switches (`f5a50ec0`): the port propagates the originals' `StringIndexOutOfBoundsException`, and 18 `probe(2, …)` cases were re-recorded.
+- `profiles-store`: none beyond the bench; its L3 corpus harness reports SKIPPED (no real `profiles.db` on this machine).
+
+## Checkpoint 5 verification
+
+- Host `cargo test --workspace`: 170 passed (18 `vitalite`, 152 `vitalite-jni`), 0 failed. Unit crates: device-id 5, profiles-store 6, jagex-auth 16 (1 ignored), hub 2 — all pass.
+- Local Windows smokes: `help` passes (run with every wiring and revert round); `check-jni-rules.py` OK (119 descriptors at the last revert round).
+- All-platform CI: https://github.com/abilliontokens/vitalite-rust/actions/runs/49501432471 (`workflow_dispatch`) — results appended when the run finishes.
+
+## Phase 6 Summary
+
+All six Phase 6 units are L1 gated and wired behind `NativeProfiler`, independently reviewed (port, fix verification and ADR-023 wiring), and decided per call site by ADR-007 (idle machine; mixed sites re-run to a majority; `gc-pause-stats` read per size against its 500-pause production capacity).
+
+| Unit | Status | Gate | Bench (ADR-007) |
+|---|---|---|---|
+| `stack-analyzer` | gated, on the Java path | 41/41 | +270% (many-distinct-methods case dominates) — reverted |
+| `heap-diff` | gated, on the Java path | 101/101 | parse +31.5%, diff +98.0%, readable +661% — reverted |
+| `gc-pause-stats` | wired | 419/419 | aggregate +63.9% (small arrays); per-size parity at 200, −21% at 500 — kept |
+| `profiler-json` | gated, on the Java path | 46/46 | aggregate majority slower over five runs — reverted |
+| `frame-stats` | wired | 365/365 | −69.5% (3.27×) — kept |
+| `dcmd-parsers` | wired per call site (codeList) | 75/75 | codeList −9.8% kept; codeCache +84.9%, vmFlags +91.2% reverted |
+
+Deviations (full text in `rust/MAP.md`):
+
+- `stack-analyzer`: a treeifying bin iterates in list order in the port's own JSON (unreachable with production-shaped keys; the shipped rebuild replays through a real `HashMap`, so it matches there); keys are hashed twice (a 1M-allocation-event probe 2.4–3.7× slower than Java; recorded scale 0.20× with the small case, slower end to end on the many-distinct shape).
+- `profiler-json`: `Double.toString` diverges only at 16 or more significant digits (unreachable: raw ≥8.8e12 ms totals, ≥9.7e9 ms averages, wrapped-total percents ≥7e13); duplicate keys would mis-associate (production keys are unique).
+- `heap-diff`: lone surrogates become U+FFFD through the JNI string fallback and a null `name`/`module` element throws NPE where Java printed `null` (unreachable, accepted transport limits).
+- `dcmd-parsers`: lone surrogates become U+FFFD (unreachable).
+- `gc-pause-stats`, `frame-stats`: none beyond the bench readings in `rust/MAP.md`.
+
+## Checkpoint 6 verification
+
+- Host `cargo test --workspace`: 170 passed (18 `vitalite`, 152 `vitalite-jni`), 0 failed. Unit crates: stack-analyzer 2, heap-diff 1, gc-pause-stats 1, profiler-json 1, frame-stats 1, dcmd-parsers 1 — all pass.
+- Local Windows smokes: `help` passes (run with every wiring and revert round); `check-jni-rules.py` OK (119 descriptors).
+- All-platform CI: https://github.com/abilliontokens/vitalite-rust/actions/runs/49501432471 (`workflow_dispatch`) — results appended when the run finishes.
+
 ## Open items for the user
 
 1. **ADR-008 known-diff proposal (trajectory)**: the 10,000-movement shadow run had one difference in 10,000 (a warped point's y is 52 in Java and 51 natively) because HotSpot's `Math.cos` is wrongly rounded for that argument and the port computes the correctly rounded value. It is not written to `known-diffs.jsonl`; approve or reject it.
-2. **Idle-bench noise**: several exports were near the 2% line; the mixed ones got a third run before their verdicts.
+2. **Idle-bench noise**: several exports were near the 2% line (Phase 6 `hub.state` and `profiler-json` split across runs); the mixed ones got extra runs before their verdicts.
+3. **Phase 5 live tests (below)**: needed before Phase 8 may delete these originals.
+4. **Checkpoint 5/6 CI results**: appended to the verification sections above when run 49501432471 finishes.
 
 ## Next Phase
 
-**Phase 3 — Sailing**: `sea-map`, `sea-graph` (GWEB v2), `rapids`, `sea-planner`; `heading-math` stays Java.
+**Phase 7 — Helpers as bytecode**: the `rustc_codegen_jvm` spike (`Distance` int overloads) and the atan2 probe; port eligible helpers or record the ADR-006 fallback.
 
 ## What the user must test live (Checkpoint 1)
 
 1. Start the release-style exe normally (version gate, updater, artifacts, patches all in Rust).
 2. Start it once with the repository folder emptied (download path).
 3. Start it once through the VitaLauncher `rust-exe-entry` build; the launcher must show the client as started (it receives `Done` from the host).
+
+## What the user must test live (Checkpoint 5)
+
+1. Jagex sign-in through Rust (the native `loginPoll` path), and once with `-J-Dvitalite.unit.jagex-auth=java`.
+2. The saved profiles list intact (profiles load under both routes: default and `-J-Dvitalite.unit.profiles-store=java`).
+3. One hub plugin installed and updated through Rust (state mirror native; fetch/download/verify on Java), and once with `-J-Dvitalite.unit.hub=java`.
+
+## What the user must test live (Checkpoint 6)
+
+1. Open the profiler panels (Resource, JIT, JFR/flamegraph, heap) once with natives bound and once with the unit switched to `java`; the `/profiler/frames`, `/jfr`, `/hotspots`, `/method`, `/allocations`, `/locks` and `/exact` answers should be identical.
