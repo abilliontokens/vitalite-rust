@@ -16,6 +16,10 @@ jni = "0.21"
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"], optional = true }
 
+# `cargo test` replays 1,930 route plans over the real sea: unoptimized, that takes 21 minutes.
+[profile.dev]
+opt-level = 3
+
 [profile.release]
 lto = true
 
