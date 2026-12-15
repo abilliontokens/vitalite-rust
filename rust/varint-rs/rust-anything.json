@@ -1,0 +1,81 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "api/src/main/java/com/tonic/seams/VarIntSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "varint-rs",
+  "exports": [
+    {
+      "name": "varIntSize",
+      "file": "api/src/main/java/com/tonic/seams/VarIntSeam.java",
+      "line": 44,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.VarIntSeam.varIntSize(int value)"
+    },
+    {
+      "name": "varLongSize",
+      "file": "api/src/main/java/com/tonic/seams/VarIntSeam.java",
+      "line": 48,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.VarIntSeam.varLongSize(long value)"
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "encodeInt",
+      "file": "api/src/main/java/com/tonic/seams/VarIntSeam.java",
+      "line": 24,
+      "reason": "calls `VarInt.writeVarInt`, which uses the class `DataOutputStream`"
+    },
+    {
+      "name": "encodeLong",
+      "file": "api/src/main/java/com/tonic/seams/VarIntSeam.java",
+      "line": 30,
+      "reason": "calls `VarInt.writeVarLong`, which uses the class `DataOutputStream`"
+    },
+    {
+      "name": "decodeInt",
+      "file": "api/src/main/java/com/tonic/seams/VarIntSeam.java",
+      "line": 36,
+      "reason": "calls `VarInt.readVarInt`, which uses the class `DataInputStream`"
+    },
+    {
+      "name": "decodeLong",
+      "file": "api/src/main/java/com/tonic/seams/VarIntSeam.java",
+      "line": 40,
+      "reason": "calls `VarInt.readVarLong`, which uses the class `DataInputStream`"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}
