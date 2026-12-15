@@ -1,0 +1,45 @@
+{
+  "unit": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+  "files": 1,
+  "fingerprint": "96970cb010847682",
+  "file_sha256": {
+    "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java": "1d8c32514ece17bfc4b9d7534be6121c336977245c8e0433f2ba3c8e0799b457"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": "C.UTF-8",
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "C.UTF-8"
+  },
+  "cases": 4220,
+  "cases_hash": "b2f1d54b4b72eb4c",
+  "generated": 4438,
+  "dropped": 0,
+  "inapplicable": 218,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "java",
+    "version": "openjdk version \"11.0.32.1\" 2026-08-18"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/world-point-util-rs",
+      "--messages",
+      "--inputs",
+      "C:/Users/james/AppData/Local/Temp/bytecode-port/work/wpu-record-inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

@@ -14,6 +14,9 @@ import net.runelite.api.coords.WorldPoint;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.List;
 import java.util.Objects;
 
@@ -30,6 +33,162 @@ public class WorldPointUtil {
      * @param worldPoint the instance worldpoint
      * @return the tile coordinate containing the local point
      */
+    // Phase 7: the packing helpers below run their Rust originals compiled
+    // to JVM bytecode (bytecode_spike.worldpoint) when that class is
+    // present and vitalite.unit.world-point-util is not "java"; otherwise
+    // the Java bodies run unchanged. Presence is checked once; the
+    // holder class is only initialised on first use, so a jar without
+    // the generated classes never loads it.
+    private static boolean useBytecode()
+    {
+        return Bytecode.PRESENT && !"java".equals(System.getProperty("vitalite.unit.world-point-util"));
+    }
+
+    private static final class Bytecode
+    {
+        static final boolean PRESENT;
+        static final MethodHandle COMPRESS;
+        static final MethodHandle GET_COMPRESSED_X;
+        static final MethodHandle GET_COMPRESSED_Y;
+        static final MethodHandle GET_COMPRESSED_PLANE;
+        static final MethodHandle DX;
+        static final MethodHandle DY;
+        static final MethodHandle DXY;
+        static final MethodHandle JAGEX_X;
+        static final MethodHandle JAGEX_Y;
+        static final MethodHandle JAGEX_PLANE;
+
+        static
+        {
+            boolean present = false;
+            MethodHandle compress = null;
+            MethodHandle getCompressedX = null;
+            MethodHandle getCompressedY = null;
+            MethodHandle getCompressedPlane = null;
+            MethodHandle dx = null;
+            MethodHandle dy = null;
+            MethodHandle dxy = null;
+            MethodHandle jagexX = null;
+            MethodHandle jagexY = null;
+            MethodHandle jagexPlane = null;
+            try
+            {
+                Class<?> cls = Class.forName("bytecode_spike.worldpoint");
+                MethodHandles.Lookup lookup = MethodHandles.lookup();
+                MethodType iii = MethodType.methodType(int.class, int.class, int.class, int.class);
+                MethodType i1 = MethodType.methodType(int.class, int.class);
+                MethodType i2 = MethodType.methodType(int.class, int.class, int.class);
+                compress = lookup.findStatic(cls, "compress", iii);
+                getCompressedX = lookup.findStatic(cls, "getCompressedX", MethodType.methodType(short.class, int.class));
+                getCompressedY = lookup.findStatic(cls, "getCompressedY", MethodType.methodType(short.class, int.class));
+                getCompressedPlane = lookup.findStatic(cls, "getCompressedPlane", MethodType.methodType(byte.class, int.class));
+                dx = lookup.findStatic(cls, "dx", i2);
+                dy = lookup.findStatic(cls, "dy", i2);
+                dxy = lookup.findStatic(cls, "dxy", iii);
+                jagexX = lookup.findStatic(cls, "jagexX", i1);
+                jagexY = lookup.findStatic(cls, "jagexY", i1);
+                jagexPlane = lookup.findStatic(cls, "jagexPlane", i1);
+                present = true;
+            }
+            catch (Throwable t)
+            {
+                compress = null;
+                getCompressedX = null;
+                getCompressedY = null;
+                getCompressedPlane = null;
+                dx = null;
+                dy = null;
+                dxy = null;
+                jagexX = null;
+                jagexY = null;
+                jagexPlane = null;
+            }
+            PRESENT = present;
+            COMPRESS = compress;
+            GET_COMPRESSED_X = getCompressedX;
+            GET_COMPRESSED_Y = getCompressedY;
+            GET_COMPRESSED_PLANE = getCompressedPlane;
+            DX = dx;
+            DY = dy;
+            DXY = dxy;
+            JAGEX_X = jagexX;
+            JAGEX_Y = jagexY;
+            JAGEX_PLANE = jagexPlane;
+        }
+
+        static int callCompress(int x, int y, int z)
+        {
+            try
+            {
+                return (int) COMPRESS.invokeExact(x, y, z);
+            }
+            catch (Throwable t)
+            {
+                throw new AssertionError("bytecode_spike.worldpoint call failed", t);
+            }
+        }
+
+        static int call1(MethodHandle mh, int a)
+        {
+            try
+            {
+                return (int) mh.invokeExact(a);
+            }
+            catch (Throwable t)
+            {
+                throw new AssertionError("bytecode_spike.worldpoint call failed", t);
+            }
+        }
+
+        static int call2(MethodHandle mh, int a, int b)
+        {
+            try
+            {
+                return (int) mh.invokeExact(a, b);
+            }
+            catch (Throwable t)
+            {
+                throw new AssertionError("bytecode_spike.worldpoint call failed", t);
+            }
+        }
+
+        static short callShort(MethodHandle mh, int a)
+        {
+            try
+            {
+                return (short) mh.invokeExact(a);
+            }
+            catch (Throwable t)
+            {
+                throw new AssertionError("bytecode_spike.worldpoint call failed", t);
+            }
+        }
+
+        static byte callByte(MethodHandle mh, int a)
+        {
+            try
+            {
+                return (byte) mh.invokeExact(a);
+            }
+            catch (Throwable t)
+            {
+                throw new AssertionError("bytecode_spike.worldpoint call failed", t);
+            }
+        }
+
+        static int call3(MethodHandle mh, int a, int b, int c)
+        {
+            try
+            {
+                return (int) mh.invokeExact(a, b, c);
+            }
+            catch (Throwable t)
+            {
+                throw new AssertionError("bytecode_spike.worldpoint call failed", t);
+            }
+        }
+    }
+
     public static WorldPoint get(WorldPoint worldPoint)
     {
         return fromInstance(worldPoint);
@@ -169,6 +328,10 @@ public class WorldPointUtil {
      * @return the compressed WorldPoint
      */
     public static int compress(WorldPoint wp) {
+        if (useBytecode())
+        {
+            return Bytecode.callCompress(wp.getX(), wp.getY(), wp.getPlane());
+        }
         return wp.getX() | wp.getY() << 14 | wp.getPlane() << 29;
     }
 
@@ -180,6 +343,10 @@ public class WorldPointUtil {
      * @return the compressed coordinates
      */
     public static int compress(int x, int y, int z) {
+        if (useBytecode())
+        {
+            return Bytecode.callCompress(x, y, z);
+        }
         return x | y << 14 | z << 29;
     }
 
@@ -190,6 +357,10 @@ public class WorldPointUtil {
      */
     public static WorldPoint fromCompressed(int compressed)
     {
+        if (useBytecode())
+        {
+            return new WorldPoint(getCompressedX(compressed), getCompressedY(compressed), getCompressedPlane(compressed));
+        }
         int x = compressed & 0x3FFF;
         int y = (compressed >>> 14) & 0x7FFF;
         int z = (compressed >>> 29) & 7;
@@ -203,6 +374,10 @@ public class WorldPointUtil {
      */
     public static short getCompressedX(int compressed)
     {
+        if (useBytecode())
+        {
+            return Bytecode.callShort(Bytecode.GET_COMPRESSED_X, compressed);
+        }
         return (short) (compressed & 0x3FFF);
     }
 
@@ -213,6 +388,10 @@ public class WorldPointUtil {
      */
     public static short getCompressedY(int compressed)
     {
+        if (useBytecode())
+        {
+            return Bytecode.callShort(Bytecode.GET_COMPRESSED_Y, compressed);
+        }
         return (short) ((compressed >>> 14) & 0x7FFF);
     }
 
@@ -223,6 +402,10 @@ public class WorldPointUtil {
      */
     public static byte getCompressedPlane(int compressed)
     {
+        if (useBytecode())
+        {
+            return Bytecode.callByte(Bytecode.GET_COMPRESSED_PLANE, compressed);
+        }
         return (byte)((compressed >>> 29) & 7);
     }
 
@@ -234,6 +417,10 @@ public class WorldPointUtil {
      */
     public static int dx(int compressed, int n)
     {
+        if (useBytecode())
+        {
+            return Bytecode.call2(Bytecode.DX, compressed, n);
+        }
         return compressed + n;
     }
 
@@ -245,6 +432,10 @@ public class WorldPointUtil {
      */
     public static int dy(int compressed, int n)
     {
+        if (useBytecode())
+        {
+            return Bytecode.call2(Bytecode.DY, compressed, n);
+        }
         return compressed + (n << 14);
     }
 
@@ -257,6 +448,10 @@ public class WorldPointUtil {
      */
     public static int dxy(int compressed, int nx, int ny)
     {
+        if (useBytecode())
+        {
+            return Bytecode.call3(Bytecode.DXY, compressed, nx, ny);
+        }
         return compressed + nx + (ny << 14);
     }
 
@@ -300,6 +495,10 @@ public class WorldPointUtil {
      */
     public static WorldPoint fromJagexCoord(int c)
     {
+        if (useBytecode())
+        {
+            return new WorldPoint(Bytecode.call1(Bytecode.JAGEX_X, c), Bytecode.call1(Bytecode.JAGEX_Y, c), Bytecode.call1(Bytecode.JAGEX_PLANE, c));
+        }
         return new WorldPoint((c >>> 14) & 0x3FFF, c & 0x3FFF, (c >>> 28) & 0x3);
     }
 

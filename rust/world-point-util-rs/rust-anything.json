@@ -1,0 +1,216 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "world-point-util-rs",
+  "exports": [
+    {
+      "name": "compress",
+      "file": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+      "line": 18,
+      "params": [
+        {
+          "name": "x",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "y",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "z",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.WorldPointUtilSeam.compress(int x, int y, int z)"
+    },
+    {
+      "name": "compressedX",
+      "file": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+      "line": 22,
+      "params": [
+        {
+          "name": "compressed",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.WorldPointUtilSeam.compressedX(int compressed)"
+    },
+    {
+      "name": "compressedY",
+      "file": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+      "line": 26,
+      "params": [
+        {
+          "name": "compressed",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.WorldPointUtilSeam.compressedY(int compressed)"
+    },
+    {
+      "name": "compressedPlane",
+      "file": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+      "line": 30,
+      "params": [
+        {
+          "name": "compressed",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.WorldPointUtilSeam.compressedPlane(int compressed)"
+    },
+    {
+      "name": "dx",
+      "file": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+      "line": 34,
+      "params": [
+        {
+          "name": "compressed",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.WorldPointUtilSeam.dx(int compressed, int n)"
+    },
+    {
+      "name": "dy",
+      "file": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+      "line": 38,
+      "params": [
+        {
+          "name": "compressed",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "n",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.WorldPointUtilSeam.dy(int compressed, int n)"
+    },
+    {
+      "name": "dxy",
+      "file": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+      "line": 42,
+      "params": [
+        {
+          "name": "compressed",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "nx",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "ny",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.WorldPointUtilSeam.dxy(int compressed, int nx, int ny)"
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "fromCompressed",
+      "file": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+      "line": 46,
+      "reason": "calls `WorldPointUtil.fromCompressed`, which uses the class `WorldPoint`"
+    },
+    {
+      "name": "fromJagexCoord",
+      "file": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+      "line": 51,
+      "reason": "calls `WorldPointUtil.fromJagexCoord`, which uses the class `WorldPoint`"
+    }
+  ],
+  "messages": true,
+  "end_state": "replace"
+}
