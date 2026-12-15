@@ -1,4 +1,6 @@
 import groovy.json.JsonSlurper
+import java.io.File
+import java.util.zip.ZipOutputStream
 import java.net.URI
 import java.net.URL
 
@@ -103,6 +105,113 @@ tasks.processResources {
     dependsOn("copySubmoduleJar2")
 }
 
+// Phase 7: compile rust/bytecode (rustc_codegen_jvm helpers) and extract
+// only the generated classes plus the Intrinsics runtime into
+// rust/bytecode/target/selective-classes for the shaded jars. When
+// cargo-jvm (or the pinned backend/toolchain it drives) is absent the
+// package step is skipped with a warning and the facades fall back to
+// their Java bodies, so the build still succeeds without the helpers.
+val bytecodeManifestFile = layout.projectDirectory.file("rust/bytecode/Cargo.toml").asFile
+val bytecodePackageJar = layout.projectDirectory.file("rust/bytecode/target/bytecode.jar").asFile
+val bytecodeSelectiveDir = layout.projectDirectory.dir("rust/bytecode/target/selective-classes").asFile
+
+fun locateCargoJvm(): File? {
+    System.getenv("CARGO_JVM_EXE")?.let {
+        val f = File(it)
+        if (f.isFile) return f
+    }
+    System.getenv("CARGO_HOME")?.let { home ->
+        val exe = File(home, "bin/cargo-jvm.exe")
+        if (exe.isFile) return exe
+        val plain = File(home, "bin/cargo-jvm")
+        if (plain.isFile) return plain
+    }
+    val path = System.getenv("PATH") ?: return null
+    for (dir in path.split(File.pathSeparator)) {
+        val exe = File(dir, "cargo-jvm.exe")
+        if (exe.isFile) return exe
+        val plain = File(dir, "cargo-jvm")
+        if (plain.isFile) return plain
+    }
+    return null
+}
+
+val cargoJvmExe: File? by lazy { locateCargoJvm() }
+
+tasks.register<Exec>("cargoJvmPackage") {
+    group = "bytecode"
+    description = "Compiles rust/bytecode to JVM bytecode via cargo jvm package (skipped with a warning when cargo-jvm is absent)"
+    val isWindows = System.getProperty("os.name").lowercase().contains("win")
+    doFirst {
+        val exe = cargoJvmExe
+        if (exe == null || !bytecodeManifestFile.isFile) {
+            logger.warn(
+                "vitalite-bytecode: SKIPPED - cargo-jvm not found (set CARGO_JVM_EXE or install cargo-jvm " +
+                    "from the pinned rustc_codegen_jvm checkout) or rust/bytecode/Cargo.toml is missing; " +
+                    "the shaded jar will be built without the bytecode helpers and every Phase 7 facade " +
+                    "falls back to its Java original"
+            )
+            bytecodePackageJar.delete()
+            commandLine(if (isWindows) listOf("cmd", "/c", "exit", "0") else listOf("true"))
+        } else {
+            val javaExe = File(
+                System.getProperty("java.home"),
+                "bin/java" + if (isWindows) ".exe" else ""
+            ).absolutePath
+            environment("JAVA", javaExe)
+            val javaBin = File(System.getProperty("java.home"), "bin").absolutePath
+            val oldPath = System.getenv("PATH") ?: ""
+            environment("PATH", javaBin + File.pathSeparator + oldPath)
+            commandLine(
+                exe.absolutePath, "package", "--release", "--lib",
+                "--manifest-path", bytecodeManifestFile.absolutePath,
+                "--output", bytecodePackageJar.absolutePath
+            )
+        }
+    }
+    outputs.file(bytecodePackageJar)
+    outputs.upToDateWhen { false }
+    doLast {
+        // Keep an (empty) jar at the output path so the downstream Copy
+        // task's zipTree never snapshots a missing file.
+        if (!bytecodePackageJar.isFile) {
+            bytecodePackageJar.parentFile.mkdirs()
+            ZipOutputStream(bytecodePackageJar.outputStream()).use { }
+        }
+        if (bytecodePackageJar.length() <= 22L) {
+            // Skipped/empty package: clear stale selective classes so the
+            // shaded jars cannot pick up a previous build's helpers. (The
+            // Copy task is NO-SOURCE on an empty jar and its doFirst would
+            // not run.)
+            val cleared = bytecodeSelectiveDir.deleteRecursively()
+            logger.warn("vitalite-bytecode: cleared stale selective classes (deleteRecursively=$cleared)")
+        }
+    }
+}
+
+tasks.register<Copy>("bytecodeSelectiveClasses") {
+    group = "bytecode"
+    description = "Extracts the generated helper classes and Intrinsics runtime from the cargo-jvm package into rust/bytecode/target/selective-classes"
+    dependsOn("cargoJvmPackage")
+    from(zipTree(bytecodePackageJar)) {
+        include("bytecode_spike/**")
+        include("org/rustlang/runtime/Intrinsics*.class")
+    }
+    into(bytecodeSelectiveDir)
+    outputs.upToDateWhen { false }
+    doFirst {
+        // Always refresh from the current package jar: a skipped package
+        // step (empty jar) must not leave stale classes behind.
+        bytecodeSelectiveDir.deleteRecursively()
+        if (!bytecodePackageJar.isFile) {
+            logger.warn(
+                "vitalite-bytecode: no packaged jar at ${bytecodePackageJar.path}; selective classes stay empty " +
+                    "and the Java originals are used"
+            )
+        }
+    }
+}
+
 tasks {
     build {
         finalizedBy("shadowJar")
@@ -117,6 +226,9 @@ tasks {
     shadowJar {
         archiveClassifier.set("shaded")
         isZip64 = true
+
+        dependsOn("bytecodeSelectiveClasses")
+        from(bytecodeSelectiveDir)
 
         manifest {
             attributes(
@@ -263,6 +375,9 @@ tasks.register<com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar>("shad
     archiveBaseName.set("VitaLite")
     archiveClassifier.set("release-shaded")
     isZip64 = true
+
+    dependsOn("bytecodeSelectiveClasses")
+    from(bytecodeSelectiveDir)
 
     manifest {
         attributes(
