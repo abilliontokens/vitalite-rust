@@ -990,6 +990,7 @@ dependencies = [
  "jni 0.21.1",
  "mimalloc",
  "rustls",
+ "rustls-native-certs",
  "serde",
  "serde_json",
  "webpki-roots 0.26.11",

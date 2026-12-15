@@ -15,6 +15,11 @@
 //! a response whose `Content-Length` lies is read as the header says. A recorded Java `null`
 //! String argument reaches the port as an empty string (the typed JNI wrapper answers null
 //! before the port runs).
+//! Further production-only differences nothing recorded can see: a Java thread interrupt does
+//! not abort a native call (the exchange runs to completion and the interrupt flag stays set;
+//! ADR-023 forbids polling it from native code, and no shipped caller interrupts); TLS error
+//! texts are rustls's rather than JSSE's, and only TLS 1.2/1.3 are offered; trust roots are
+//! webpki-roots plus the OS native store, not the JDK's own `cacerts`/`javax.net.ssl.trustStore`.
 
 #![forbid(unsafe_code)]
 
@@ -1211,8 +1216,9 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 // ───────────────────────────────── the client ─────────────────────────────────
 
 /// The cookie jar of one handle: `CookieManager(ACCEPT_ALL)` semantics — a cookie is keyed by
-/// name and path, `Path` scopes where it is sent, `Secure` cookies never go over http, and
-/// `Max-Age=0` deletes. Sent longest-path first, newest first within one path.
+/// name and path, `Path` scopes where it is sent, `Secure` cookies go only over https, and
+/// `Max-Age=0` (or a past/invalid `Expires`) deletes. Sent longest-path first, newest first
+/// within one path.
 #[derive(Default)]
 struct CookieJar {
     cookies: Vec<Cookie>,
@@ -1239,7 +1245,12 @@ impl CookieJar {
         let value = value.trim().to_string();
         let mut path = default_cookie_path(request_path);
         let mut secure = false;
-        let mut max_age: Option<i64> = None;
+        // The first of Max-Age/Expires decides the expiry, as HttpCookie.parse does
+        // (probed): a later one is ignored, and an unparsable Expires still decides
+        // (the cookie is already expired and never sent).
+        let mut decided_expiry: Option<Instant> = None;
+        let mut expiry_decided = false;
+        let mut dead = false;
         for attr in parts {
             let (key, val) = match attr.trim().split_once('=') {
                 Some((k, v)) => (k.trim(), Some(v.trim())),
@@ -1252,34 +1263,47 @@ impl CookieJar {
                 path = p.to_string();
             } else if key.eq_ignore_ascii_case("secure") {
                 secure = true;
-            } else if key.eq_ignore_ascii_case("max-age") {
-                max_age = val.and_then(|v| v.parse::<i64>().ok());
+            } else if key.eq_ignore_ascii_case("max-age") && !expiry_decided {
+                if let Some(age) = val.and_then(|v| v.parse::<i64>().ok()) {
+                    expiry_decided = true;
+                    if age <= 0 {
+                        dead = true;
+                    } else if let Some(instant) =
+                        Instant::now().checked_add(Duration::from_secs(age as u64))
+                    {
+                        decided_expiry = Some(instant);
+                    }
+                }
+            } else if key.eq_ignore_ascii_case("expires") && !expiry_decided {
+                expiry_decided = true;
+                match val.and_then(parse_http_date) {
+                    Some(instant) if instant > Instant::now() => decided_expiry = Some(instant),
+                    _ => dead = true,
+                }
             }
         }
         self.cookies.retain(|c| !(c.name == name && c.path == path));
-        if matches!(max_age, Some(age) if age <= 0) {
+        if dead {
             return;
         }
-        let expires =
-            max_age.and_then(|age| Instant::now().checked_add(Duration::from_secs(age as u64)));
         self.seq += 1;
         self.cookies.push(Cookie {
             name,
             value,
             path,
             secure,
-            expires,
+            expires: decided_expiry,
             seq: self.seq,
         });
     }
 
-    fn header(&self, request_path: &str) -> Option<String> {
+    fn header(&self, request_path: &str, secure_ok: bool) -> Option<String> {
         let now = Instant::now();
         let mut matched: Vec<&Cookie> = self
             .cookies
             .iter()
             .filter(|c| {
-                !c.secure
+                (!c.secure || secure_ok)
                     && c.expires.is_none_or(|e| e > now)
                     && cookie_path_matches(&c.path, request_path)
             })
@@ -1295,6 +1319,156 @@ impl CookieJar {
                 .collect::<Vec<_>>()
                 .join("; "),
         )
+    }
+}
+
+/// `HttpCookie`'s expires dates (probed against JDK 11): RFC 1123
+/// (`EEE, dd MMM yyyy HH:mm:ss GMT`) and RFC 850 (`EEEE, dd-MMM-yy HH:mm:ss GMT`), with
+/// the weekday name validated against the date, GMT only, and names case-insensitive.
+/// Anything else (UTC or a missing zone, a wrong weekday, asctime) is unparsable.
+fn parse_http_date(text: &str) -> Option<Instant> {
+    let text = text.trim();
+    let (day_name, rest) = text.split_once(", ")?;
+    let tokens: Vec<&str> = rest.split_whitespace().collect();
+    let (year, month, day, full_weekday, clock, zone) = match tokens.as_slice() {
+        [day, mon, year, clock, zone] => (
+            year.parse().ok()?,
+            month_of(mon)?,
+            day.parse().ok()?,
+            false,
+            *clock,
+            *zone,
+        ),
+        [date, clock, zone] => {
+            let mut parts = date.split('-');
+            let day: i64 = parts.next()?.parse().ok()?;
+            let month = month_of(parts.next()?)?;
+            let yy_text = parts.next()?;
+            if parts.next().is_some() || yy_text.len() != 2 {
+                return None;
+            }
+            (
+                two_digit_year(yy_text.parse().ok()?),
+                month,
+                day,
+                true,
+                *clock,
+                *zone,
+            )
+        }
+        _ => return None,
+    };
+    if !zone.eq_ignore_ascii_case("gmt") {
+        return None;
+    }
+    let mut clock_parts = clock.split(':');
+    let hour: i64 = clock_parts.next()?.parse().ok()?;
+    let minute: i64 = clock_parts.next()?.parse().ok()?;
+    let second: i64 = clock_parts.next()?.parse().ok()?;
+    if clock_parts.next().is_some()
+        || !(0..24).contains(&hour)
+        || !(0..60).contains(&minute)
+        || !(0..60).contains(&second)
+    {
+        return None;
+    }
+    if !(1..=days_in_month(year, month)).contains(&day) {
+        return None;
+    }
+    let days = days_from_civil(year, month, day);
+    if weekday_index(day_name, full_weekday)? != (days + 4).rem_euclid(7) {
+        return None;
+    }
+    let unix = days * 86_400 + hour * 3_600 + minute * 60 + second;
+    let now_secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?
+        .as_secs() as i64;
+    let delta = unix - now_secs;
+    if delta <= 0 {
+        Some(Instant::now())
+    } else {
+        Instant::now().checked_add(Duration::from_secs(delta as u64))
+    }
+}
+
+/// Weekday index (Sunday=0) for the abbreviated or full English name, case-insensitive.
+fn weekday_index(name: &str, full: bool) -> Option<i64> {
+    let names: [&str; 7] = if full {
+        [
+            "sunday",
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday",
+            "saturday",
+        ]
+    } else {
+        ["sun", "mon", "tue", "wed", "thu", "fri", "sat"]
+    };
+    names
+        .iter()
+        .position(|&candidate| candidate.eq_ignore_ascii_case(name))
+        .map(|at| at as i64)
+}
+
+fn month_of(name: &str) -> Option<i64> {
+    let names = [
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
+    ];
+    names
+        .iter()
+        .position(|&candidate| candidate.eq_ignore_ascii_case(name))
+        .map(|at| at as i64 + 1)
+}
+
+/// The JDK's two-digit-year window: 80 years back from the current year, 20 forward.
+fn two_digit_year(yy: i64) -> i64 {
+    let now_secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs() as i64);
+    let (now_year, _, _) = civil_from_days(now_secs.div_euclid(86_400));
+    let start = now_year - 80;
+    let mut year = start.div_euclid(100) * 100 + yy;
+    if year < start {
+        year += 100;
+    }
+    year
+}
+
+/// Days since 1970-01-01 for a civil date (Howard Hinnant's algorithm).
+fn days_from_civil(year: i64, month: i64, day: i64) -> i64 {
+    let adjusted = if month <= 2 { year - 1 } else { year };
+    let era = adjusted.div_euclid(400);
+    let yoe = adjusted - era * 400;
+    let mp = (month + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// The civil date for days since 1970-01-01.
+fn civil_from_days(days: i64) -> (i64, i64, i64) {
+    let shifted = days + 719_468;
+    let era = shifted.div_euclid(146_097);
+    let doe = shifted - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (if month <= 2 { year + 1 } else { year }, month, day)
+}
+
+fn days_in_month(year: i64, month: i64) -> i64 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 => 29,
+        2 => 28,
+        _ => 0,
     }
 }
 
@@ -1321,14 +1495,18 @@ pub struct HttpProxy {
     pub port: u16,
 }
 
-/// The proxies an exchange may use, by scheme, with the `nonProxyHosts` pattern text
-/// (`None` keeps the JDK default `localhost|127.*|[::1]`).
+/// The proxies an exchange may use, by scheme, with the single `http.nonProxyHosts`
+/// pattern text (`None` keeps the JDK default `localhost|127.*|[::1]`; the JDK applies
+/// `http.nonProxyHosts` to https too and ignores `https.nonProxyHosts`, probed). An
+/// out-of-range numeric proxy port is kept as its raw text: the JDK throws
+/// `IllegalArgumentException` when that scheme's proxy is selected for a host.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ProxyConfig {
     pub http: Option<HttpProxy>,
     pub https: Option<HttpProxy>,
-    pub non_proxy_http: Option<String>,
-    pub non_proxy_https: Option<String>,
+    pub http_port_error: Option<String>,
+    pub https_port_error: Option<String>,
+    pub non_proxy_hosts: Option<String>,
 }
 
 /// Production entry: one auth client against `base_url`, with its own cookie jar (the
@@ -1339,6 +1517,7 @@ pub struct AuthClient {
     accounts: String,
     jar: Mutex<CookieJar>,
     proxies: ProxyConfig,
+    pool: Pool,
 }
 
 impl AuthClient {
@@ -1368,6 +1547,7 @@ impl AuthClient {
             accounts: with_port(format!("{base}{ACCOUNTS_PATH}")),
             jar: Mutex::new(CookieJar::default()),
             proxies,
+            pool: Mutex::new(None),
         }
     }
 
@@ -1460,7 +1640,10 @@ impl AuthClient {
                 }
             }
             let request_path = url_path(&target);
-            if let Some(cookies) = self.jar_lock().header(&request_path) {
+            let secure_ok = target
+                .get(..8)
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("https://"));
+            if let Some(cookies) = self.jar_lock().header(&request_path, secure_ok) {
                 headers.retain(|(existing, _)| !existing.eq_ignore_ascii_case("Cookie"));
                 headers.push(("Cookie".to_string(), cookies));
             }
@@ -1471,6 +1654,7 @@ impl AuthClient {
                 payload.as_deref(),
                 TIMEOUT,
                 &self.proxies,
+                Some(&self.pool),
             )?;
             for (k, v) in &response.headers {
                 if k.eq_ignore_ascii_case("set-cookie") {
@@ -1789,6 +1973,7 @@ fn exchange(
     body: Option<&[u8]>,
     timeout: Duration,
     proxies: &ProxyConfig,
+    pool: Option<&Pool>,
 ) -> Result<HttpResponse, AuthError> {
     let (scheme, rest) = url
         .split_once("://")
@@ -1810,9 +1995,26 @@ fn exchange(
     }
     let default_port = if https { 443 } else { 80 };
     let (host, port) = split_authority(authority, default_port);
-    let proxy = proxy_for(proxies, https, &host);
+    let proxy = proxy_for(proxies, https, &host)?;
     let absolute_form = proxy.is_some() && !https;
-    let mut stream = connect_stream(&host, port, proxy, https, timeout)?;
+    // The minimal keep-alive cache: one pooled direct connection per client, keyed by
+    // origin. Proxied exchanges are not pooled (each takes a fresh connection, as a
+    // CONNECT tunnel or absolute-form request to the proxy would need its own keying).
+    let poolable_key = if proxy.is_none() {
+        Some((https, host.clone(), port))
+    } else {
+        None
+    };
+    let pooled = match (pool, &poolable_key) {
+        (Some(pool), Some((https, host, port))) => take_pooled(pool, *https, host, *port),
+        _ => None,
+    };
+    let reused = pooled.is_some();
+    let mut stream = match pooled {
+        Some(conn) => conn,
+        None => connect_stream(&host, port, proxy, https, timeout)?,
+    };
+    stream.set_timeouts(timeout);
     let host_header = if explicit_port {
         format!("{host}:{port}")
     } else {
@@ -1837,18 +2039,78 @@ fn exchange(
         request.push_str("Content-Length: 0\r\n");
     }
     request.push_str("\r\n");
-    stream
-        .write_all(&latin1_bytes(&request))
-        .map_err(|e| unreachable_io(&io_text(&e)))?;
-    if let Some(body) = body {
-        stream
-            .write_all(body)
-            .map_err(|e| unreachable_io(&io_text(&e)))?;
+    let request = latin1_bytes(&request);
+    // A fresh TLS connection's first write drives the handshake, so its timeout is the
+    // connect timeout; a pooled one's is a request timeout.
+    let connect_phase = https && !reused;
+    if let Err(e) = write_request(&mut stream, &request, body) {
+        if !reused {
+            return Err(unreachable_io(&io_text_phase(&e, connect_phase)));
+        }
+        // A stale pooled connection the revalidation missed: fresh connect, resend once.
+        stream = connect_stream(&host, port, proxy, https, timeout)?;
+        stream.set_timeouts(timeout);
+        write_request(&mut stream, &request, body)
+            .map_err(|e| unreachable_io(&io_text_phase(&e, https)))?;
     }
-    stream.flush().map_err(|e| unreachable_io(&io_text(&e)))?;
-    read_response(&mut stream)
+    let (response, keep_alive) = read_response(&mut stream)?;
+    if keep_alive && let (Some(pool), Some((https, host, port))) = (pool, poolable_key) {
+        store_pooled(
+            pool,
+            PooledConn {
+                https,
+                host,
+                port,
+                conn: stream,
+            },
+        );
+    }
+    Ok(response)
 }
 
+fn write_request(stream: &mut Conn, request: &[u8], body: Option<&[u8]>) -> io::Result<()> {
+    stream.write_all(request)?;
+    if let Some(body) = body {
+        stream.write_all(body)?;
+    }
+    stream.flush()
+}
+
+/// One pooled keep-alive connection, keyed by its origin.
+struct PooledConn {
+    https: bool,
+    host: String,
+    port: u16,
+    conn: Conn,
+}
+
+/// The client's single pooled connection: the observable part of the JDK's pool here.
+type Pool = Mutex<Option<PooledConn>>;
+
+fn pool_lock(pool: &Pool) -> MutexGuard<'_, Option<PooledConn>> {
+    match pool.lock() {
+        Ok(guard) => guard,
+        Err(poisoned) => poisoned.into_inner(),
+    }
+}
+
+fn take_pooled(pool: &Pool, https: bool, host: &str, port: u16) -> Option<Conn> {
+    let mut slot = pool_lock(pool);
+    let pooled = slot.take()?;
+    if pooled.https == https
+        && pooled.host == host
+        && pooled.port == port
+        && pooled.conn.revalidate()
+    {
+        Some(pooled.conn)
+    } else {
+        None
+    }
+}
+
+fn store_pooled(pool: &Pool, pooled: PooledConn) {
+    *pool_lock(pool) = Some(pooled);
+}
 /// One exchange connection: a plain socket, or TLS over one (directly, or through an
 /// HTTP proxy's CONNECT tunnel). The recorded wire bytes are the same either way.
 enum Conn {
@@ -1881,19 +2143,59 @@ impl Write for Conn {
     }
 }
 
+impl Conn {
+    fn socket(&self) -> &TcpStream {
+        match self {
+            Conn::Plain(stream) => stream,
+            Conn::Tls(stream) => stream.get_ref(),
+        }
+    }
+
+    fn set_timeouts(&self, timeout: Duration) {
+        let _ = self.socket().set_read_timeout(Some(timeout));
+        let _ = self.socket().set_write_timeout(Some(timeout));
+    }
+
+    fn clear_read_timeout(&self) {
+        let _ = self.socket().set_read_timeout(None);
+    }
+
+    /// A pooled connection is usable when a 1 ms peek sees neither EOF nor stray bytes:
+    /// a peek timeout means the idle socket is still open at the other end.
+    fn revalidate(&self) -> bool {
+        let socket = self.socket();
+        let _ = socket.set_read_timeout(Some(Duration::from_millis(1)));
+        let mut buf = [0u8; 1];
+        socket.peek(&mut buf).is_err()
+    }
+}
+
 /// Test-only extra roots (a local rustls server's self-signed certificate): present only
 /// in this crate's test builds, never in a production build.
 #[cfg(test)]
 static TEST_ROOTS: std::sync::OnceLock<Vec<rustls::pki_types::CertificateDer<'static>>> =
     std::sync::OnceLock::new();
 
-/// The production TLS roots (webpki's bundle, JDK-style), with the `ring` provider the
-/// hub crate pins; a test build additionally trusts `TEST_ROOTS`.
+/// The OS native roots, loaded once per process (the store is read through the
+/// platform's own APIs by `rustls-native-certs`).
+static NATIVE_ROOTS: std::sync::OnceLock<Vec<rustls::pki_types::CertificateDer<'static>>> =
+    std::sync::OnceLock::new();
+
+fn native_root_certs() -> &'static [rustls::pki_types::CertificateDer<'static>] {
+    NATIVE_ROOTS
+        .get_or_init(|| rustls_native_certs::load_native_certs().certs)
+        .as_slice()
+}
+/// The production TLS roots: webpki's bundle plus the OS native store (so a root
+/// imported into the OS store works as it does for a JDK with an imported root; the
+/// JDK's own `cacerts` and `javax.net.ssl.trustStore` are not consulted), with the
+/// `ring` provider hub-rs pins; a test build additionally trusts `TEST_ROOTS`.
 fn tls_config() -> Result<Arc<rustls::ClientConfig>, AuthError> {
     let mut roots = rustls::RootCertStore::empty();
     roots
         .roots
         .extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    let _ = roots.add_parsable_certificates(native_root_certs().iter().cloned());
     #[cfg(test)]
     if let Some(certs) = TEST_ROOTS.get() {
         let _ = roots.add_parsable_certificates(certs.iter().cloned());
@@ -1930,13 +2232,7 @@ fn connect_stream(
         Ok(stream) => stream,
         // The JDK's connect failure texts, as the original's `unreachable(getMessage())`
         // reports them; the seam's refuse shortcut never sends a request at all.
-        Err(e) => {
-            let text = match e.kind() {
-                io::ErrorKind::TimedOut => "connect timed out",
-                _ => "Connection refused: no further information",
-            };
-            return Err(AuthError::Connect(text.to_string()));
-        }
+        Err(e) => return Err(AuthError::Connect(connect_error_text(&e))),
     };
     let _ = tcp.set_read_timeout(Some(timeout));
     let _ = tcp.set_write_timeout(Some(timeout));
@@ -1944,12 +2240,14 @@ fn connect_stream(
         let authority = format!("{host}:{port}");
         let request = format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n\r\n");
         tcp.write_all(&latin1_bytes(&request))
-            .map_err(|e| unreachable_io(&io_text(&e)))?;
-        tcp.flush().map_err(|e| unreachable_io(&io_text(&e)))?;
-        let (status, _headers, _rest) = read_head(&mut tcp)?;
-        if status != 200 {
+            .map_err(|e| unreachable_io(&io_text_phase(&e, true)))?;
+        tcp.flush()
+            .map_err(|e| unreachable_io(&io_text_phase(&e, true)))?;
+        let head = read_head(&mut tcp).map_err(connect_phase_error)?;
+        if head.status != 200 {
             return Err(unreachable_io(&format!(
-                "HTTP proxy CONNECT failed: HTTP/1.1 {status}"
+                "HTTP proxy CONNECT failed: HTTP/1.1 {}",
+                head.status
             )));
         }
     }
@@ -1972,22 +2270,37 @@ fn connect_stream(
 
 /// The proxy for one host under `proxies`, or `None` when the scheme has none or the
 /// host matches `nonProxyHosts` (the JDK default when the patterns are absent).
-fn proxy_for<'a>(proxies: &'a ProxyConfig, https: bool, host: &str) -> Option<&'a HttpProxy> {
-    let proxy = if https { &proxies.https } else { &proxies.http };
-    let patterns = if https {
-        &proxies.non_proxy_https
-    } else {
-        &proxies.non_proxy_http
-    };
-    let patterns = patterns.as_deref().unwrap_or("localhost|127.*|[::1]");
-    match proxy {
-        Some(proxy) if !non_proxy_matches(host, patterns) => Some(proxy),
-        _ => None,
+fn proxy_for<'a>(
+    proxies: &'a ProxyConfig,
+    https: bool,
+    host: &str,
+) -> Result<Option<&'a HttpProxy>, AuthError> {
+    let patterns = proxies
+        .non_proxy_hosts
+        .as_deref()
+        .unwrap_or("localhost|127.*|[::1]");
+    if non_proxy_matches(host, patterns) {
+        return Ok(None);
     }
+    let (proxy, invalid) = if https {
+        (&proxies.https, &proxies.https_port_error)
+    } else {
+        (&proxies.http, &proxies.http_port_error)
+    };
+    if let Some(raw) = invalid {
+        return Err(AuthError::thrown(
+            "java.lang.IllegalArgumentException",
+            format!("port out of range:{raw}"),
+        ));
+    }
+    Ok(proxy.as_ref())
 }
 
-/// `nonProxyHosts` matching: `|`-separated, case-insensitive, `*` wildcards anywhere
-/// (`127.*`, `*.example.com`, `*`), brackets around IPv6 literals ignored.
+/// `nonProxyHosts` matching as JDK 11's default selector does it (probed): `|`-separated,
+/// case-insensitive; only a leading `*.` (suffix match) or a trailing `*` (prefix match)
+/// is a wildcard — an inner `*` never matches (`a*c`, `auth.*.test` are literals that no
+/// host equals), and a pattern of only `*`s matches everything. Brackets around IPv6
+/// literals are ignored.
 fn non_proxy_matches(host: &str, patterns: &str) -> bool {
     let host = host
         .trim_start_matches('[')
@@ -2002,14 +2315,16 @@ fn non_proxy_matches(host: &str, patterns: &str) -> bool {
         if pattern.is_empty() {
             return false;
         }
-        match pattern.split_once('*') {
-            Some((prefix, suffix)) => {
-                host.len() >= prefix.len() + suffix.len()
-                    && host.starts_with(prefix)
-                    && host.ends_with(suffix)
-            }
-            None => host == pattern,
+        if pattern.bytes().all(|b| b == b'*') {
+            return true;
         }
+        if let Some(suffix) = pattern.strip_prefix('*') {
+            return host.ends_with(suffix);
+        }
+        if let Some(prefix) = pattern.strip_suffix('*') {
+            return host.starts_with(prefix);
+        }
+        host == pattern
     })
 }
 
@@ -2051,16 +2366,31 @@ fn resolve(host: &str, port: u16) -> Option<SocketAddr> {
     first
 }
 
-fn read_response<S: Read>(stream: &mut S) -> Result<HttpResponse, AuthError> {
-    let (status, headers, mut body) = read_head(stream)?;
+fn read_response(stream: &mut Conn) -> Result<(HttpResponse, bool), AuthError> {
+    let head = read_head(stream)?;
+    // The JDK waits for the body without a timeout once the headers are in (probed: a
+    // stalled body outlived the 10 s request timeout), so the socket timeout that
+    // bounded the headers is cleared here; a pooled reuse re-arms it per exchange.
+    stream.clear_read_timeout();
+    let ResponseHead {
+        status,
+        headers,
+        rest: mut body,
+        http10,
+    } = head;
+    let keep_alive = response_keep_alive(&headers, http10);
     // 204 and 304 carry no body whatever the headers say (and a keep-alive server sends
     // no Content-Length for them): the JDK returns at once with an empty body.
     if matches!(status, 204 | 304) {
-        return Ok(HttpResponse {
-            status,
-            headers,
-            body: Vec::new(),
-        });
+        let poolable = keep_alive && body.is_empty();
+        return Ok((
+            HttpResponse {
+                status,
+                headers,
+                body: Vec::new(),
+            },
+            poolable,
+        ));
     }
     let mut chunk = [0u8; 8192];
     let length: Option<usize> = headers
@@ -2070,17 +2400,22 @@ fn read_response<S: Read>(stream: &mut S) -> Result<HttpResponse, AuthError> {
     let chunked = headers.iter().any(|(k, v)| {
         k.eq_ignore_ascii_case("transfer-encoding") && v.to_ascii_lowercase().contains("chunked")
     });
-    if let Some(length) = length {
+    let poolable = if let Some(length) = length {
+        let over_read = body.len() > length;
         while body.len() < length {
             let n = stream
                 .read(&mut chunk)
                 .map_err(|e| unreachable_io(&io_text(&e)))?;
             if n == 0 {
-                break;
+                return Err(unreachable_io(&format!(
+                    "fixed content-length: {length}, bytes received: {}",
+                    body.len()
+                )));
             }
             body.extend_from_slice(&chunk[..n]);
         }
         body.truncate(length);
+        keep_alive && !over_read
     } else if chunked {
         loop {
             match dechunk(&body) {
@@ -2099,6 +2434,7 @@ fn read_response<S: Read>(stream: &mut S) -> Result<HttpResponse, AuthError> {
                 }
             }
         }
+        false
     } else {
         loop {
             let n = stream
@@ -2109,16 +2445,47 @@ fn read_response<S: Read>(stream: &mut S) -> Result<HttpResponse, AuthError> {
             }
             body.extend_from_slice(&chunk[..n]);
         }
-    }
-    Ok(HttpResponse {
-        status,
-        headers,
-        body,
-    })
+        false
+    };
+    Ok((
+        HttpResponse {
+            status,
+            headers,
+            body,
+        },
+        poolable,
+    ))
 }
 
-/// One response head: the status code, the headers, and any bytes already read past it.
-type ResponseHead = (i64, Vec<(String, String)>, Vec<u8>);
+/// Whether the response's connection stays open for reuse: HTTP/1.1 unless the response
+/// says `Connection: close`, HTTP/1.0 only on an explicit `keep-alive` token.
+fn response_keep_alive(headers: &[(String, String)], http10: bool) -> bool {
+    let mut token_keep_alive = false;
+    for (name, value) in headers {
+        if !name.eq_ignore_ascii_case("connection") {
+            continue;
+        }
+        for token in value.split(',') {
+            let token = token.trim();
+            if token.eq_ignore_ascii_case("close") {
+                return false;
+            }
+            if token.eq_ignore_ascii_case("keep-alive") {
+                token_keep_alive = true;
+            }
+        }
+    }
+    token_keep_alive || !http10
+}
+
+/// One response head: the status code, the headers, any bytes already read past it, and
+/// whether the status line was HTTP/1.0.
+struct ResponseHead {
+    status: i64,
+    headers: Vec<(String, String)>,
+    rest: Vec<u8>,
+    http10: bool,
+}
 
 fn read_head<S: Read>(stream: &mut S) -> Result<ResponseHead, AuthError> {
     let mut buffer = Vec::new();
@@ -2174,7 +2541,12 @@ fn read_head<S: Read>(stream: &mut S) -> Result<ResponseHead, AuthError> {
         }
     }
     let rest = buffer[head_end + 4..].to_vec();
-    Ok((status, headers, rest))
+    Ok(ResponseHead {
+        status,
+        headers,
+        rest,
+        http10: status_line.starts_with("HTTP/1.0"),
+    })
 }
 
 /// Decodes a chunked body once every chunk and the trailer are present.
@@ -2206,6 +2578,45 @@ fn io_text(e: &io::Error) -> String {
         }
         io::ErrorKind::TimedOut => "request timed out".to_string(),
         _ => e.to_string(),
+    }
+}
+
+/// The `IOException` text of a failed connect, as JDK 11 reads on Windows (probed):
+/// a timeout is `HTTP connect timed out`, and only a refusal is labelled refused.
+fn connect_error_text(e: &io::Error) -> String {
+    match e.kind() {
+        io::ErrorKind::TimedOut => "HTTP connect timed out".to_string(),
+        io::ErrorKind::ConnectionRefused => {
+            "Connection refused: no further information".to_string()
+        }
+        io::ErrorKind::HostUnreachable => "No route to host: no further information".to_string(),
+        io::ErrorKind::NetworkUnreachable => {
+            "Network is unreachable: no further information".to_string()
+        }
+        io::ErrorKind::AddrNotAvailable => {
+            "Cannot assign requested address: no further information".to_string()
+        }
+        _ => e.to_string(),
+    }
+}
+
+/// `io_text` with the connect phase's timeout text: a timeout while connecting (the
+/// TLS handshake or a proxy CONNECT included) is `HTTP connect timed out`.
+fn io_text_phase(e: &io::Error, connect_phase: bool) -> String {
+    if connect_phase && e.kind() == io::ErrorKind::TimedOut {
+        "HTTP connect timed out".to_string()
+    } else {
+        io_text(e)
+    }
+}
+
+/// A `request timed out` from the CONNECT head read is a connect timeout.
+fn connect_phase_error(error: AuthError) -> AuthError {
+    match error {
+        AuthError::Unreachable(detail) if detail == "request timed out" => {
+            unreachable_io("HTTP connect timed out")
+        }
+        other => other,
     }
 }
 
@@ -2589,6 +3000,7 @@ impl LoginAttempt {
                     }
                 }
                 Accepted::TimedOut => return Err(LoginOutcome::Kind(LoginKind::LoopbackTimeout)),
+                Accepted::Failed(error) => return Err(LoginOutcome::Thrown(error)),
                 Accepted::Cancelled => return Err(LoginOutcome::Kind(LoginKind::Cancelled)),
             }
         }
@@ -2620,7 +3032,12 @@ impl LoginAttempt {
                     }
                     thread::sleep(std::cmp::min(deadline - now, Duration::from_millis(10)));
                 }
-                Err(_) => return Accepted::TimedOut,
+                Err(e) => {
+                    return Accepted::Failed(JavaError::new(
+                        "java.io.IOException",
+                        accept_error_text(&e),
+                    ));
+                }
             }
         }
     }
@@ -2643,6 +3060,19 @@ enum Accepted {
     Socket(TcpStream),
     TimedOut,
     Cancelled,
+    Failed(JavaError),
+}
+
+/// The JDK's text for an accept failure: only a reset/aborted accept is named, the rest
+/// keep the OS error's own text (on Windows a reset accept returns the socket instead,
+/// so mainly resource errors reach this).
+fn accept_error_text(e: &io::Error) -> String {
+    match e.kind() {
+        io::ErrorKind::ConnectionReset => "Connection reset".to_string(),
+        io::ErrorKind::ConnectionAborted => "Connection aborted".to_string(),
+        io::ErrorKind::BrokenPipe => "Broken pipe".to_string(),
+        _ => e.to_string(),
+    }
 }
 
 pub enum LoginOutcome {
@@ -3438,16 +3868,57 @@ mod tests {
         })
     }
 
+    fn test_identity_untrusted() -> (
+        rustls::pki_types::CertificateDer<'static>,
+        rustls::pki_types::PrivateKeyDer<'static>,
+    ) {
+        static IDENTITY: std::sync::OnceLock<(
+            rustls::pki_types::CertificateDer<'static>,
+            rustls::pki_types::PrivateKeyDer<'static>,
+        )> = std::sync::OnceLock::new();
+        let stored = IDENTITY.get_or_init(|| {
+            let cert = rcgen::generate_simple_self_signed(vec!["127.0.0.1".to_string()]).unwrap();
+            let der = cert.cert.der().clone();
+            let key =
+                rustls::pki_types::PrivateKeyDer::try_from(cert.key_pair.serialize_der()).unwrap();
+            (der, key)
+        });
+        (stored.0.clone(), stored.1.clone_key())
+    }
+
     #[test]
     fn tls_direct_and_via_connect_proxy() {
         let (cert, key) = test_identity();
+        let _ = TEST_ROOTS.set(vec![cert.clone()]);
         let tls_port = tls_server_port(cert.clone(), key);
         let url = format!("https://127.0.0.1:{tls_port}/secure");
-        // The self-signed certificate is untrusted until the test roots are installed
-        // (no other test installs them, so this order is deterministic).
-        assert!(exchange(&url, "GET", &[], None, TIMEOUT, &ProxyConfig::default()).is_err());
-        let _ = TEST_ROOTS.set(vec![cert]);
-        let response = exchange(&url, "GET", &[], None, TIMEOUT, &ProxyConfig::default()).unwrap();
+        // A certificate that is never installed in the test roots stays untrusted,
+        // whatever order the tests run in.
+        let (bad_cert, bad_key) = test_identity_untrusted();
+        let bad_port = tls_server_port(bad_cert, bad_key);
+        let bad_url = format!("https://127.0.0.1:{bad_port}/secure");
+        assert!(
+            exchange(
+                &bad_url,
+                "GET",
+                &[],
+                None,
+                TIMEOUT,
+                &ProxyConfig::default(),
+                None
+            )
+            .is_err()
+        );
+        let response = exchange(
+            &url,
+            "GET",
+            &[],
+            None,
+            TIMEOUT,
+            &ProxyConfig::default(),
+            None,
+        )
+        .unwrap();
         assert_eq!(response.status, 200);
         assert_eq!(response.body, b"ok");
         let (tx, rx) = mpsc::channel::<String>();
@@ -3474,11 +3945,10 @@ mod tests {
                 host: "127.0.0.1".to_string(),
                 port: proxy_port,
             }),
-            non_proxy_http: Some(String::new()),
-            non_proxy_https: Some(String::new()),
+            non_proxy_hosts: Some(String::new()),
             ..ProxyConfig::default()
         };
-        let via = exchange(&url, "GET", &[], None, TIMEOUT, &proxies).unwrap();
+        let via = exchange(&url, "GET", &[], None, TIMEOUT, &proxies, None).unwrap();
         assert_eq!(via.status, 200);
         assert_eq!(via.body, b"ok");
         let seen = rx.recv_timeout(Duration::from_secs(5)).unwrap();
@@ -3512,11 +3982,10 @@ mod tests {
         };
         let proxies = ProxyConfig {
             http: Some(http_proxy.clone()),
-            non_proxy_http: Some(String::new()),
-            non_proxy_https: Some(String::new()),
+            non_proxy_hosts: Some(String::new()),
             ..ProxyConfig::default()
         };
-        let response = exchange(&url, "GET", &[], None, TIMEOUT, &proxies).unwrap();
+        let response = exchange(&url, "GET", &[], None, TIMEOUT, &proxies, None).unwrap();
         assert_eq!(response.status, 200);
         let seen = rx.recv_timeout(Duration::from_secs(5)).unwrap();
         assert!(
@@ -3528,9 +3997,290 @@ mod tests {
             http: Some(http_proxy),
             ..ProxyConfig::default()
         };
-        let direct = exchange(&url, "GET", &[], None, TIMEOUT, &bypass).unwrap();
+        let direct = exchange(&url, "GET", &[], None, TIMEOUT, &bypass, None).unwrap();
         assert_eq!(direct.status, 200);
         assert!(rx.try_recv().is_err());
+    }
+
+    fn read_http_request<S: Read>(stream: &mut S) -> Option<Vec<u8>> {
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 4096];
+        let head_end = loop {
+            if let Some(at) = find(&buf, b"\r\n\r\n") {
+                break at;
+            }
+            match stream.read(&mut chunk) {
+                Ok(0) | Err(_) => return if buf.is_empty() { None } else { Some(buf) },
+                Ok(n) => buf.extend_from_slice(&chunk[..n]),
+            }
+        };
+        let head = latin1_text(&buf[..head_end]);
+        let length: usize = head
+            .lines()
+            .find_map(|line| {
+                let (key, value) = line.split_once(':')?;
+                if key.trim().eq_ignore_ascii_case("content-length") {
+                    value.trim().parse().ok()
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(0);
+        while buf.len() < head_end + 4 + length {
+            match stream.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => buf.extend_from_slice(&chunk[..n]),
+            }
+        }
+        Some(buf)
+    }
+
+    fn ok_response(body: &str, extra_headers: &str) -> Vec<u8> {
+        format!(
+            "HTTP/1.1 200 OK\r\n{extra_headers}Content-Length: {}\r\n\r\n{body}",
+            body.len()
+        )
+        .into_bytes()
+    }
+
+    #[allow(deprecated)]
+    fn tls_serve_loop<F>(
+        cert: rustls::pki_types::CertificateDer<'static>,
+        key: rustls::pki_types::PrivateKeyDer<'static>,
+        handle: F,
+    ) -> u16
+    where
+        F: Fn(&mut rustls::StreamOwned<rustls::ServerConnection, TcpStream>)
+            + Send
+            + Sync
+            + 'static,
+    {
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let config = Arc::new(
+            rustls::ServerConfig::builder_with_provider(provider)
+                .with_safe_default_protocol_versions()
+                .unwrap()
+                .with_no_client_auth()
+                .with_single_cert(vec![cert], key)
+                .unwrap(),
+        );
+        let handle = Arc::new(handle);
+        serve_loop(move |stream| {
+            let Ok(connection) = rustls::ServerConnection::new(Arc::clone(&config)) else {
+                return;
+            };
+            let mut tls = rustls::StreamOwned::new(connection, stream);
+            handle(&mut tls);
+        })
+    }
+
+    const COOKIE_HEADERS: &str = "Set-Cookie: sec=1; Secure; Path=/\r\n\
+        Set-Cookie: fut=2; Expires=Wed, 01 Jan 2031 00:00:00 GMT; Path=/\r\n\
+        Set-Cookie: past=3; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/\r\n\
+        Set-Cookie: garb=4; Expires=garbage; Path=/\r\n";
+
+    #[test]
+    fn secure_and_expires_cookies_over_http() {
+        let queue = Arc::new(Mutex::new(std::collections::VecDeque::from(vec![
+            ok_response("{\"sessionId\":\"s\"}", COOKIE_HEADERS),
+            ok_response("[]", ""),
+        ])));
+        let (tx, rx) = mpsc::channel::<String>();
+        let port = serve_loop(move |mut stream| {
+            while let Some(request) = read_http_request(&mut stream) {
+                let _ = tx.send(String::from_utf8_lossy(&request).into_owned());
+                let response = queue
+                    .lock()
+                    .unwrap()
+                    .pop_front()
+                    .unwrap_or_else(|| ok_response("[]", ""));
+                if stream.write_all(&response).is_err() {
+                    break;
+                }
+                let _ = stream.flush();
+            }
+        });
+        let client = AuthClient::new(&format!("http://127.0.0.1:{port}"), ProxyConfig::default());
+        client.create_session(Some("t")).unwrap();
+        client.list_characters(Some("s")).unwrap();
+        let _first = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        let second = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(second.contains("fut=2"), "{second:?}");
+        assert!(!second.contains("sec=1"), "{second:?}");
+        assert!(!second.contains("past=3"), "{second:?}");
+        assert!(!second.contains("garb=4"), "{second:?}");
+    }
+
+    #[test]
+    fn secure_cookies_over_https() {
+        let (cert, key) = test_identity();
+        let _ = TEST_ROOTS.set(vec![cert.clone()]);
+        let queue = Arc::new(Mutex::new(std::collections::VecDeque::from(vec![
+            ok_response("{\"sessionId\":\"s\"}", COOKIE_HEADERS),
+            ok_response("[]", ""),
+        ])));
+        let (tx, rx) = mpsc::channel::<String>();
+        let port = tls_serve_loop(cert, key, move |stream| {
+            while let Some(request) = read_http_request(stream) {
+                let _ = tx.send(String::from_utf8_lossy(&request).into_owned());
+                let response = queue
+                    .lock()
+                    .unwrap()
+                    .pop_front()
+                    .unwrap_or_else(|| ok_response("[]", ""));
+                if stream.write_all(&response).is_err() {
+                    break;
+                }
+                let _ = stream.flush();
+            }
+        });
+        let client = AuthClient::new(&format!("https://127.0.0.1:{port}"), ProxyConfig::default());
+        client.create_session(Some("t")).unwrap();
+        client.list_characters(Some("s")).unwrap();
+        let _first = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        let second = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(second.contains("sec=1"), "{second:?}");
+        assert!(second.contains("fut=2"), "{second:?}");
+        assert!(!second.contains("past=3"), "{second:?}");
+        assert!(!second.contains("garb=4"), "{second:?}");
+    }
+
+    #[test]
+    fn pooling_reuses_one_connection() {
+        // Plain http: two calls on one keep-alive connection.
+        let accepts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let ids = Arc::new(Mutex::new(Vec::<usize>::new()));
+        let http_accepts = Arc::clone(&accepts);
+        let http_ids = Arc::clone(&ids);
+        let http_port = serve_loop(move |mut stream| {
+            let id = http_accepts.fetch_add(1, Ordering::SeqCst);
+            while let Some(request) = read_http_request(&mut stream) {
+                http_ids.lock().unwrap().push(id);
+                let text = String::from_utf8_lossy(&request).into_owned();
+                let body = if text.contains("/sessions") {
+                    "{\"sessionId\":\"s\"}"
+                } else {
+                    "[]"
+                };
+                if stream.write_all(&ok_response(body, "")).is_err() {
+                    break;
+                }
+                let _ = stream.flush();
+            }
+        });
+        let client = AuthClient::new(
+            &format!("http://127.0.0.1:{http_port}"),
+            ProxyConfig::default(),
+        );
+        client.create_session(Some("t")).unwrap();
+        client.list_characters(Some("s")).unwrap();
+        assert_eq!(accepts.load(Ordering::SeqCst), 1);
+        assert_eq!(*ids.lock().unwrap(), vec![0, 0]);
+        // Https: the same over a pooled TLS connection.
+        let (cert, key) = test_identity();
+        let _ = TEST_ROOTS.set(vec![cert.clone()]);
+        let tls_accepts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let tls_ids = Arc::new(Mutex::new(Vec::<usize>::new()));
+        let tls_accepts2 = Arc::clone(&tls_accepts);
+        let tls_ids2 = Arc::clone(&tls_ids);
+        let https_port = tls_serve_loop(cert, key, move |stream| {
+            let id = tls_accepts2.fetch_add(1, Ordering::SeqCst);
+            while let Some(request) = read_http_request(stream) {
+                tls_ids2.lock().unwrap().push(id);
+                let text = String::from_utf8_lossy(&request).into_owned();
+                let body = if text.contains("/sessions") {
+                    "{\"sessionId\":\"s\"}"
+                } else {
+                    "[]"
+                };
+                if stream.write_all(&ok_response(body, "")).is_err() {
+                    break;
+                }
+                let _ = stream.flush();
+            }
+        });
+        let client = AuthClient::new(
+            &format!("https://127.0.0.1:{https_port}"),
+            ProxyConfig::default(),
+        );
+        client.create_session(Some("t")).unwrap();
+        client.list_characters(Some("s")).unwrap();
+        assert_eq!(tls_accepts.load(Ordering::SeqCst), 1);
+        assert_eq!(*tls_ids.lock().unwrap(), vec![0, 0]);
+    }
+
+    #[test]
+    fn proxy_selection_rules() {
+        let proxy = HttpProxy {
+            host: "proxy.example".to_string(),
+            port: 8443,
+        };
+        // The single http.nonProxyHosts text applies to https too.
+        let config = ProxyConfig {
+            https: Some(proxy.clone()),
+            non_proxy_hosts: Some("internal.example".to_string()),
+            ..ProxyConfig::default()
+        };
+        assert!(
+            proxy_for(&config, true, "internal.example")
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            proxy_for(&config, true, "auth.runescape.com")
+                .unwrap()
+                .is_some()
+        );
+        // Wildcards: only a leading *. or a trailing *.
+        assert!(non_proxy_matches("www.example.com", "*.example.com"));
+        assert!(!non_proxy_matches("example.com", "*.example.com"));
+        assert!(non_proxy_matches("127.0.0.1", "127.*"));
+        assert!(non_proxy_matches("anything.test", "**"));
+        assert!(!non_proxy_matches("abc.test", "a*c"));
+        assert!(!non_proxy_matches("auth.x.test", "auth.*.test"));
+        assert!(non_proxy_matches("localhost", "localhost|127.*|[::1]"));
+        assert!(non_proxy_matches("::1", "localhost|127.*|[::1]"));
+        // An out-of-range port throws only when its scheme's proxy would be selected.
+        let bad = ProxyConfig {
+            https_port_error: Some("99999".to_string()),
+            ..ProxyConfig::default()
+        };
+        match proxy_for(&bad, true, "auth.runescape.com") {
+            Err(AuthError::Thrown(error)) => {
+                assert_eq!(error.class, "java.lang.IllegalArgumentException");
+                assert_eq!(error.message.as_deref(), Some("port out of range:99999"));
+            }
+            other => panic!("expected the port error, got {other:?}"),
+        }
+        assert!(proxy_for(&bad, true, "127.0.0.1").unwrap().is_none());
+        let bad_http = ProxyConfig {
+            http: Some(proxy),
+            http_port_error: Some("-1".to_string()),
+            ..ProxyConfig::default()
+        };
+        assert!(proxy_for(&bad_http, false, "127.0.0.1").unwrap().is_none());
+        match proxy_for(&bad_http, false, "auth.runescape.com") {
+            Err(AuthError::Thrown(error)) => {
+                assert_eq!(error.message.as_deref(), Some("port out of range:-1"));
+            }
+            other => panic!("expected the port error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn short_body_is_fixed_content_length_error() {
+        let port = serve_loop(|mut stream| {
+            let _ = read_http_request(&mut stream);
+            let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nabc");
+            let _ = stream.flush();
+        });
+        let client = AuthClient::new(&format!("http://127.0.0.1:{port}"), ProxyConfig::default());
+        match client.create_session(Some("t")) {
+            Err(AuthError::Unreachable(detail)) => {
+                assert_eq!(detail, "fixed content-length: 10, bytes received: 3");
+            }
+            other => panic!("expected the short-body error, got {other:?}"),
+        }
     }
 
     /// One live request to a neutral public HTTPS host with the production roots.
@@ -3545,6 +4295,7 @@ mod tests {
             None,
             TIMEOUT,
             &ProxyConfig::default(),
+            None,
         )
         .unwrap();
         assert_eq!(response.status, 200);

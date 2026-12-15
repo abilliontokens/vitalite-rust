@@ -8,21 +8,22 @@ public final class NativeJagex {
      * Opens an auth client against {@code baseUrl} (forced to end in {@code /}, as the
      * {@code JagexAuthClient} constructor leaves it), with its own cookie jar. The proxies
      * are the JVM's {@code http.proxyHost}/{@code https.proxyHost} selection read by the
-     * caller: a null host means no proxy for that scheme, and the {@code nonProxyHosts}
-     * values are that scheme's pattern text (null keeps the JDK default). The app's own
-     * SOCKS proxy is not passed: JDK 11's {@code HttpClient} never uses it on this path.
+     * caller: a null host means no proxy for that scheme, the ports cross as their raw
+     * property text (the native side applies the JDK's defaults and range check), and
+     * {@code nonProxyHosts} is {@code http.nonProxyHosts} alone (the JDK applies it to
+     * https too and ignores {@code https.nonProxyHosts}). The app's own SOCKS proxy is not
+     * passed: JDK 11's {@code HttpClient} never uses it on this path.
      *
-     * @param baseUrl          the service's base URL
-     * @param httpProxyHost    the {@code http.proxyHost} property, or null
-     * @param httpProxyPort    the {@code http.proxyPort} property (80 when absent or invalid)
-     * @param httpsProxyHost   the {@code https.proxyHost} property, or null
-     * @param httpsProxyPort   the {@code https.proxyPort} property (80 when absent or invalid)
-     * @param httpNonProxyHosts  the {@code http.nonProxyHosts} property, or null for the JDK default
-     * @param httpsNonProxyHosts the {@code https.nonProxyHosts} property, or null for the JDK default
+     * @param baseUrl        the service's base URL
+     * @param httpProxyHost  the {@code http.proxyHost} property, or null
+     * @param httpProxyPort  the {@code http.proxyPort} property text, or null
+     * @param httpsProxyHost the {@code https.proxyHost} property, or null
+     * @param httpsProxyPort the {@code https.proxyPort} property text, or null
+     * @param nonProxyHosts  the {@code http.nonProxyHosts} property, or null for the JDK default
      * @return a handle for {@link #createSession(long, String)} and {@link #listCharacters(long, String)}
      */
-    public static native long authClientNew(String baseUrl, String httpProxyHost, int httpProxyPort,
-            String httpsProxyHost, int httpsProxyPort, String httpNonProxyHosts, String httpsNonProxyHosts);
+    public static native long authClientNew(String baseUrl, String httpProxyHost, String httpProxyPort,
+            String httpsProxyHost, String httpsProxyPort, String nonProxyHosts);
 
     /**
      * Frees an auth client opened by {@link #authClientNew}.

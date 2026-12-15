@@ -41,7 +41,7 @@ pub fn register(env: &mut Env<'_>) -> Result<(), RegistrationError> {
         })?;
 
     // SAFETY: Each function pointer has the exact JNI signature of its method:
-    // `(Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ILjava/lang/String;Ljava/lang/String;)J`
+    // `(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)J`
     // for `authClientNew`, `(J)V` for `authClientClose`, `(JLjava/lang/String;)[Ljava/lang/String;`
     // for `createSession` and `listCharacters`,
     // `(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;` for `buildAuthorizeUrl`,
@@ -52,7 +52,7 @@ pub fn register(env: &mut Env<'_>) -> Result<(), RegistrationError> {
             NativeMethod::from_raw_parts(
                 jni_str!("authClientNew"),
                 jni_str!(
-                    "(Ljava/lang/String;Ljava/lang/String;ILjava/lang/String;ILjava/lang/String;Ljava/lang/String;)J"
+                    "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)J"
                 ),
                 native_auth_client_new as *mut c_void,
             )
@@ -138,16 +138,43 @@ fn unknown_handle(what: &str, handle: jlong) -> JavaException {
     )
 }
 
-/// One scheme's proxy from the façade's property values: an absent host means no proxy, and
-/// an absent or invalid port takes 80, as the default selector's port parse falls back.
-fn http_proxy(host: Option<String>, port: jint) -> Option<HttpProxy> {
-    let host = host?;
-    let port = if (1..=65535).contains(&port) {
-        port as u16
-    } else {
-        80
+/// One scheme's proxy from the façade's raw property values, as the JDK's default
+/// selector reads them (probed): no host means no proxy; an absent, zero or
+/// non-numeric port takes the scheme default (80 http, 443 https); a numeric port
+/// outside 1..=65535 is kept as the error the selector throws when selected.
+fn proxy_endpoint(
+    host: Option<String>,
+    port_text: Option<String>,
+    https: bool,
+) -> (Option<HttpProxy>, Option<String>) {
+    let Some(host) = host else {
+        return (None, None);
     };
-    Some(HttpProxy { host, port })
+    let default_port = if https { 443 } else { 80 };
+    let with_default = || {
+        (
+            Some(HttpProxy {
+                host: host.clone(),
+                port: default_port,
+            }),
+            None,
+        )
+    };
+    match port_text {
+        None => with_default(),
+        Some(text) => match text.parse::<i64>() {
+            Ok(value) if (1..=65535).contains(&value) => (
+                Some(HttpProxy {
+                    host,
+                    port: value as u16,
+                }),
+                None,
+            ),
+            Ok(0) => with_default(),
+            Ok(value) => (None, Some(value.to_string())),
+            Err(_) => with_default(),
+        },
+    }
 }
 
 /// Opens an auth client over `base_url` with `proxies` and returns its handle.
@@ -245,13 +272,11 @@ fn login_poll(handle: jlong, timeout_ms: jlong) -> Result<Vec<Option<String>>, J
 
 /// Sets one sign-in's cancel flag: a blocked `loginPoll` on another thread notices within
 /// one accept slice and reports `CANCELLED`.
-fn login_cancel(handle: jlong) -> Result<(), JavaException> {
-    match LOGINS.get(handle) {
-        Some(attempt) => {
-            attempt.cancel();
-            Ok(())
-        }
-        None => Err(unknown_handle("login", handle)),
+fn login_cancel(handle: jlong) {
+    // A cancel racing the worker's close (or after it) is a no-op, as cancelling a
+    // finished Java await is: the poll already reported its outcome.
+    if let Some(attempt) = LOGINS.get(handle) {
+        attempt.cancel();
     }
 }
 
@@ -304,11 +329,10 @@ extern "system" fn native_auth_client_new<'local>(
     _class: JClass<'local>,
     base_url: JString<'local>,
     http_host: JString<'local>,
-    http_port: jint,
+    http_port: JString<'local>,
     https_host: JString<'local>,
-    https_port: jint,
-    http_non_proxy: JString<'local>,
-    https_non_proxy: JString<'local>,
+    https_port: JString<'local>,
+    non_proxy: JString<'local>,
 ) -> jlong {
     unowned_env
         .with_env(|env| -> Result<jlong, jni::errors::Error> {
@@ -317,11 +341,22 @@ extern "system" fn native_auth_client_new<'local>(
                 return Ok(0);
             }
             let base_url = base_url.try_to_string(env)?;
+            let (http, http_port_error) = proxy_endpoint(
+                opt_string(env, &http_host)?,
+                opt_string(env, &http_port)?,
+                false,
+            );
+            let (https, https_port_error) = proxy_endpoint(
+                opt_string(env, &https_host)?,
+                opt_string(env, &https_port)?,
+                true,
+            );
             let proxies = ProxyConfig {
-                http: http_proxy(opt_string(env, &http_host)?, http_port),
-                https: http_proxy(opt_string(env, &https_host)?, https_port),
-                non_proxy_http: opt_string(env, &http_non_proxy)?,
-                non_proxy_https: opt_string(env, &https_non_proxy)?,
+                http,
+                https,
+                http_port_error,
+                https_port_error,
+                non_proxy_hosts: opt_string(env, &non_proxy)?,
             };
             Ok(auth_client_new(&base_url, proxies))
         })
@@ -453,10 +488,8 @@ extern "system" fn native_login_cancel<'local>(
     handle: jlong,
 ) {
     unowned_env
-        .with_env(|env| -> Result<(), jni::errors::Error> {
-            if let Err(error) = login_cancel(handle) {
-                error.throw(env);
-            }
+        .with_env(|_env| -> Result<(), jni::errors::Error> {
+            login_cancel(handle);
             Ok(())
         })
         .resolve::<ThrowRuntimeExAndDefault>()
@@ -481,21 +514,47 @@ mod tests {
 
     #[test]
     fn proxy_port_rules() {
-        assert!(http_proxy(None, 8080).is_none());
-        let proxy = http_proxy(Some("proxy.example".to_string()), 8080).unwrap();
-        assert_eq!(proxy.port, 8080);
-        for bad in [0, -1, 65536, i32::MAX] {
-            let proxy = http_proxy(Some("proxy.example".to_string()), bad).unwrap();
-            assert_eq!(proxy.port, 80, "port {bad}");
+        // No host: no proxy and no error, whatever the port text is.
+        assert_eq!(
+            proxy_endpoint(None, Some("99999".to_string()), true),
+            (None, None)
+        );
+        // Absent, zero and non-numeric ports take the scheme default (80 http, 443 https).
+        for https in [false, true] {
+            let default = if https { 443 } else { 80 };
+            for text in [None, Some("0".to_string()), Some("abc".to_string())] {
+                let (proxy, error) = proxy_endpoint(Some("proxy.example".to_string()), text, https);
+                assert_eq!(error, None);
+                assert_eq!(proxy.unwrap().port, default);
+            }
+        }
+        let (proxy, error) = proxy_endpoint(
+            Some("proxy.example".to_string()),
+            Some("8080".to_string()),
+            false,
+        );
+        assert_eq!(error, None);
+        assert_eq!(proxy.unwrap().port, 8080);
+        // Numeric but out of range is kept as the selector's error text.
+        for text in ["99999", "-1", "65536"] {
+            let (proxy, error) = proxy_endpoint(
+                Some("proxy.example".to_string()),
+                Some(text.to_string()),
+                true,
+            );
+            assert!(proxy.is_none());
+            assert_eq!(error.as_deref(), Some(text));
         }
     }
 
     #[test]
-    fn unknown_handles_are_refused() {
+    fn unknown_handles_are_refused_except_cancel() {
         assert!(create_session(-1, None).is_err());
         assert!(list_characters(0, None).is_err());
         assert!(login_poll(0, 0).is_err());
-        assert!(login_cancel(0).is_err());
+        // Cancelling an unknown or zero handle is a no-op (a cancel racing close).
+        login_cancel(0);
+        login_cancel(999_999);
     }
 
     #[test]
@@ -519,7 +578,7 @@ mod tests {
     #[test]
     fn login_cancel_before_poll_reports_cancelled() {
         let handle = login_new(0, "state".to_string()).unwrap();
-        login_cancel(handle).unwrap();
+        login_cancel(handle);
         let items = login_poll(handle, 50).unwrap();
         assert_eq!(items[0].as_deref(), Some("CANCELLED"));
         LOGINS.remove(handle);

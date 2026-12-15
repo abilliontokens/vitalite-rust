@@ -222,6 +222,11 @@ case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}', hea
 case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}', headers={"Set-Cookie": "s=1; Secure; Path=/"}), route(ACCOUNTS, body="[]")]), "sess")
 case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}', headers={"Set-Cookie": "e=1; Path=/"}), route(ACCOUNTS, status=302, headers={"Location": "{BASE}/target", "Set-Cookie": "e=x; Max-Age=0; Path=/"}, body=""), route("/target", body="[]")]), "sess")
 case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}', headers={"Set-Cookie": "dd=1; Path=/"}), route(ACCOUNTS, status=302, headers={"Location": "{BASE}/target", "Set-Cookie": "ee=1; Path=/"}, body=""), route("/target", body="[]")]), "sess")
+# Cookie Expires: a past or unparsable Expires is never sent; a future one is (JDK HttpCookie).
+case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}', headers={"Set-Cookie": "e=1; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/"}), route(ACCOUNTS, body="[]")]), "sess")
+case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}', headers={"Set-Cookie": "e=1; Expires=Wed, 01 Jan 2031 00:00:00 GMT; Path=/"}), route(ACCOUNTS, body="[]")]), "sess")
+case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}', headers={"Set-Cookie": "e=1; Expires=garbage; Path=/"}), route(ACCOUNTS, body="[]")]), "sess")
+case("charactersScenario", script([route(SESSIONS, body='{"sessionId":"s"}', headers={"Set-Cookie": "e=1; Expires=Wed, 01 Jan 2031 00:00:00 GMT; Max-Age=0; Path=/"}), route(ACCOUNTS, body="[]")]), "sess")
 # F5: a dead redirect target is the JDK connect message; DNS failure names the host.
 case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "http://127.0.0.1:1/target"}, body="")]), "t")
 case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "http://nonexistent.invalid/target"}, body="")]), "t")

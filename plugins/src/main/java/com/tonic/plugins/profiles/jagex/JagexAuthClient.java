@@ -79,9 +79,9 @@ public class JagexAuthClient {
             // The JVM's HTTP proxy selection: what JDK 11's HttpClient would consult per
             // send. The app's SOCKS proxy is not passed: this HttpClient never uses it.
             nativeHandle = NativeJagex.authClientNew(baseUrl,
-                    System.getProperty("http.proxyHost"), proxyPort(System.getProperty("http.proxyPort")),
-                    System.getProperty("https.proxyHost"), proxyPort(System.getProperty("https.proxyPort")),
-                    System.getProperty("http.nonProxyHosts"), System.getProperty("https.nonProxyHosts"));
+                    System.getProperty("http.proxyHost"), System.getProperty("http.proxyPort"),
+                    System.getProperty("https.proxyHost"), System.getProperty("https.proxyPort"),
+                    System.getProperty("http.nonProxyHosts"));
             long handle = nativeHandle;
             CLEANER.register(this, () -> NativeJagex.authClientClose(handle));
         } else {
@@ -151,13 +151,6 @@ public class JagexAuthClient {
         }
     }
 
-    private static int proxyPort(String text) {
-        try {
-            return Integer.parseInt(text);
-        } catch (RuntimeException e) {
-            return 80;
-        }
-    }
 
     private HttpResponse<String> send(HttpRequest.Builder request) throws IOException, JagexAuthException {
         request.timeout(TIMEOUT);
