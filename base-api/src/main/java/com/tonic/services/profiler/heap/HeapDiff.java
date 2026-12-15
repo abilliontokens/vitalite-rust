@@ -57,6 +57,16 @@ public final class HeapDiff {
      * @return one row per class in either snapshot, largest byte growth first
      */
     public static List<Row> between(HeapSnapshot before, HeapSnapshot after) {
+        return diffOf(before == null ? null : before.classes, after.classes);
+    }
+
+    /**
+     * Compares two class lists class by class, summing classes of the same name and module loaded by different loaders
+     * @param before the earlier classes, or null to compare against an empty heap
+     * @param after the later classes
+     * @return one row per class in either list, largest byte growth first
+     */
+    public static List<Row> diffOf(List<HeapSnapshot.ClassCount> before, List<HeapSnapshot.ClassCount> after) {
         Map<String, long[]> earlier = before == null ? new LinkedHashMap<>() : totals(before);
         List<Row> rows = new ArrayList<>();
         for (Map.Entry<String, long[]> entry : totals(after).entrySet()) {
@@ -71,9 +81,9 @@ public final class HeapDiff {
         return rows;
     }
 
-    private static Map<String, long[]> totals(HeapSnapshot snapshot) {
+    private static Map<String, long[]> totals(List<HeapSnapshot.ClassCount> classes) {
         Map<String, long[]> totals = new LinkedHashMap<>();
-        for (HeapSnapshot.ClassCount count : snapshot.classes) {
+        for (HeapSnapshot.ClassCount count : classes) {
             long[] sum = totals.computeIfAbsent(count.name + '\u0000' + count.module, key -> new long[2]);
             sum[0] += count.instances;
             sum[1] += count.bytes;

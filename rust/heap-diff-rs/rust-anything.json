@@ -1,0 +1,91 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "base-api/src/main/java/com/tonic/seams/HeapSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "heap-diff-rs",
+  "exports": [
+    {
+      "name": "parseScenario",
+      "file": "base-api/src/main/java/com/tonic/seams/HeapSeam.java",
+      "line": 61,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "timeMs",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.HeapSeam.parseScenario(String text, long timeMs)"
+    },
+    {
+      "name": "diffScenario",
+      "file": "base-api/src/main/java/com/tonic/seams/HeapSeam.java",
+      "line": 80,
+      "params": [
+        {
+          "name": "beforeJsonOrNull",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        },
+        {
+          "name": "afterJson",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.HeapSeam.diffScenario(String beforeJsonOrNull, String afterJson)"
+    },
+    {
+      "name": "readableClassName",
+      "file": "base-api/src/main/java/com/tonic/seams/HeapSeam.java",
+      "line": 101,
+      "params": [
+        {
+          "name": "jvmName",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.HeapSeam.readableClassName(String jvmName)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
