@@ -203,6 +203,7 @@ Each unit crate has `tests/replay.rs`, which includes `rust/tools/replay/cases.r
 | `cargo clippy --all-targets -- -D warnings`, all 36 crates (the gate's command) | clean |
 | Host `cargo test --workspace` | 170 passed, 0 failed |
 | `rust-anything gate`, run again for the two crates this step changed (`jagex-auth-rs` after the fix below, `sea-planner-rs` after its profile) | `Gate passed.` for both: 1775/1775 and 3537/3537; `PORT_MAP.md` regenerated, 36 of 36 ports gated |
+| CI on push at `6a468ce4` | https://github.com/abilliontokens/vitalite-rust/actions/runs/49672879574 green on its second attempt: `jar`, the four builds and the Linux `client` smoke pass. The first attempt's macOS-arm64 build got no hosted runner (GitHub's capacity notice) and was cancelled at 15 minutes; a rerun of the failed jobs got one. `smoke-all` runs on `workflow_dispatch` only.
 
 Planted ports, each on a throwaway copy of the crate with the replay and `diff` on the same file (`cargo test` exits 101 on a mismatch, `diff` exits 1):
 
