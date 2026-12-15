@@ -44,6 +44,37 @@ def main(out_path):
         else:
             args = [rng.randint(I32_MIN, I32_MAX), rng.randint(I32_MIN, I32_MAX)]
         cases.append({"fn": "shortestArc", "args": args})
+    # Extra seeded family (seed 43, appended after the seed-42 stream):
+    # restoring the coverage the first recording's temp input carried.
+    rng2 = random.Random(43)
+    for fn in ["of", "bearingOf"]:
+        for _ in range(60):
+            mode = rng2.randrange(3)
+            if mode == 0:
+                v = rng2.randint(-4096, 4096)
+            elif mode == 1:
+                v = rng2.randint(0, 2047)
+            else:
+                v = rng2.randint(I32_MIN, I32_MAX)
+            cases.append({"fn": fn, "args": [v]})
+    for _ in range(280):
+        mode = rng2.randrange(3)
+        if mode == 0:
+            args = [rng2.randint(-4096, 4096), rng2.randint(-4096, 4096)]
+        elif mode == 1:
+            args = [rng2.randint(0, 2047), rng2.randint(0, 2047)]
+        else:
+            args = [rng2.randint(I32_MIN, I32_MAX), rng2.randint(I32_MIN, I32_MAX)]
+        cases.append({"fn": "shortestArc", "args": args})
+    # The recorder deduplicates; emit each distinct input once, in order.
+    seen = set()
+    unique = []
+    for case in cases:
+        key = json.dumps(case, separators=(",", ":"))
+        if key not in seen:
+            seen.add(key)
+            unique.append(case)
+    cases = unique
     with open(out_path, "w", encoding="utf-8") as fh:
         for case in cases:
             fh.write(json.dumps(case, separators=(",", ":")) + "\n")

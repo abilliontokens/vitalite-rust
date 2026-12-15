@@ -101,6 +101,18 @@ fn dispatch(name: &str, args: &[Value]) -> Result<Value, String> {
             let out = port::dxy(arg(args, 0)?, arg(args, 1)?, arg(args, 2)?)?;
             Ok(serde_json::to_value(out).map_err(|e| e.to_string())?)
         }
+        "jagexX" => {
+            let out = port::jagex_x(arg(args, 0)?)?;
+            Ok(serde_json::to_value(out).map_err(|e| e.to_string())?)
+        }
+        "jagexY" => {
+            let out = port::jagex_y(arg(args, 0)?)?;
+            Ok(serde_json::to_value(out).map_err(|e| e.to_string())?)
+        }
+        "jagexPlane" => {
+            let out = port::jagex_plane(arg(args, 0)?)?;
+            Ok(serde_json::to_value(out).map_err(|e| e.to_string())?)
+        }
         _ => Err(format!("no function `{name}`")),
     }
 }
@@ -415,6 +427,60 @@ pub extern "system" fn Java_rustanything_WorldPointUtilRsNative_n_1dxy<'local>(
     slot: jni::objects::JObjectArray<'local>,
 ) -> jni::sys::jint {
     match run(|| port::dxy(i64::from(arg0), i64::from(arg1), i64::from(arg2))) {
+        Ok(out) => out as jni::sys::jint,
+        Err(message) => {
+            report(&mut env, &slot, &message);
+            0
+        }
+    }
+}
+
+/// `com.tonic.seams.WorldPointUtilSeam.jagexX(int c)`: typed, no JSON.
+// SAFETY: the JNI symbol of `rustanything.WorldPointUtilRsNative.n_jagexX`; nothing else defines it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_rustanything_WorldPointUtilRsNative_n_1jagexX<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    arg0: jni::sys::jint,
+    slot: jni::objects::JObjectArray<'local>,
+) -> jni::sys::jint {
+    match run(|| port::jagex_x(i64::from(arg0))) {
+        Ok(out) => out as jni::sys::jint,
+        Err(message) => {
+            report(&mut env, &slot, &message);
+            0
+        }
+    }
+}
+
+/// `com.tonic.seams.WorldPointUtilSeam.jagexY(int c)`: typed, no JSON.
+// SAFETY: the JNI symbol of `rustanything.WorldPointUtilRsNative.n_jagexY`; nothing else defines it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_rustanything_WorldPointUtilRsNative_n_1jagexY<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    arg0: jni::sys::jint,
+    slot: jni::objects::JObjectArray<'local>,
+) -> jni::sys::jint {
+    match run(|| port::jagex_y(i64::from(arg0))) {
+        Ok(out) => out as jni::sys::jint,
+        Err(message) => {
+            report(&mut env, &slot, &message);
+            0
+        }
+    }
+}
+
+/// `com.tonic.seams.WorldPointUtilSeam.jagexPlane(int c)`: typed, no JSON.
+// SAFETY: the JNI symbol of `rustanything.WorldPointUtilRsNative.n_jagexPlane`; nothing else defines it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_rustanything_WorldPointUtilRsNative_n_1jagexPlane<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    arg0: jni::sys::jint,
+    slot: jni::objects::JObjectArray<'local>,
+) -> jni::sys::jint {
+    match run(|| port::jagex_plane(i64::from(arg0))) {
         Ok(out) => out as jni::sys::jint,
         Err(message) => {
             report(&mut env, &slot, &message);

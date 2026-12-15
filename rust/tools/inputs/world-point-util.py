@@ -31,8 +31,13 @@ def main(out_path):
     for _ in range(400):
         cases.append({"fn": "compress", "args": [full(rng), full(rng), full(rng)]})
     # single-int exports over edges and randoms
+    # Only recordable exports: fromCompressed/fromJagexCoord return
+    # WorldPoint, which the bridge scanner refuses; their scalar
+    # steps (the getters above and jagexX/jagexY/jagexPlane, the
+    # fromJagexCoord extractions) are recorded instead.
     singles = EDGE + [full(rng) for _ in range(300)]
-    for fn in ["compressedX", "compressedY", "compressedPlane", "fromCompressed", "fromJagexCoord"]:
+    for fn in ["compressedX", "compressedY", "compressedPlane",
+               "jagexX", "jagexY", "jagexPlane"]:
         for v in singles:
             cases.append({"fn": fn, "args": [v]})
     # dx/dy pairs and dxy triples
@@ -43,6 +48,15 @@ def main(out_path):
         cases.append({"fn": "dx", "args": [full(rng), full(rng)]})
         cases.append({"fn": "dy", "args": [full(rng), full(rng)]})
         cases.append({"fn": "dxy", "args": [full(rng), full(rng), full(rng)]})
+    # The recorder deduplicates; emit each distinct input once, in order.
+    seen = set()
+    unique = []
+    for case in cases:
+        key = json.dumps(case, separators=(",", ":"))
+        if key not in seen:
+            seen.add(key)
+            unique.append(case)
+    cases = unique
     with open(out_path, "w", encoding="utf-8") as fh:
         for case in cases:
             fh.write(json.dumps(case, separators=(",", ":")) + "\n")

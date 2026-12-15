@@ -30,7 +30,8 @@ def main(out_path):
                 cases.append({"fn": fn, "args": [0, 0, a, b]})
                 cases.append({"fn": fn, "args": [a, b, 0, 0]})
         for v in EDGE:
-            cases.append({"fn": fn, "args": [v, v, -v, -v]})
+            neg = ((-v + 2147483648) % 4294967296) - 2147483648
+            cases.append({"fn": fn, "args": [v, v, neg, neg]})
             cases.append({"fn": fn, "args": [v, 0, v, 1]})
         for _ in range(300):
             mode = rng.randrange(3)
@@ -41,6 +42,32 @@ def main(out_path):
             else:
                 args = [rng.randint(-2147483648, 2147483647) for _ in range(4)]
             cases.append({"fn": fn, "args": args})
+    # Extra seeded family (seed 43, appended after the seed-42 stream so
+    # the original draws above are unchanged): edge-vs-edge crosses and
+    # full-range randoms, restoring the coverage the first recording's
+    # temp input file carried.
+    rng2 = random.Random(43)
+    for fn in FNS:
+        for _ in range(160):
+            mode = rng2.randrange(4)
+            if mode == 0:
+                args = [rng2.choice(EDGE) for _ in range(4)]
+            elif mode == 1:
+                args = [rng2.randint(-10, 10) for _ in range(4)]
+            elif mode == 2:
+                args = [rng2.randint(-20000, 40000) for _ in range(4)]
+            else:
+                args = [rng2.randint(-2147483648, 2147483647) for _ in range(4)]
+            cases.append({"fn": fn, "args": args})
+    # The recorder deduplicates; emit each distinct input once, in order.
+    seen = set()
+    unique = []
+    for case in cases:
+        key = json.dumps(case, separators=(",", ":"))
+        if key not in seen:
+            seen.add(key)
+            unique.append(case)
+    cases = unique
     with open(out_path, "w", encoding="utf-8") as fh:
         for case in cases:
             fh.write(json.dumps(case, separators=(",", ":")) + "\n")

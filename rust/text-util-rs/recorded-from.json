@@ -1,9 +1,9 @@
 {
   "unit": "base-api/src/main/java/com/tonic/seams/TextUtilSeam.java",
   "files": 1,
-  "fingerprint": "b179e231e57938fa",
+  "fingerprint": "9560ff166665a007",
   "file_sha256": {
-    "base-api/src/main/java/com/tonic/seams/TextUtilSeam.java": "fb6de7b0c54a87f1ad8955c4ba2e0e51a829d891d5edb4e15384180249b62637"
+    "base-api/src/main/java/com/tonic/seams/TextUtilSeam.java": "dd989426fad5b6e6d9d20312ac30650f4c3e5b1be54c78e213a4eb1271a7878b"
   },
   "closure": 2,
   "loosened": {
@@ -21,11 +21,11 @@
     "LC_MESSAGES": null,
     "LANG": "C.UTF-8"
   },
-  "cases": 1389,
-  "cases_hash": "29c0c1413e46f64b",
-  "generated": 1671,
+  "cases": 1410,
+  "cases_hash": "a68a4f7188c6770d",
+  "generated": 1410,
   "dropped": 0,
-  "inapplicable": 282,
+  "inapplicable": 0,
   "explored": [],
   "sources": true,
   "runtime": {
@@ -37,6 +37,8 @@
       "record",
       "rust/text-util-rs",
       "--messages",
+      "--count",
+      "0",
       "--inputs",
       "rust/inputs/text-util.jsonl"
     ],

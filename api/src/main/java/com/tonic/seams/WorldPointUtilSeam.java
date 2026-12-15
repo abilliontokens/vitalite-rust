@@ -4,12 +4,16 @@ import com.tonic.util.WorldPointUtil;
 import net.runelite.api.coords.WorldPoint;
 
 /**
- * Phase 7 seam for the {@code WorldPointUtil} packing helpers. Every export
- * calls the production entry point, so recording with
- * {@code -Dvitalite.unit.world-point-util=java} captures the Java originals
- * and replaying without it (and with {@code bytecode_spike.worldpoint} on
- * the classpath) captures the compiled Rust bytecode class.
- * {@code WorldPoint} results cross as {@code int[]{x, y, plane}}.
+ * Phase 7 seam for the {@code WorldPointUtil} packing helpers. Every
+ * export calls the production entry point (the Java original), so
+ * the recording holds the originals' answers. The compiled Rust
+ * class {@code bytecode_spike.worldpoint} is checked against those
+ * originals by {@code rust/tools/bytecode-diff/BytecodeDiff.java}
+ * and shares its source with this crate's {@code port.rs}
+ * ({@code rust/world-point-util-rs/src/worldpoint.rs}).
+ * {@code WorldPoint} results cross as {@code int[]{x, y, plane}};
+ * {@code jagexX}/{@code jagexY}/{@code jagexPlane} are the scalar
+ * steps of {@code fromJagexCoord} (its x/y/plane extractions).
  */
 public final class WorldPointUtilSeam {
     private WorldPointUtilSeam() {
@@ -41,6 +45,18 @@ public final class WorldPointUtilSeam {
 
     public static int dxy(int compressed, int nx, int ny) {
         return WorldPointUtil.dxy(compressed, nx, ny);
+    }
+
+    public static int jagexX(int c) {
+        return WorldPointUtil.fromJagexCoord(c).getX();
+    }
+
+    public static int jagexY(int c) {
+        return WorldPointUtil.fromJagexCoord(c).getY();
+    }
+
+    public static int jagexPlane(int c) {
+        return WorldPointUtil.fromJagexCoord(c).getPlane();
     }
 
     public static int[] fromCompressed(int compressed) {

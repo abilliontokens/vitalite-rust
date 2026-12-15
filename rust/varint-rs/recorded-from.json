@@ -1,9 +1,9 @@
 {
   "unit": "api/src/main/java/com/tonic/seams/VarIntSeam.java",
   "files": 1,
-  "fingerprint": "7018318fbc366898",
+  "fingerprint": "09bcf92efa10f560",
   "file_sha256": {
-    "api/src/main/java/com/tonic/seams/VarIntSeam.java": "eadb5b92f0345ec97f1753ce00ce182d75441f46a6a132dacad866d2b8a52801"
+    "api/src/main/java/com/tonic/seams/VarIntSeam.java": "da49e10e1a86bcfc3b693eb7996931fce61bb47c9176148b7d425b35b8f3ea94"
   },
   "closure": 2,
   "loosened": {
@@ -21,11 +21,11 @@
     "LC_MESSAGES": null,
     "LANG": "C.UTF-8"
   },
-  "cases": 572,
-  "cases_hash": "65b58967e306d75c",
-  "generated": 577,
+  "cases": 1395,
+  "cases_hash": "6e512b87b1aa4e4c",
+  "generated": 1395,
   "dropped": 0,
-  "inapplicable": 5,
+  "inapplicable": 0,
   "explored": [],
   "sources": true,
   "runtime": {
@@ -37,8 +37,10 @@
       "record",
       "rust/varint-rs",
       "--messages",
+      "--count",
+      "0",
       "--inputs",
-      "C:/Users/james/AppData/Local/Temp/bytecode-port/work/varint-record-inputs.jsonl"
+      "rust/inputs/varint.jsonl"
     ],
     "cwd": "../.."
   }

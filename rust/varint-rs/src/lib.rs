@@ -81,6 +81,18 @@ fn dispatch(name: &str, args: &[Value]) -> Result<Value, String> {
             let out = port::var_long_size(arg(args, 0)?)?;
             Ok(serde_json::to_value(out).map_err(|e| e.to_string())?)
         }
+        "encodeByte" => {
+            let out = port::encode_byte(arg(args, 0)?)?;
+            Ok(serde_json::to_value(out).map_err(|e| e.to_string())?)
+        }
+        "encodeNext" => {
+            let out = port::encode_next(arg(args, 0)?)?;
+            Ok(serde_json::to_value(out).map_err(|e| e.to_string())?)
+        }
+        "decodeStep" => {
+            let out = port::decode_step(arg(args, 0)?, arg(args, 1)?, arg(args, 2)?)?;
+            Ok(serde_json::to_value(out).map_err(|e| e.to_string())?)
+        }
         _ => Err(format!("no function `{name}`")),
     }
 }
@@ -300,6 +312,62 @@ pub extern "system" fn Java_rustanything_VarintRsNative_n_1varLongSize<'local>(
 ) -> jni::sys::jint {
     match run(|| port::var_long_size(arg0)) {
         Ok(out) => out as jni::sys::jint,
+        Err(message) => {
+            report(&mut env, &slot, &message);
+            0
+        }
+    }
+}
+
+/// `com.tonic.seams.VarIntSeam.encodeByte(long value)`: typed, no JSON.
+// SAFETY: the JNI symbol of `rustanything.VarintRsNative.n_encodeByte`; nothing else defines it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_rustanything_VarintRsNative_n_1encodeByte<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    arg0: jni::sys::jlong,
+    slot: jni::objects::JObjectArray<'local>,
+) -> jni::sys::jint {
+    match run(|| port::encode_byte(arg0)) {
+        Ok(out) => out as jni::sys::jint,
+        Err(message) => {
+            report(&mut env, &slot, &message);
+            0
+        }
+    }
+}
+
+/// `com.tonic.seams.VarIntSeam.encodeNext(long value)`: typed, no JSON.
+// SAFETY: the JNI symbol of `rustanything.VarintRsNative.n_encodeNext`; nothing else defines it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_rustanything_VarintRsNative_n_1encodeNext<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    arg0: jni::sys::jlong,
+    slot: jni::objects::JObjectArray<'local>,
+) -> jni::sys::jlong {
+    match run(|| port::encode_next(arg0)) {
+        Ok(out) => out,
+        Err(message) => {
+            report(&mut env, &slot, &message);
+            0
+        }
+    }
+}
+
+/// `com.tonic.seams.VarIntSeam.decodeStep(long result, int shift, int b)`: typed, no JSON.
+// SAFETY: the JNI symbol of `rustanything.VarintRsNative.n_decodeStep`; nothing else defines it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_rustanything_VarintRsNative_n_1decodeStep<'local>(
+    mut env: jni::JNIEnv<'local>,
+    _class: jni::objects::JClass<'local>,
+    arg0: jni::sys::jlong,
+    arg1: jni::sys::jint,
+    arg2: jni::sys::jint,
+    slot: jni::objects::JObjectArray<'local>,
+) -> jni::sys::jlong {
+    match run(|| port::decode_step(arg0, i64::from(arg1), i64::from(arg2))) {
+        Ok(out) => out,
         Err(message) => {
             report(&mut env, &slot, &message);
             0

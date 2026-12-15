@@ -3,11 +3,13 @@ package com.tonic.seams;
 import com.tonic.util.Distance;
 
 /**
- * Phase 7 seam for the {@code Distance} int overloads. Every export calls
- * the production entry point, so recording with
- * {@code -Dvitalite.unit.distance=java} captures the Java originals and
- * replaying without it (and with {@code bytecode_spike.distance} on the
- * classpath) captures the compiled Rust bytecode class.
+ * Phase 7 seam for the {@code Distance} int overloads. Every export
+ * calls the production entry point (the Java original), so the
+ * recording holds the originals' answers. The compiled Rust class
+ * {@code bytecode_spike.distance} is checked against those originals
+ * by {@code rust/tools/bytecode-diff/BytecodeDiff.java} and shares
+ * its source with this crate's {@code port.rs}
+ * ({@code rust/distance-rs/src/distance.rs}).
  */
 public final class DistanceSeam {
     private DistanceSeam() {

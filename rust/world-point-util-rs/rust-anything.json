@@ -194,6 +194,69 @@
       "uses_instanceof": false,
       "native_return": "int",
       "prototype": "com.tonic.seams.WorldPointUtilSeam.dxy(int compressed, int nx, int ny)"
+    },
+    {
+      "name": "jagexX",
+      "file": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+      "line": 50,
+      "params": [
+        {
+          "name": "c",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.WorldPointUtilSeam.jagexX(int c)"
+    },
+    {
+      "name": "jagexY",
+      "file": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+      "line": 54,
+      "params": [
+        {
+          "name": "c",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.WorldPointUtilSeam.jagexY(int c)"
+    },
+    {
+      "name": "jagexPlane",
+      "file": "api/src/main/java/com/tonic/seams/WorldPointUtilSeam.java",
+      "line": 58,
+      "params": [
+        {
+          "name": "c",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.WorldPointUtilSeam.jagexPlane(int c)"
     }
   ],
   "classes": [],

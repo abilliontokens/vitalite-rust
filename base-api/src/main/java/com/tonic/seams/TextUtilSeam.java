@@ -5,18 +5,21 @@ import com.tonic.util.TextUtil;
 import java.util.Arrays;
 
 /**
- * Phase 7 seam for the {@code TextUtil} codecs. Every export calls the
- * production entry point and returns one compact JSON document:
- * {@code {"value":...}} on success (encode exports add {@code "count"}),
- * or {@code {"error":{"class":...,"message":...}}} with the thrown
- * exception's class and message, so recording with
- * {@code -Dvitalite.unit.text-util=java} captures the Java originals and
- * replaying without it (and with {@code bytecode_spike.textutil} on the
- * classpath) captures the compiled Rust bytecode class.
- * Encode destinations are allocated by the seam at offset 0 sized to the
- * window (capped at 1,000,000 bytes, far above every generated case);
- * destination-offset and too-small-destination behavior is covered by
- * the facade differential instead.
+ * Phase 7 seam for the {@code TextUtil} codecs. Every export calls
+ * the production entry point (the Java original) and returns one
+ * compact JSON document: {@code {"value":...}} on success (encode
+ * exports add {@code "count"}), or
+ * {@code {"error":{"class":...,"message":...}}} with the thrown
+ * exception's class and message, so the recording holds the
+ * originals' answers. The compiled Rust class
+ * {@code bytecode_spike.textutil} is checked against those originals
+ * by {@code rust/tools/bytecode-diff/BytecodeDiff.java} and shares
+ * its source with this crate's {@code port.rs}
+ * ({@code rust/text-util-rs/src/textutil.rs}). Encode destinations
+ * are allocated by the seam at offset 0 sized to the window (capped
+ * at 1,000,000 bytes, far above every generated case);
+ * destination-offset and too-small-destination behavior is covered
+ * by the facade differential instead.
  */
 public final class TextUtilSeam {
     private static final int MAX_SEAM_DEST = 1_000_000;

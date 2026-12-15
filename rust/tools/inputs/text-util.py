@@ -97,6 +97,50 @@ def main(out_path):
         cases.append({"fn": "encodeUtf8", "args": [s]})
     cases.append({"fn": "encodeCp1252", "args": ["x", 0, 2000000]})
 
+    # Extra seeded families (seed 43, appended after the seed-42
+    # stream): restoring the coverage the first recording's temp
+    # input file carried. No lone surrogates (they cannot cross the
+    # JSON wire into the Rust port) and no huge allocations.
+    rng2 = random.Random(43)
+    for _ in range(120):
+        n = rng2.randint(0, 40)
+        bs = [rng2.randint(0, 255) for _ in range(n)]
+        off = rng2.randint(0, n) if n else 0
+        ln = rng2.randint(0, n - off) if n > off else 0
+        dec("decodeCp1252", bs, off, ln)
+    for _ in range(120):
+        n = rng2.randint(0, 40)
+        bs = [rng2.randint(0, 255) for _ in range(n)]
+        off = rng2.randint(0, n) if n else 0
+        ln = rng2.randint(0, n - off) if n > off else 0
+        dec("decodeUtf8", bs, off, ln)
+
+    def rand_str(max_unit):
+        n = rng2.randint(0, 30)
+        chars = []
+        for _ in range(n):
+            u = rng2.randint(0, max_unit)
+            while 0xD800 <= u <= 0xDFFF:  # lone surrogates stay out
+                u = rng2.randint(0, max_unit)
+            chars.append(chr(u))
+        return "".join(chars)
+
+    for _ in range(200):
+        s = rand_str(0x2FFF)
+        cases.append({"fn": "encodeCp1252", "args": [s, 0, len(s)]})
+    for _ in range(220):
+        s = rand_str(0x10FFFF)
+        cases.append({"fn": "encodeUtf8", "args": [s]})
+    # The recorder deduplicates; emit each distinct input once, in order.
+    seen = set()
+    unique = []
+    for case in cases:
+        key = json.dumps(case, separators=(",", ":"), ensure_ascii=True)
+        if key not in seen:
+            seen.add(key)
+            unique.append(case)
+    cases = unique
+
     with open(out_path, "w", encoding="utf-8") as fh:
         for case in cases:
             fh.write(json.dumps(case, separators=(",", ":"), ensure_ascii=True) + "\n")

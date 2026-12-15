@@ -47,6 +47,83 @@
       "uses_instanceof": false,
       "native_return": "int",
       "prototype": "com.tonic.seams.VarIntSeam.varLongSize(long value)"
+    },
+    {
+      "name": "encodeByte",
+      "file": "api/src/main/java/com/tonic/seams/VarIntSeam.java",
+      "line": 56,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.VarIntSeam.encodeByte(long value)"
+    },
+    {
+      "name": "encodeNext",
+      "file": "api/src/main/java/com/tonic/seams/VarIntSeam.java",
+      "line": 62,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "long",
+      "prototype": "com.tonic.seams.VarIntSeam.encodeNext(long value)"
+    },
+    {
+      "name": "decodeStep",
+      "file": "api/src/main/java/com/tonic/seams/VarIntSeam.java",
+      "line": 66,
+      "params": [
+        {
+          "name": "result",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        },
+        {
+          "name": "shift",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "b",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "long",
+      "prototype": "com.tonic.seams.VarIntSeam.decodeStep(long result, int shift, int b)"
     }
   ],
   "classes": [],
