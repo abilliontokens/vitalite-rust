@@ -9,7 +9,7 @@
     {
       "name": "manifestScenario",
       "file": "api/src/main/java/com/tonic/seams/HubSeam.java",
-      "line": 297,
+      "line": 350,
       "params": [
         {
           "name": "scenarioJson",
@@ -30,7 +30,7 @@
     {
       "name": "stateScenario",
       "file": "api/src/main/java/com/tonic/seams/HubSeam.java",
-      "line": 459,
+      "line": 529,
       "params": [
         {
           "name": "scenarioJson",
@@ -51,7 +51,7 @@
     {
       "name": "downloadScenario",
       "file": "api/src/main/java/com/tonic/seams/HubSeam.java",
-      "line": 510,
+      "line": 580,
       "params": [
         {
           "name": "scenarioJson",
@@ -72,7 +72,7 @@
     {
       "name": "verifyScenario",
       "file": "api/src/main/java/com/tonic/seams/HubSeam.java",
-      "line": 611,
+      "line": 693,
       "params": [
         {
           "name": "scenarioJson",
@@ -93,7 +93,7 @@
     {
       "name": "versionsScenario",
       "file": "api/src/main/java/com/tonic/seams/HubSeam.java",
-      "line": 652,
+      "line": 734,
       "params": [
         {
           "name": "scenarioJson",
@@ -114,7 +114,7 @@
     {
       "name": "repoScenario",
       "file": "api/src/main/java/com/tonic/seams/HubSeam.java",
-      "line": 684,
+      "line": 766,
       "params": [
         {
           "name": "scenarioJson",

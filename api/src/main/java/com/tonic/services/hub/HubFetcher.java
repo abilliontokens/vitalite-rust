@@ -64,10 +64,21 @@ public final class HubFetcher {
      * @return its manifest, freshly fetched or, when that fails, the last good copy with the reason it was not refreshed
      */
     public static Result fetch(HubRepo repo, Path cacheDir, HubState state) {
+        return fetch(repo, cacheDir, state, Duration.ofSeconds(60));
+    }
+
+    /**
+     * @param repo      a repository
+     * @param cacheDir  the directory manifest copies are cached in
+     * @param state     the state whose sequences guard the official repository, or null for the shared state
+     * @param timeout   the per-request timeout (response headers)
+     * @return its manifest, freshly fetched or, when that fails, the last good copy with the reason it was not refreshed
+     */
+    public static Result fetch(HubRepo repo, Path cacheDir, HubState state, Duration timeout) {
         String failure;
         try {
-            byte[] bytes = download(repo.url);
-            String signature = repo.official ? new String(download(repo.url + ".sig"), StandardCharsets.US_ASCII) : null;
+            byte[] bytes = download(repo.url, timeout);
+            String signature = repo.official ? new String(download(repo.url + ".sig", timeout), StandardCharsets.US_ASCII) : null;
             HubManifest manifest = check(repo, bytes, signature, true, state);
             cache(repo, bytes, signature, cacheDir);
             return new Result(repo, manifest, null, false);
@@ -140,12 +151,23 @@ public final class HubFetcher {
      * @throws InterruptedException if the download is interrupted
      */
     public static void download(String url, Path file) throws IOException, InterruptedException {
+        download(url, file, Duration.ofSeconds(60));
+    }
+
+    /**
+     * @param url     an https or file address
+     * @param file    where to write what it holds
+     * @param timeout the per-request timeout (response headers)
+     * @throws IOException          if it cannot be downloaded or written
+     * @throws InterruptedException if the download is interrupted
+     */
+    public static void download(String url, Path file, Duration timeout) throws IOException, InterruptedException {
         Files.createDirectories(file.toAbsolutePath().getParent());
         if (url.startsWith("file:")) {
             Files.copy(Paths.get(URI.create(url)), file, StandardCopyOption.REPLACE_EXISTING);
             return;
         }
-        HttpResponse<InputStream> response = HTTP.send(request(url), HttpResponse.BodyHandlers.ofInputStream());
+        HttpResponse<InputStream> response = HTTP.send(request(url, timeout), HttpResponse.BodyHandlers.ofInputStream());
         if (response.statusCode() != 200) {
             response.body().close();
             throw new IOException("HTTP " + response.statusCode());
@@ -155,20 +177,20 @@ public final class HubFetcher {
         }
     }
 
-    private static byte[] download(String url) throws IOException, InterruptedException {
+    private static byte[] download(String url, Duration timeout) throws IOException, InterruptedException {
         if (url.startsWith("file:")) {
             return Files.readAllBytes(Paths.get(URI.create(url)));
         }
-        HttpResponse<byte[]> response = HTTP.send(request(url), HttpResponse.BodyHandlers.ofByteArray());
+        HttpResponse<byte[]> response = HTTP.send(request(url, timeout), HttpResponse.BodyHandlers.ofByteArray());
         if (response.statusCode() != 200) {
             throw new IOException("HTTP " + response.statusCode());
         }
         return response.body();
     }
 
-    private static HttpRequest request(String url) {
+    private static HttpRequest request(String url, Duration timeout) {
         return HttpRequest.newBuilder(URI.create(url))
-                .timeout(Duration.ofSeconds(60))
+                .timeout(timeout)
                 .header("User-Agent", "VitaLite-Hub")
                 .header("Cache-Control", "no-cache")
                 .build();

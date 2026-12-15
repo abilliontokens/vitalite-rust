@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
+import com.tonic.Logger;
 import com.tonic.services.hub.HubFetcher;
 import com.tonic.services.hub.HubManifest;
 import com.tonic.services.hub.HubPlugin;
@@ -19,6 +20,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.StringReader;
+import java.lang.reflect.Field;
+import java.time.Duration;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -58,9 +61,21 @@ public final class HubSeam {
         final ByteArrayOutputStream err = new ByteArrayOutputStream();
         final PrintStream prevOut = System.out;
         final PrintStream prevErr = System.err;
+        Field loggerField;
+        Object savedLogger;
 
         static Capture start() {
             Capture c = new Capture();
+            // With a Logger instance bound, Logger.error writes to the Swing console and is lost;
+            // nulling it for the call makes error() print to System.err, which we capture.
+            try {
+                c.loggerField = Logger.class.getDeclaredField("INSTANCE");
+                c.loggerField.setAccessible(true);
+                c.savedLogger = c.loggerField.get(null);
+                c.loggerField.set(null, null);
+            } catch (Exception ignored) {
+                c.loggerField = null;
+            }
             System.setOut(new PrintStream(c.out, true, StandardCharsets.UTF_8));
             System.setErr(new PrintStream(c.err, true, StandardCharsets.UTF_8));
             return c;
@@ -69,6 +84,12 @@ public final class HubSeam {
         void restore() {
             System.setOut(prevOut);
             System.setErr(prevErr);
+            if (loggerField != null) {
+                try {
+                    loggerField.set(null, savedLogger);
+                } catch (Exception ignored) {
+                }
+            }
         }
 
         String outText() {
@@ -264,17 +285,13 @@ public final class HubSeam {
         }
     }
 
-    private static String sha256Hex(byte[] data) {
-        try {
-            byte[] d = MessageDigest.getInstance("SHA-256").digest(data);
-            StringBuilder sb = new StringBuilder();
-            for (byte b : d) {
-                sb.append(String.format("%02x", b));
-            }
-            return sb.toString();
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
+    private static String sha256Hex(byte[] data) throws java.security.NoSuchAlgorithmException {
+        byte[] d = MessageDigest.getInstance("SHA-256").digest(data);
+        StringBuilder sb = new StringBuilder();
+        for (byte b : d) {
+            sb.append(String.format("%02x", b));
         }
+        return sb.toString();
     }
 
     // Binary-safe placeholder substitution in planted state bytes ({BASE}, {TMPURI}, {OFFICIAL}).
@@ -317,6 +334,19 @@ public final class HubSeam {
 
     // ───────────────────────────────── manifestScenario ─────────────────────────────────
 
+
+    // The JDK HttpServer answers 400 to a "//" request path without invoking the handler;
+    // refuse such http(s) URLs up front so both harnesses agree.
+    private static void rejectDoubleSlashPath(String url) throws Invalid {
+        int schemeEnd = url.indexOf("://");
+        if (schemeEnd < 0) {
+            return;
+        }
+        int pathStart = url.indexOf('/', schemeEnd + 3);
+        if (pathStart >= 0 && url.startsWith("//", pathStart)) {
+            throw new Invalid("url");
+        }
+    }
     public static String manifestScenario(String scenarioJson) {
         Map<String, Object> out = new LinkedHashMap<>();
         Capture cap = Capture.start();
@@ -345,10 +375,13 @@ public final class HubSeam {
         }
         String serverScript = optServerScript(obj);
         byte[] bodyBytes = optBytes(obj, "bodyBase64");
+        boolean bodyIsDir = optBool(obj, "bodyIsDir");
         byte[] sigBytes = optBytes(obj, "sigBase64");
         byte[] stateBytes = optBytes(obj, "stateBase64");
         byte[] cacheJsonBytes = optBytes(obj, "cacheJsonBase64");
         byte[] cacheSigBytes = optBytes(obj, "cacheSigBase64");
+        long timeoutSeconds = optLong(obj, "timeoutSeconds") == 0 && !obj.has("timeoutSeconds")
+                ? 60 : optLong(obj, "timeoutSeconds");
 
         Path tmp = Files.createTempDirectory("vitalite-hub-");
         out.put("_tmp", tmp.toString());
@@ -368,7 +401,16 @@ public final class HubSeam {
                         substituteBytes(stateBytes, base, (String) out.get("_tmpuri")));
             }
             HubState state = HubState.readIn(hub);
-            if (bodyBytes != null || sigBytes != null) {
+            if (bodyIsDir) {
+                Path remote = tmp.resolve("remote");
+                Files.createDirectories(remote.resolve("plugins.json"));
+                if (bodyBytes != null) {
+                    Files.write(remote.resolve("plugins.json").resolve("inner.txt"), bodyBytes);
+                }
+                if (sigBytes != null) {
+                    Files.write(remote.resolve("plugins.json.sig"), sigBytes);
+                }
+            } else if (bodyBytes != null || sigBytes != null) {
                 Path remote = tmp.resolve("remote");
                 Files.createDirectories(remote);
                 if (bodyBytes != null) {
@@ -379,6 +421,7 @@ public final class HubSeam {
                 }
             }
             String url = substituteUrl(urlTemplate, base, tmp);
+            rejectDoubleSlashPath(url);
             String cacheName = sha256Hex(url.getBytes(StandardCharsets.UTF_8)).substring(0, 16);
             if (cacheJsonBytes != null) {
                 Files.write(cache.resolve(cacheName + ".json"), cacheJsonBytes);
@@ -391,7 +434,7 @@ public final class HubSeam {
             HubFetcher.Result result = null;
             Throwable threw = null;
             try {
-                result = HubFetcher.fetch(repo, cache, state);
+                result = HubFetcher.fetch(repo, cache, state, Duration.ofSeconds(timeoutSeconds));
             } catch (Throwable t) {
                 threw = t;
             }
@@ -561,8 +604,10 @@ public final class HubSeam {
         }
         String serverScript = optServerScript(obj);
         byte[] bodyBytes = optBytes(obj, "bodyBase64");
+        boolean bodyIsDir = optBool(obj, "bodyIsDir");
         String id = optString(obj, "id");
-        if (id == null || id.isEmpty() || id.contains("/") || id.contains("\\") || id.contains("..")) {
+        if (id == null || id.isEmpty() || id.contains("/") || id.contains("\\") || id.contains("..")
+                || id.contains(":") || id.contains("*")) {
             throw new Invalid("id");
         }
         String display = optString(obj, "display");
@@ -573,6 +618,8 @@ public final class HubSeam {
         long size = optLong(obj, "size");
         String minVita = optString(obj, "minVita");
         String running = optString(obj, "running");
+        long timeoutSeconds = optLong(obj, "timeoutSeconds") == 0 && !obj.has("timeoutSeconds")
+                ? 60 : optLong(obj, "timeoutSeconds");
 
         Path tmp = Files.createTempDirectory("vitalite-hub-dl-");
         out.put("_tmp", tmp.toString());
@@ -584,10 +631,17 @@ public final class HubSeam {
                 base = SeamHttpServer.startServer(serverScript);
             }
             out.put("_base", base == null ? "" : base);
-            if (bodyBytes != null) {
+            if (bodyIsDir) {
+                Path remoteBin = tmp.resolve("remote.bin");
+                Files.createDirectories(remoteBin);
+                if (bodyBytes != null) {
+                    Files.write(remoteBin.resolve("inner.txt"), bodyBytes);
+                }
+            } else if (bodyBytes != null) {
                 Files.write(tmp.resolve("remote.bin"), bodyBytes);
             }
             String url = substituteUrl(urlTemplate, base, tmp);
+            rejectDoubleSlashPath(url);
             Path part = tmp.resolve("download").resolve(id + ".part");
             boolean ok = false;
             Throwable error = null;
@@ -595,7 +649,7 @@ public final class HubSeam {
                 if (!HubVersions.runsOn(minVita, running)) {
                     throw new IllegalStateException(display + " needs VitaLite " + minVita + " or newer");
                 }
-                HubFetcher.download(url, part);
+                HubFetcher.download(url, part, Duration.ofSeconds(timeoutSeconds));
                 long actual = Files.size(part);
                 String sha = HubFetcher.sha256(part);
                 if ((size > 0 && size != actual) || !sha.equalsIgnoreCase(expectedSha)) {

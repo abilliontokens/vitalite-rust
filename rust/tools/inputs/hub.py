@@ -499,6 +499,205 @@ case("repoScenario", repo("owner/repo", "https://example.com/plugins.json"))
 case("repoScenario", msc(input=5, url=RAW))
 case("repoScenario", msc(input="owner/repo", url=True))
 
+# ---------------------------------------------------------------- fix round: BOM, dialect, nesting
+case("manifestScenario", file_manifest(b"\xef\xbb\xbf" + VALID.encode()))
+case("manifestScenario", file_manifest(b"\xef\xbb\xbfx"))
+case("manifestScenario", file_manifest(b"\xef\xbb\xbf[]"))
+case("stateScenario", msc(stateBase64=b64(b'\xef\xbb\xbf{"pendingDeletes":["x"],"thirdPartyWarned":true}')))
+case("manifestScenario", file_manifest('{"name":"x","plugins":[],"u":' + "[" * 5000 + "]" * 5000 + "}"))
+case("stateScenario", msc(stateBase64=b64('{"sequences":{"a":1},"u":' + "[" * 3000 + "]" * 3000 + "}")))
+case("manifestScenario", file_manifest('{"name":"x","plugins":[{"id":"a","url":"u","sha256":"s","version":"1"};{"id":"b","url":"u","sha256":"s","version":"1"}]}'))
+case("manifestScenario", file_manifest('{name=x,sequence=1,plugins:[]}'))
+case("manifestScenario", file_manifest('{"name":"a\\\'b","plugins":[]}'))
+case("manifestScenario", file_manifest('{"sequence":1;,}'))
+case("manifestScenario", file_manifest('{"a":/* }'))
+case("manifestScenario", file_manifest('{"name":"\\u'))
+case("manifestScenario", file_manifest('{"name":"x","plugins":[],"unknown":[{"a":]}]}'))
+case("manifestScenario", file_manifest('{"name":"x","plugins":[],"unknown":[[{"a":1}],{"b":]}]}'))
+case("manifestScenario", file_manifest('{"name":"x","plugins":[],"unknown":{"deep":[[[{"z":1}]]]}}'))
+case("manifestScenario", file_manifest('{"sequence":"١٢٣","plugins":[]}'))
+case("manifestScenario", file_manifest('{"sequence":"１２","plugins":[]}'))
+case("stateScenario", msc(stateBase64=b64('{"sequences":{"a":"١٢٣"}}')))
+case("versionsScenario", ver("1a\n2", "0"))
+case("versionsScenario", ver("1a\n", "1"))
+case("versionsScenario", ver("1a\r2", "0"))
+case("versionsScenario", ver("1a\u2028b", "0"))
+case("versionsScenario", ver("1.0", "2", "1a\n2", "9"))
+case("repoScenario", repo("https://github.com/o/r/\u2028", RAW))
+case("repoScenario", repo("https://example.com/\u2028", "https://example.com"))
+case("repoScenario", repo("https://example.com/a/\n", "https://example.com"))
+
+# ---------------------------------------------------------------- fix round: URL validation + framing (raw routes)
+def raw_route(path, raw_bytes, **kw):
+    r = {"path": path, "rawBase64": b64(raw_bytes)}
+    r.update(kw)
+    return r
+
+case("manifestScenario", http_manifest([route("/%C3%A9", 200, body=VALID)], path="/é"))
+case("manifestScenario", msc(official=False, url="http://127.0.0.1:1/x\u2028"))
+case("manifestScenario", msc(official=False, url="http://127.0.0.1:1/%zz"))
+case("manifestScenario", msc(official=False, url="http://127.0.0.1:65536/x"))
+case("manifestScenario", msc(official=False, url="http:///127.0.0.1:1/x"))
+case("manifestScenario", msc(official=False, url="http:127.0.0.1/x"))
+case("manifestScenario", msc(official=False, url="http://münchen.invalid:1/x"))
+case("manifestScenario", msc(official=False, url="7http://127.0.0.1:1/x"))
+case("manifestScenario", msc(official=False, url="http://a\\b/x"))
+case("manifestScenario", msc(official=False, url="http://127.0.0.1:/x"))
+case("manifestScenario", msc(official=False, url="http://127.0.0.1:0/x"))
+case("manifestScenario", msc(official=False, url="http://0.0.0.0:1/x"))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n0123456789")], cacheJsonBase64=b64(VALID)))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 200 OK\r\nContent-Length: 60\r\n\r\n" + VALID.encode())], cacheJsonBase64=b64(VALID)))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nab")], cacheJsonBase64=b64(VALID)))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5;a=b\r\nhello\r\n0\r\n\r\n")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nTransfer-Encoding: chunked\r\n\r\nhello")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: " + str(len(VALID)).encode() + b"\r\n\r\n" + VALID.encode())]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 103 Early Hints\r\nLink: </a>\r\n\r\nHTTP/1.1 200 OK\r\nContent-Length: " + str(len(VALID)).encode() + b"\r\n\r\n" + VALID.encode())]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 101 Switching Protocols\r\nContent-Length: 2\r\n\r\nhi")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 200 OK\nContent-Length: " + str(len(VALID)).encode() + b"\n\n" + VALID.encode())]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\n" + VALID.encode())]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 200 OK\r\nContent-Length: abc\r\n\r\nhello")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1  200  OK\r\nContent-Length: 2\r\n\r\nhi")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 abc OK\r\nContent-Length: 2\r\n\r\nhi")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json", b"garbage\r\n\r\n")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\nhello\n0\n\n")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 204 No Content\r\nContent-Length: 5\r\n\r\nhello")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json",
+    b"HTTP/1.1 200 OK\r\nContent-Length: " + str(len(VALID)).encode() + b"\r\n\r\n" + VALID.encode())]))
+
+# ---------------------------------------------------------------- fix round: redirects + timeouts
+case("manifestScenario", http_manifest([
+    route("/p", 302, headers={"Location": "#f"}),
+], path="/p"))
+case("manifestScenario", http_manifest([
+    route("/p", 302, headers={"Location": "../../x"}),
+    route("/../../x", 200, body=VALID),
+], path="/p"))
+case("manifestScenario", http_manifest([
+    route("/p", 302, headers={"Location": "/a/./b"}),
+    route("/a/./b", 200, body=VALID),
+], path="/p"))
+case("manifestScenario", http_manifest([
+    route("/p", 302, headers={"Location": "ftp://127.0.0.1/x"}),
+], path="/p"))
+case("manifestScenario", http_manifest([
+    route("/p", 302, headers={"Location": "file:///C:/x"}),
+], path="/p"))
+case("manifestScenario", http_manifest([
+    route("/p", 302, headers={"Location": "/é"}),
+    route("/%EF%BF%A9", 200, body=VALID),
+], path="/p"))
+case("manifestScenario", http_manifest([
+    route("/a/b/c", 302, headers={"Location": ".."}),
+    route("/a/", 200, body=VALID),
+], path="/a/b/c"))
+case("manifestScenario", http_manifest([
+    route("/a/b/c", 302, headers={"Location": "../.."}),
+    route("/", 200, body=VALID),
+], path="/a/b/c"))
+case("manifestScenario", http_manifest([
+    route("/a", 302, headers={"Location": ".."}),
+    route("/..", 200, body=VALID),
+], path="/a"))
+case("manifestScenario", msc(official=False, url="{BASE}//plugins.json",
+                              server={"routes": [route("//plugins.json", 200, body=VALID)]}))
+case("downloadScenario", dsc(url="{BASE}//a.jar", bodyBase64=None,
+                              server={"routes": [route("//a.jar", 200, body_b64=b64(JAR))]}))
+case("manifestScenario", http_manifest([
+    raw_route("/plugins.json", b"HTTP/1.1 200 OK\r\nContent-Length: " + str(len(VALID)).encode() + b"\r\n\r\n" + VALID.encode(), delayMs=3000),
+], timeoutSeconds=1))
+_split_resp = b"HTTP/1.1 200 OK\r\nContent-Length: " + str(len(VALID)).encode() + b"\r\n\r\n" + VALID.encode()
+case("manifestScenario", http_manifest([
+    raw_route("/plugins.json", _split_resp, splitAt=len(_split_resp) - 5, splitDelayMs=3000),
+], timeoutSeconds=1))
+case("manifestScenario", http_manifest([route("/plugins.json", 200, body=VALID)], timeoutSeconds=0))
+case("manifestScenario", http_manifest([route("/plugins.json", 200, body=VALID)], timeoutSeconds=-1))
+case("downloadScenario", dsc(url="{BASE}/a.jar", bodyBase64=None, timeoutSeconds=1,
+                              server={"routes": [raw_route("/a.jar", b"HTTP/1.1 200 OK\r\nContent-Length: " + str(len(JAR)).encode() + b"\r\n\r\n" + JAR, delayMs=3000)]}))
+
+# ---------------------------------------------------------------- fix round: file: shapes + dir source
+case("manifestScenario", file_manifest(VALID, url="{TMP}/remote/plugins.json#frag"))
+case("manifestScenario", file_manifest(VALID, url="{TMP}/remote/plugins.json?q=1"))
+case("manifestScenario", file_manifest(VALID, url="{TMP}/remote/plugins.json/"))
+case("manifestScenario", msc(official=False, url="file:///C:/nope/x%zz.json"))
+case("manifestScenario", msc(official=False, url="file:///C:/nope/x%"))
+case("manifestScenario", msc(official=False, url="file://C:/nope/x.json"))
+case("manifestScenario", msc(official=False, url="file:///C:/x*y.json"))
+case("manifestScenario", msc(official=False, url="file:///C:/no:such/x.json"))
+case("manifestScenario", msc(official=False, url="file://user@127.0.0.1/C:/x.json"))
+case("manifestScenario", msc(official=False, url="file://localhost:80/C:/x.json"))
+case("manifestScenario", msc(official=False, url="file:////C:/x.json"))
+case("manifestScenario", msc(official=False, url="{TMP}/remote/plugins.json", bodyIsDir=True))
+case("manifestScenario", msc(official=False, url="{TMP}/remote/plugins.json", bodyIsDir=True, bodyBase64=b64(VALID)))
+case("downloadScenario", dsc(bodyIsDir=True, bodyBase64=None))
+case("downloadScenario", dsc(bodyIsDir=True))
+case("downloadScenario", dsc(id="a:b"))
+case("downloadScenario", dsc(id="a*b"))
+case("downloadScenario", dsc(url="{BASE}/a.jar", bodyBase64=None,
+                              server={"routes": [raw_route("/a.jar", b"HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\n0123456789")]}))
+case("downloadScenario", dsc(url="{BASE}/a.jar", bodyBase64=None,
+                              server={"routes": [raw_route("/a.jar", b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nab")]}))
+case("downloadScenario", dsc(url="{BASE}/a.jar", bodyBase64=None,
+                              server={"routes": [raw_route("/a.jar", b"HTTP/1.1 200 OK\r\nContent-Length: 17\r\n\r\n" + JAR)]}))
+
+# ---------------------------------------------------------------- fix round: state save failure + log lines
+case("stateScenario", msc(stateBase64=b64('{"pendingDeletes":["a\\ud800b"]}')))
+case("stateScenario", msc(stateBase64=b64('{"sequences":{"a":5.5}}')))
+case("stateScenario", msc(stateBase64=b64("{oops")))
+case("manifestScenario", msc(official=False, url="{TMP}/remote/plugins.json", bodyBase64=b64(VALID),
+                              stateBase64=b64("{oops")))
+
+# ---------------------------------------------------------------- fix round: number reads (H4)
+case("downloadScenario", dsc(size=1.5))
+case("manifestScenario", msc(official=False, url="{BASE}/plugins.json",
+                              server={"routes": [{"path": "/plugins.json", "status": 1.5, "body": VALID}]}))
+case("downloadScenario", dsc(size="15"))
+
+# ---------------------------------------------------------------- fix round: signatures (DER leniency + brainpool)
+def _strip_pad_sig(key, data):
+    from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature as _dec
+    for _ in range(500):
+        der = key.sign(data, ec.ECDSA(hashes.SHA256()))
+        r, s = _dec(der)
+        rb = r.to_bytes((r.bit_length() + 7) // 8, "big")
+        if rb[0] & 0x80:
+            sb = s.to_bytes((s.bit_length() + 7) // 8, "big")
+            if sb[0] & 0x80:
+                sb = b"\x00" + sb
+            body = b"\x02" + bytes([len(rb)]) + rb + b"\x02" + bytes([len(sb)]) + sb
+            return b64(b"\x30" + bytes([len(body)]) + body)
+    return b64(der)
+
+case("verifyScenario", msc(dataBase64=b64(b"manifest-bytes"), sig=_strip_pad_sig(K256, b"manifest-bytes"), pub=spki_b64(K256)))
+case("verifyScenario", msc(dataBase64=b64(b"manifest-bytes"), sig=_strip_pad_sig(K192, b"manifest-bytes"), pub=spki_b64(K192)))
+BP256_PUB = "MFowFAYHKoZIzj0CAQYJKyQDAwIIAQEHA0IABFQNE0m700dlJo7HXYP3vDA6sO2mVnIxC75mmHdTlXnZdtrCmE+FRRGG7BsbBaQebL5BYG6eo1GQzw0WhfzNFnM="
+BP256_SIG = "MEUCIBEJAckQmu5Tp5AeU8iEW83bPLGFGrpSa8zDM7F7uZcQAiEAh58OyfdMqyFbLSzzHVeu0WpCXSYwZE2BBTAct4Sgwv8="
+BP384_PUB = "MHowFAYHKoZIzj0CAQYJKyQDAwIIAQELA2IABBsS7FAwlmcgwdYx7MzZ9pdc/29p0M2ZUgQFBm9gNgcDV1l9Z77hI/jgqJ22dwHydgSZ7+q00kZgyZRx2SLCl0Fh6RPyhkIeyWjNTKxFGj4uP9UZYVbpYVgqSRBbQWvIDA=="
+BP384_SIG = "MGQCMEvQyW7b5RsDnQNYSV1fBkYDdavmFR2C7kvn+yxopvVHT0k1ErPpvLBHqXxgieCDUgIwIji1jdsNxVT653224NaQ4/MCg0/lF3mlDo5N/syfLId7XWkOblmyXxpVNt6lu+mH"
+BP512_PUB = "MIGbMBQGByqGSM49AgEGCSskAwMCCAEBDQOBggAEQlAYFoSdLr47w6GkFKT59AT2seFqAZXCFM2HwvglVg4BPryKOocqjU91drrlV3YzB3jtLKoKU4soc0wj6boHx59lpeIBehnKBD/5EjMhg9O05bNxragL8qWYzeDHkP8a0uirpq9SavOPaOKYoflh8sa7wo18FmHTsi+SC5CAvQI="
+BP512_SIG = "MIGEAkA/vtDe9J8vkVI54nrFRx9AP+JY43cr9HyC9FiIhue7NzNIr3gn63/LOXGjZo/pRKotFcsWbvv4gm/elBHySKwXAkA21Zx2mSIE+eU/PoQFF/Xh+Im5FTWyrJYpT7Smjnsg9H5K2m/2b9X6469GPo40pt2MhK/aDCBRIEgIjRzOaQXn"
+case("verifyScenario", msc(dataBase64=b64(b"manifest-bytes"), sig=BP256_SIG, pub=BP256_PUB))
+case("verifyScenario", msc(dataBase64=b64(b"manifest-bytes"), sig=BP384_SIG, pub=BP384_PUB))
+case("verifyScenario", msc(dataBase64=b64(b"manifest-bytes"), sig=BP512_SIG, pub=BP512_PUB))
+case("verifyScenario", msc(dataBase64=b64(b"manifest-bytef"), sig=BP256_SIG, pub=BP256_PUB))
 with open(OUT, "w", encoding="utf-8") as f:
     for c in cases:
         f.write(json.dumps(c, ensure_ascii=False) + "\n")

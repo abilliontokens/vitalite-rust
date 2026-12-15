@@ -11,7 +11,7 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "arbitrary_precision"] }
 jni = "0.21"
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 
@@ -22,10 +22,14 @@ p521 = "0.13"
 k256 = "0.13"
 p192 = { version = "0.13", features = ["ecdsa"] }
 p224 = "0.13"
-ureq = { version = "3", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "0.26"
 ecdsa = "0.16"
 elliptic-curve = "0.13"
+num-bigint = "0.4"
+
+[dev-dependencies]
+rcgen = "0.13"
 [profile.release]
 lto = true
 
