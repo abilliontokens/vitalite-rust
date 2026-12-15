@@ -1,0 +1,35 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "base-api/src/main/java/com/tonic/seams/GcStatsSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "gc-pause-stats-rs",
+  "exports": [
+    {
+      "name": "statsScenario",
+      "file": "base-api/src/main/java/com/tonic/seams/GcStatsSeam.java",
+      "line": 9,
+      "params": [
+        {
+          "name": "durationsMs",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "long[]"
+        }
+      ],
+      "returns": "int[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "long[]",
+      "prototype": "com.tonic.seams.GcStatsSeam.statsScenario(long[] durationsMs)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}

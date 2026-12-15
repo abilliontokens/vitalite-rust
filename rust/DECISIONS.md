@@ -93,6 +93,8 @@ Approved seam units:
 - `base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java` (max `8.7`: `DeviceID.java`).
 - `plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java` (max `6.3`, library-surface amendment: `JagexLogin.java`, `JagexAuthClient.java`, `JagexLoginException.java`, `JagexAuthException.java`, `JagCharacter.java`, plus the JDK 11 `HttpClient`, `URI` and `Base64` and the Gson 2.8.9 reader and accessors they call, and the seam's scripted server and loopback sign-in).
 - `plugins/src/main/java/com/tonic/seams/ProfilesSeam.java` (max `6.1`: `ProfilesSession.java`, `Profile.java`, `JagexAccount.java`, `JagexAccountCharacter.java`, `ProfileRef.java`, `OS.java`, `GsonUtil.java`).
+- `base-api/src/main/java/com/tonic/seams/GcStatsSeam.java` (max `13.3`: `GCPauseAnalyzer.java`'s `getStatistics` and `percentile`, 23 code lines, factored into `statisticsOf`).
+- `base-api/src/main/java/com/tonic/seams/FrameStatsSeam.java` (max `10.7`: `FrameProfiler.java`'s frame-time kernel — `lastSecond`, `frameTimes`, `percentile`, `round`, 33 code lines — moved to `FrameStats.java`).
 
 ## ADR-018 — Seam contract
 

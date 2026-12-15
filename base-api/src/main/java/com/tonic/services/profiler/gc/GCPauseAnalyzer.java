@@ -109,22 +109,34 @@ public class GCPauseAnalyzer implements NotificationListener {
      */
     public GCStatistics getStatistics() {
         List<GCPauseEvent> kept = getEvents();
-        if (kept.isEmpty()) {
-            return new GCStatistics(0, 0, 0, 0, 0, null);
-        }
         long[] durations = new long[kept.size()];
-        long total = 0;
-        GCPauseEvent longest = kept.get(0);
         for (int index = 0; index < durations.length; index++) {
-            GCPauseEvent event = kept.get(index);
-            durations[index] = event.getDuration();
-            total += event.getDuration();
-            if (event.getDuration() > longest.getDuration()) {
-                longest = event;
+            durations[index] = kept.get(index).getDuration();
+        }
+        long[] stats = statisticsOf(durations);
+        return new GCStatistics((int) stats[0], stats[1], stats[2], stats[3], stats[4], stats[5] < 0 ? null : kept.get((int) stats[5]));
+    }
+
+    /**
+     * Summarises pause durations
+     * @param durationsMs the durations in milliseconds
+     * @return {count, total, average, p95, p99, longestIndex}, the longest index -1 with none
+     */
+    public static long[] statisticsOf(long[] durationsMs) {
+        if (durationsMs.length == 0) {
+            return new long[]{0, 0, 0, 0, 0, -1};
+        }
+        long total = 0;
+        int longestIndex = 0;
+        for (int index = 0; index < durationsMs.length; index++) {
+            total += durationsMs[index];
+            if (durationsMs[index] > durationsMs[longestIndex]) {
+                longestIndex = index;
             }
         }
-        Arrays.sort(durations);
-        return new GCStatistics(kept.size(), total, total / kept.size(), percentile(durations, 0.95), percentile(durations, 0.99), longest);
+        long[] sorted = durationsMs.clone();
+        Arrays.sort(sorted);
+        return new long[]{durationsMs.length, total, total / durationsMs.length, percentile(sorted, 0.95), percentile(sorted, 0.99), longestIndex};
     }
 
     private long heapUsed(Map<String, MemoryUsage> pools) {
