@@ -1,6 +1,6 @@
 # VitaLite → Rust Port Map
 
-Tracks every unit across Phases 0–7, its status, files, size allowances (`ADR-017`), verification results (L1 gate, L2 façade replay, L3 corpus), and `ADR-007` bench verdict.
+Tracks every unit across Phases 0–8, its status, files, size allowances (`ADR-017`), verification results (L1 gate, L2 façade replay, L3 corpus), `ADR-007` bench verdict and, from Phase 8, the `cargo test` replay.
 
 | Phase | Unit ID | Crate | Status | Seam / Originals | Size Allowance (ADR-017) | L1 Gate | L2 Replay | L3 Corpus / Shadow | ADR-007 Bench |
 |---|---|---|---|---|---|---|---|---|---|
@@ -49,3 +49,48 @@ Tracks every unit across Phases 0–7, its status, files, size allowances (`ADR-
 - Phase 6: all six units L1 gated and wired behind `NativeProfiler` (`d166aff6`, `dc8e68c0`, `336135ecdc`); ADR-007 benches done — `frame-stats`, `gc-pause-stats` (per-size: native faster at the 500-pause production capacity) and `dcmd-parsers` codeList stay native, the rest reverted (`e66265f2`, gc restored `913e9d38`, declarations and bindings kept); port and wiring reviews correct (stack-analyzer's rebuild fix verified).
 - Phase 7: spike GO for the int helpers, NO-GO for the atan2 callers; five helper groups ported to JVM bytecode and gated (`d5409b58`, `347f508d30`, `aa074c563d`, `87fb99cd69`, `4bc3e22c65`), all call sites reverted after the real-call probe (`855e8cc9`), guard rails closed (`5ac1b89d`, `d11ab971`, `9685c466`). The ports are latent: no production code calls them. Re-enabling needs a direct `invokestatic` (Java compiled against the generated classes), not a `MethodHandle`.
 - Shared helper `SeamHttpServer` (hub): `0eb3ce76` was additive only — route fields `rawBase64`/`delayMs`/`splitAt`/`splitDelayMs` whose defaults keep the JDK `HttpServer` path, `handle()` unchanged, and none of the four keys occurs in the `versioning`, `bootstrap-updater` or `artifact-loader` inputs. `5b565dfb` also sets the process-wide `com.sun.net.httpserver` logger to `OFF` (a static initializer and `startServer`) so the JDK server's forced-content-length warning stays out of hub scenario stderr. The three Phase 1 seams do capture `System.err`, but none of their recorded routes answers 204, 304 or 1xx with a body, so that warning never appears in their recordings and response bytes are identical with the logger on or off (verified by probe against JDK 11). All three were re-recorded to be sure: byte-identical recordings, gates pass, no stamp changed.
+
+## Phase 8 — cut-over
+
+Step 1 (2026-12-15): every unit crate replays its recording in `cargo test` (`tests/replay.rs`, which includes `rust/tools/replay/cases.rs`), with the verdict `rust-anything diff` gives. The two result columns are the recorded cases each matched; `diff` is `rust-anything build` then `diff` on the committed port. The planted ports, the `jagex-auth` fix and what the replay leaves to other checks are in `rust/HANDOFF.md`, "Phase 8 step 1".
+
+| Phase | Unit ID | Recorded cases | `cargo test` replay | `rust-anything diff` |
+|---|---|---|---|---|
+| 0 | `totp` | `721` | 721/721 | 721/721, exact |
+| 1 | `artifact-loader` | `695` | 695/695 | 695/695, exact |
+| 1 | `bootstrap-updater` | `1,648` | 1,648/1,648 | 1,648/1,648, exact |
+| 1 | `cache-client` | `584` | 584/584 | 584/584, exact |
+| 1 | `log-tee` | `1,404` | 1,404/1,404 | 1,404/1,404, exact |
+| 1 | `options-parser` | `864` | 864/864 | 864/864, exact |
+| 1 | `patch-applier` | `2,520` | 2,520/2,520 | 2,520/2,520, exact |
+| 1 | `signer-mapper` | `293` | 293/293 | 293/293, exact |
+| 1 | `versioning` | `2,922` | 2,922/2,922 | 2,922/2,922, exact |
+| 2 | `collision-map` | `622` | 622/622 | 622/622, exact |
+| 2 | `object-map` | `1,142` | 1,142/1,142 | 1,142/1,142, exact |
+| 2 | `pathfinder` | `2,663` | 2,663/2,663 | 2,663/2,663, exact |
+| 2 | `scene-reach` | `9,389` | 9,389/9,389 | 9,389/9,389, exact |
+| 2 | `shared-map-file` | `1,996` | 1,996/1,996 | 1,996/1,996, exact |
+| 3 | `rapids` | `10,164` | 10,164/10,164 | 10,164/10,164, exact |
+| 3 | `sea-graph` | `17,367` | 17,367/17,367 | 17,367/17,367, exact |
+| 3 | `sea-map` | `2,488` | 2,488/2,488 | 2,488/2,488, exact |
+| 3 | `sea-planner` | `3,537` | 3,537/3,537 | 3,537/3,537, exact |
+| 4 | `mouse-packet` | `3,531` | 3,531/3,531 | 3,531/3,531, exact |
+| 4 | `packet-map` | `9,784` | 9,784/9,784 | 9,784/9,784, exact |
+| 4 | `trajectory` | `2,834` | 2,834/2,834 | 2,834/2,834, float tolerance `1e-12` (no case within it) |
+| 5 | `device-id` | `1,192` | 1,192/1,192 | 1,192/1,192, exact |
+| 5 | `hub` | `2,680` | 2,680/2,680 | 2,680/2,680, exact |
+| 5 | `jagex-auth` | `1,775` | 1,775/1,775 | 1,775/1,775, exact |
+| 5 | `profiles-store` | `168` | 168/168 | 168/168, key order ignored |
+| 6 | `dcmd-parsers` | `75` | 75/75 | 75/75, exact |
+| 6 | `frame-stats` | `365` | 365/365 | 365/365, exact |
+| 6 | `gc-pause-stats` | `419` | 419/419 | 419/419, exact |
+| 6 | `heap-diff` | `101` | 101/101 | 101/101, exact |
+| 6 | `profiler-json` | `46` | 46/46 | 46/46, exact |
+| 6 | `stack-analyzer` | `41` | 41/41 | 41/41, exact |
+| 7 | `compass` | `2,181` | 2,181/2,181 | 2,181/2,181, exact |
+| 7 | `distance` | `5,341` | 5,341/5,341 | 5,341/5,341, exact |
+| 7 | `text-util` | `1,410` | 1,410/1,410 | 1,410/1,410, exact |
+| 7 | `varint` | `1,395` | 1,395/1,395 | 1,395/1,395, exact |
+| 7 | `world-point-util` | `4,263` | 4,263/4,263 | 4,263/4,263, exact |
+
+`jagex-auth` and `sea-planner` were gated again in this step, the first after its `loginScenario` determinism fix, the second after the `[profile.dev]` of its test build: `Gate passed.`, 1775/1775 and 3537/3537; 3785 Rust lines for 495 seam lines (7.6x of 7.7x) and 6242 for 759 (8.2x of 15.4x). Their rows in the table above hold the figures of their earlier gates.

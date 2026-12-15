@@ -136,3 +136,14 @@ Every native method follows six transfer rules (Amendment A, informed by Apache 
 ## ADR-024 — Platform stays Temurin 11 and JNI
 
 The embedded and build JDK stay Temurin `11.0.19+7` (ADR-014) and the bridge stays JNI (ADR-003). Rejected for this port: Temurin 21 or 25, Panama FFM (final in JDK 22), and the Netty `5.0.0.Alpha2` to 4.1 migration a newer JDK would require. Moving the JDK is a separate decision after Phase 8.
+
+## ADR-025 — Phase 8 decisions under the user's delegation (2026-12-15)
+
+The user delegated the open Phase 8 decisions ("you decide whats best"). Decided:
+
+1. **Cut over additively first.** Steps that only add run now: the `cargo test` replay of every unit, then JUnit tests over the recorded cases. Steps that delete — Java originals, the `vitalite.unit.<id>=java` fallbacks, `Main.legacy` and `VITALITE_STARTUP=java` — wait for the user's live tests of Checkpoints 1, 5 and 6, which only the user can run (a Jagex account and a real game session).
+2. **The ADR-008 known-diff is not written.** The one difference in the 10,000-movement shadow run can only surface through `findSimilar`, `dtwWarp` and `dtwBlend`, and ADR-007 keeps all three on the Java path. It is proposed again only if one of them is switched back on.
+3. **The Phase 7 helpers stay latent.** No direct-call follow-up is attempted.
+4. **The replay test is the gate's comparison** (ADR-019). `rust/tools/replay/cases.rs` repeats what `rust-anything diff` (5.3.1) does: the settings of `rust-anything.json`, the driver's canonical-JSON result comparison, its class-and-message error comparison with the bridge's `"Type: message"` mapping, and the relative float tolerance. So `cargo test` and `diff` pass and fail together while the gate runs. The replay does not read `known-failures.txt` or `known-diffs.jsonl`, and it does not cross the typed JNI bridge. Measured on 2026-12-15: 36 crates, 98,620 cases, `diff` 98,620/98,620; nine planted ports fail both with equal mismatch counts, and two ports changed within the rules and the three ports as committed pass both (`rust/HANDOFF.md`, "Phase 8 step 1").
+5. **A compute-bound replay tests optimized.** A crate whose replay is compute-bound sets `[profile.dev] opt-level = 3` in its `Cargo.toml` (`sea-planner-rs`: 1,251 s unoptimized, 52 s so); the release profile `diff` builds is untouched. The crate is gated again after that change (`Gate passed.`, 3537/3537).
+6. **A seam's timing race is closed in the port, not in the recording.** Where the original harness is nondeterministic, the port is made to give the recorded outcome on every schedule, and the change is gated and reviewed like any other port change. `jagex-auth`'s `loginScenario` cuts `requestsServed` to the connections the sign-in accepted and bounds the scripted browser's connects.

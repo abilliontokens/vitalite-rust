@@ -128,7 +128,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/collision-map-rs`](../rust/collision-map-rs), Java (`ffi`): [`src/port.rs`](../rust/collision-map-rs/src/port.rs), [`cases.jsonl`](../rust/collision-map-rs/cases.jsonl), [`rust-anything.json`](../rust/collision-map-rs/rust-anything.json)
 - **Recording:** 622 cases, 4.8 MB
 - **Original:** unchanged
-- **Last diff:** 622/622 cases match, 2026-12-13
+- **Last diff:** 622/622 cases match, 2026-12-15
 - **Last gate:** passed, 622/622 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `probeFile`, `probeBytes`, `nearest`
@@ -192,7 +192,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/object-map-rs`](../rust/object-map-rs), Java (`ffi`): [`src/port.rs`](../rust/object-map-rs/src/port.rs), [`cases.jsonl`](../rust/object-map-rs/cases.jsonl), [`rust-anything.json`](../rust/object-map-rs/rust-anything.json)
 - **Recording:** 1142 cases, 7.5 MB
 - **Original:** unchanged
-- **Last diff:** 1142/1142 cases match, 2026-12-13
+- **Last diff:** 1142/1142 cases match, 2026-12-15
 - **Last gate:** passed, 1142/1142 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `probeFile`, `probeBytes`, `openPayload`
@@ -208,7 +208,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/pathfinder-rs`](../rust/pathfinder-rs), Java (`ffi`): [`src/port.rs`](../rust/pathfinder-rs/src/port.rs), [`cases.jsonl`](../rust/pathfinder-rs/cases.jsonl), [`rust-anything.json`](../rust/pathfinder-rs/rust-anything.json)
 - **Recording:** 2663 cases, 7.9 MB
 - **Original:** unchanged
-- **Last diff:** 2663/2663 cases match, 2026-12-13
+- **Last diff:** 2663/2663 cases match, 2026-12-15
 - **Last gate:** passed, 2663/2663 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `find`, `boundedReach`
@@ -224,7 +224,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/rapids-rs`](../rust/rapids-rs), Java (`ffi`): [`src/port.rs`](../rust/rapids-rs/src/port.rs), [`cases.jsonl`](../rust/rapids-rs/cases.jsonl), [`rust-anything.json`](../rust/rapids-rs/rust-anything.json)
 - **Recording:** 10164 cases, 7.6 MB
 - **Original:** unchanged
-- **Last diff:** 10164/10164 cases match, 2026-12-13
+- **Last diff:** 10164/10164 cases match, 2026-12-15
 - **Last gate:** passed, 10164/10164 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `parseTsv`, `parseTsvUtf8`, `lookup`, `entered`, `enteredPacked`, `boostNext`
@@ -240,7 +240,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/scene-reach-rs`](../rust/scene-reach-rs), Java (`ffi`): [`src/port.rs`](../rust/scene-reach-rs/src/port.rs), [`cases.jsonl`](../rust/scene-reach-rs/cases.jsonl), [`rust-anything.json`](../rust/scene-reach-rs/rust-anything.json)
 - **Recording:** 9389 cases, 6.4 MB
 - **Original:** unchanged
-- **Last diff:** 9389/9389 cases match, 2026-12-13
+- **Last diff:** 9389/9389 cases match, 2026-12-15
 - **Last gate:** passed, 9389/9389 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `flood`, `walkDistances`, `strategicPath`
@@ -256,7 +256,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/sea-graph-rs`](../rust/sea-graph-rs), Java (`ffi`): [`src/port.rs`](../rust/sea-graph-rs/src/port.rs), [`cases.jsonl`](../rust/sea-graph-rs/cases.jsonl), [`rust-anything.json`](../rust/sea-graph-rs/rust-anything.json)
 - **Recording:** 17367 cases, 5.6 MB
 - **Original:** unchanged
-- **Last diff:** 17367/17367 cases match, 2026-12-13
+- **Last diff:** 17367/17367 cases match, 2026-12-15
 - **Last gate:** passed, 17367/17367 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `stats`, `pack`, `nearest`, `neighbours`, `edgeMask`, `path`, `loadErrors`
@@ -272,7 +272,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/sea-map-rs`](../rust/sea-map-rs), Java (`ffi`): [`src/port.rs`](../rust/sea-map-rs/src/port.rs), [`cases.jsonl`](../rust/sea-map-rs/cases.jsonl), [`rust-anything.json`](../rust/sea-map-rs/rust-anything.json)
 - **Recording:** 2488 cases, 9.1 MB
 - **Original:** unchanged
-- **Last diff:** 2488/2488 cases match, 2026-12-13
+- **Last diff:** 2488/2488 cases match, 2026-12-15
 - **Last gate:** passed, 2488/2488 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `probe`, `loadErrors`
@@ -288,8 +288,8 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/sea-planner-rs`](../rust/sea-planner-rs), Java (`ffi`): [`src/port.rs`](../rust/sea-planner-rs/src/port.rs), [`cases.jsonl`](../rust/sea-planner-rs/cases.jsonl), [`rust-anything.json`](../rust/sea-planner-rs/rust-anything.json)
 - **Recording:** 3537 cases, 8.7 MB
 - **Original:** unchanged
-- **Last diff:** 3537/3537 cases match, 2026-12-14
-- **Last gate:** passed, 3537/3537 cases match, 2026-12-14
+- **Last diff:** 3537/3537 cases match, 2026-12-15
+- **Last gate:** passed, 3537/3537 cases match, 2026-12-15
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `plan`, `clearOf`, `hull`
 - **Kept in the original:** -
@@ -304,7 +304,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/shared-map-file-rs`](../rust/shared-map-file-rs), Java (`ffi`): [`src/port.rs`](../rust/shared-map-file-rs/src/port.rs), [`cases.jsonl`](../rust/shared-map-file-rs/cases.jsonl), [`rust-anything.json`](../rust/shared-map-file-rs/rust-anything.json)
 - **Recording:** 1996 cases, 1.8 MB
 - **Original:** unchanged
-- **Last diff:** 1996/1996 cases match, 2026-12-13
+- **Last diff:** 1996/1996 cases match, 2026-12-15
 - **Last gate:** passed, 1996/1996 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `keyFromBytes`, `openInfo`, `sweep`
@@ -352,7 +352,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/cache-client-rs`](../rust/cache-client-rs), Java (`ffi`): [`src/port.rs`](../rust/cache-client-rs/src/port.rs), [`cases.jsonl`](../rust/cache-client-rs/cases.jsonl), [`rust-anything.json`](../rust/cache-client-rs/rust-anything.json)
 - **Recording:** 584 cases, 3.7 MB
 - **Original:** unchanged
-- **Last diff:** 584/584 cases match, 2026-12-13
+- **Last diff:** 584/584 cases match, 2026-12-15
 - **Last gate:** passed, 584/584 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `fetch`
@@ -448,7 +448,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/log-tee-rs`](../rust/log-tee-rs), Java (`ffi`): [`src/port.rs`](../rust/log-tee-rs/src/port.rs), [`cases.jsonl`](../rust/log-tee-rs/cases.jsonl), [`rust-anything.json`](../rust/log-tee-rs/rust-anything.json)
 - **Recording:** 1404 cases, 206.9 KB
 - **Original:** unchanged
-- **Last diff:** 1404/1404 cases match, 2026-12-13
+- **Last diff:** 1404/1404 cases match, 2026-12-15
 - **Last gate:** passed, 1404/1404 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `fileName`, `timestamp`, `rotateNeeded`
@@ -464,7 +464,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/mouse-packet-rs`](../rust/mouse-packet-rs), Java (`ffi`): [`src/port.rs`](../rust/mouse-packet-rs/src/port.rs), [`cases.jsonl`](../rust/mouse-packet-rs/cases.jsonl), [`rust-anything.json`](../rust/mouse-packet-rs/rust-anything.json)
 - **Recording:** 3531 cases, 2.5 MB
 - **Original:** unchanged
-- **Last diff:** 3531/3531 cases match, 2026-12-13
+- **Last diff:** 3531/3531 cases match, 2026-12-15
 - **Last gate:** passed, 3531/3531 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `encodeFrames`, `decodeMouse`, `testMouse`
@@ -480,7 +480,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/options-parser-rs`](../rust/options-parser-rs), Java (`ffi`): [`src/port.rs`](../rust/options-parser-rs/src/port.rs), [`cases.jsonl`](../rust/options-parser-rs/cases.jsonl), [`rust-anything.json`](../rust/options-parser-rs/rust-anything.json)
 - **Recording:** 864 cases, 383.5 KB
 - **Original:** unchanged
-- **Last diff:** 864/864 cases match, 2026-12-13
+- **Last diff:** 864/864 cases match, 2026-12-15
 - **Last gate:** passed, 864/864 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `parse`
@@ -496,7 +496,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/packet-map-rs`](../rust/packet-map-rs), Java (`ffi`): [`src/port.rs`](../rust/packet-map-rs/src/port.rs), [`cases.jsonl`](../rust/packet-map-rs/cases.jsonl), [`rust-anything.json`](../rust/packet-map-rs/rust-anything.json)
 - **Recording:** 9784 cases, 3.8 MB
 - **Original:** unchanged
-- **Last diff:** 9784/9784 cases match, 2026-12-13
+- **Last diff:** 9784/9784 cases match, 2026-12-15
 - **Last gate:** passed, 9784/9784 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `createBuffer`, `analyze`, `prettify`
@@ -560,7 +560,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/trajectory-rs`](../rust/trajectory-rs), Java (`ffi`): [`src/port.rs`](../rust/trajectory-rs/src/port.rs), [`cases.jsonl`](../rust/trajectory-rs/cases.jsonl), [`rust-anything.json`](../rust/trajectory-rs/rust-anything.json)
 - **Recording:** 2834 cases, 5.9 MB
 - **Original:** unchanged
-- **Last diff:** 2834/2834 cases match, 2026-12-14
+- **Last diff:** 2834/2834 cases match, 2026-12-15
 - **Last gate:** passed, 2834/2834 cases match, 2026-12-14
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `generateSeries`, `findSimilar`, `analyzeProfile`, `dtwWarp`, `dtwBlend`
@@ -608,7 +608,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/totp-rs`](../rust/totp-rs), Java (`ffi`): [`src/port.rs`](../rust/totp-rs/src/port.rs), [`cases.jsonl`](../rust/totp-rs/cases.jsonl), [`rust-anything.json`](../rust/totp-rs/rust-anything.json)
 - **Recording:** 721 cases, 110.4 KB
 - **Original:** unchanged
-- **Last diff:** 721/721 cases match, 2026-12-12
+- **Last diff:** 721/721 cases match, 2026-12-15
 - **Last gate:** passed, 721/721 cases match, 2026-12-12
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `codeAt`
@@ -640,7 +640,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/patch-applier-rs`](../rust/patch-applier-rs), Java (`ffi`): [`src/port.rs`](../rust/patch-applier-rs/src/port.rs), [`cases.jsonl`](../rust/patch-applier-rs/cases.jsonl), [`rust-anything.json`](../rust/patch-applier-rs/rust-anything.json)
 - **Recording:** 2520 cases, 6.1 MB
 - **Original:** unchanged
-- **Last diff:** 2520/2520 cases match, 2026-12-13
+- **Last diff:** 2520/2520 cases match, 2026-12-15
 - **Last gate:** passed, 2520/2520 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `applyScenario`
@@ -672,7 +672,7 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/signer-mapper-rs`](../rust/signer-mapper-rs), Java (`ffi`): [`src/port.rs`](../rust/signer-mapper-rs/src/port.rs), [`cases.jsonl`](../rust/signer-mapper-rs/cases.jsonl), [`rust-anything.json`](../rust/signer-mapper-rs/rust-anything.json)
 - **Recording:** 293 cases, 86.3 KB
 - **Original:** unchanged
-- **Last diff:** 293/293 cases match, 2026-12-13
+- **Last diff:** 293/293 cases match, 2026-12-15
 - **Last gate:** passed, 293/293 cases match, 2026-12-13
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `scan`

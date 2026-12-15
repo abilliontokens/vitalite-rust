@@ -4,7 +4,7 @@
 
 - Branch: `rust-port` on `vitalite-rust` (`https://github.com/abilliontokens/vitalite-rust`, off `main` at `8776ddc`; `origin` `Tonic-Box/VitaLite` returned HTTP 403 for `abilliontokens`)
 - VitaLauncher branch: `rust-exe-entry` on `fork` (`https://github.com/abilliontokens/VitaLauncher`, commit `95d696e95b`); it already extracts the four executables and launches `vitalite[.exe]` with `-J<jvm arg> -safeLaunch <args> --launcherCom <port>`, so it needs no change for Phase 1 — it receives `Done` from the Rust host (process model step 12).
-- Current phase: **Phases 1–7 unit work complete** — every unit gated, reviewed (port and, where JNI-wired, ADR-023 wiring), and wired or on the Java path per ADR-007 with idle-machine benches run. Checkpoint reports below. Phase 8 (cut-over) waits for the user's live tests and go-ahead.
+- Current phase: **Phase 8 (cut-over), additive steps** — step 1 is done: each of the 36 unit crates replays its recording in `cargo test` (98,620 cases) with the verdict `rust-anything diff` gives ("Phase 8 step 1" below). The steps that delete (Java originals, the `vitalite.unit.<id>=java` fallbacks, `VITALITE_STARTUP=java`) wait for the user's live tests, the three lists at the end. Phases 1–7 unit work is complete: every unit gated, reviewed (port and, where JNI-wired, ADR-023 wiring), and wired or on the Java path per ADR-007 with idle-machine benches run; the checkpoint reports follow.
 
 ## Phase 1 Summary
 
@@ -68,6 +68,7 @@ No unit is on the Java path.
 - **Classpath for `rust-anything`**:
   - `PATH` must start with `C:\Users\james\.gradle\jdks\jdk-11.0.32.1+1\bin;` (Windows `;` separator, Lombok 1.18.24 requires JDK 11 `javac`).
   - `CLASSPATH` = output of `cmd.exe /c "gradlew.bat -q -I rust\tools\print-classpath.gradle printAllDepCp --no-daemon"`.
+  - Since `5ac1b89d` that `CLASSPATH` must also end with `;D:\VitaLite\rust\bytecode\target\selective-classes`: `rust-anything` hands `rust/tools/bytecode-diff/BytecodeDiff.java` to `javac` with the tree, and without the emitted classes every `record`, `diff` and `gate` stops there (`package bytecode_spike does not exist`).
 - **Host build**: `cargo build --release --manifest-path rust/host/Cargo.toml` → `rust/host/target/release/vitalite.exe` and `vitalite_jni.dll`.
 - **Run from tree**: `cmd.exe /c "gradlew.bat runHosted --args=-help --no-daemon"`.
 - **Fetch CI binaries & package**: `python rust/tools/fetch-dist.py` (defaults to `abilliontokens/vitalite-rust`) then `cmd.exe /c "gradlew.bat packageRelease --no-daemon"`.
@@ -191,16 +192,60 @@ Re-enabling any of these in production needs a direct `invokestatic` (Java compi
 - Build, emission on: the in-build scan passes, the jar holds exactly the five `bytecode_spike/*.class` and the three `Intrinsics` classes, and `BytecodeDiff` passes against them.
 - All-platform CI: https://github.com/abilliontokens/vitalite-rust/actions/runs/49554866175 (`workflow_dispatch` at `c8dafb4b`, the last code commit), green in full: `jar` (incl. `check-jni-rules`), all four `build` jobs (`cargo test --workspace`, release build, `help`, `badint`) on windows-x64, linux-x64, macos-x64 and macos-arm64, `smoke-linux` (`client`), and all four `smoke-all` jobs (`client` + `badport`). The default build emitted no bytecode classes, as designed. (An earlier run, 49549946733 at `e7f5919b`, failed the Linux host tests on the race described above.) Commits after `c8dafb4b` are documentation only.
 
+## Phase 8 step 1 — the recording as each crate's `cargo test`
+
+Each unit crate has `tests/replay.rs`, which includes `rust/tools/replay/cases.rs` by path and replays its `cases.jsonl` through the crate's generated `call_json`: in the crate's own process, without the Java original or a JDK. The replayer repeats the comparison `rust-anything diff` (5.3.1) makes, read from its generated driver and harness: the settings of the crate's `rust-anything.json` (`messages`, `ignore_key_order`, `float_tolerance`); a result compared as canonical JSON, so object key order counts and an integer is never a float; a thrown error compared on its class and message, with the `"Type: message"` mapping of the generated `RustAnythingError`; and the relative float tolerance, key order aside. The replay runs in an empty temporary folder, as the driver does.
+
+| Check (2026-12-15) | Result |
+|---|---|
+| `cargo test` in all 36 crates | pass; every recorded case replayed: 98,620 |
+| `rust-anything build` then `diff`, all 36 crates | `98,620/98,620 cases match`: every crate `exact` but `trajectory` (float tolerance `1e-12` on, no case within it) and `profiles-store` (key order ignored) |
+| `cargo clippy --all-targets -- -D warnings`, all 36 crates (the gate's command) | clean |
+| Host `cargo test --workspace` | 170 passed, 0 failed |
+| `rust-anything gate`, run again for the two crates this step changed (`jagex-auth-rs` after the fix below, `sea-planner-rs` after its profile) | `Gate passed.` for both: 1775/1775 and 3537/3537; `PORT_MAP.md` regenerated, 36 of 36 ports gated |
+
+Planted ports, each on a throwaway copy of the crate with the replay and `diff` on the same file (`cargo test` exits 101 on a mismatch, `diff` exits 1):
+
+| Crate | Port | `cargo test` | `diff` |
+|---|---|---|---|
+| `dcmd-parsers-rs` | `codeSize` off by one | fails, 20 of 75 | 55/75 |
+| | error text without its colon | fails, 8 of 75 | 67/75 |
+| | class misspelt (`NumberFormatExcepton`) | fails, 8 of 75 | 67/75 |
+| | bare `ZipException`, which the bridge cannot build | fails, 8 of 75 | 67/75 |
+| | `java.util.NumberFormatException`, the wrong package | fails, 8 of 75 | 67/75 |
+| | `java.lang.NumberFormatException`, rightly qualified | passes | 75/75 |
+| | a panic where the original throws | fails, 8 of 75 | 67/75 |
+| | the port as committed | passes | 75/75 |
+| `trajectory-rs` | every score 1e-6 off, beyond the tolerance | fails, 768 of 2834 | 2066/2834 |
+| | every score 1e-15 off, within it | passes | 2834/2834, 768 within the tolerance |
+| | `-0.0` where `0.0` was recorded | fails, 406 of 2834 | 2428/2834 |
+| | the port as committed | passes | 2834/2834 |
+| `profiles-store-rs` | two keys of the result swapped | fails, 168 of 168 | 0/168 |
+| | the port as committed | passes | 168/168 |
+
+The matrix earned its keep twice. The first replayer resolved a qualified class name whenever the JDK knew its simple name, so it passed the wrong-package row that `diff` failed; the table in `cases.rs` now maps each of the nine packages to the classes the JDK builds from a message alone, measured through the generated `RustAnythingError` on Temurin 11.0.32.1. And the rerun of all 36 crates under load failed one `jagex-auth` case, `loginScenario` line 1229.
+
+**`jagex-auth` fix.** The seam's scripted browser records a request when its connect succeeds, and the sign-in accepts at most twelve connections. After the twelfth there is an instant in which one more connect still succeeds before the listener closes: under a 16-way CPU load, `requestsServed` came out 13 instead of the recorded 12 in 2 of 60 runs with 2.5 s between them, and in 3 of 150 back to back. On this machine a plain `TcpStream::connect` to a closed loopback port reports the refusal only after 2.0 s, so a browser thread caught in one outlived its scenario's 2 s drain and took a slot of the next scenario's budget on the same port 39101: 11, once in those 150. By its code the Java seam has the same two windows; the port mirrors it. `LoginAttempt` now counts the connections it accepted and `login_scenario` cuts `requestsServed` to that count, since what the sign-in accepted is what it served; and the scripted browser bounds each connect attempt at 50 ms, so no browser thread outlives its scenario. After the fix: 360 back-to-back loaded runs of the six 13-request cases, all 12; replay 1775/1775; `diff` `1775/1775 cases match`; the gate; and an independent review of the diff with no blocker (it had `accepted()` made private). The recordings are unchanged.
+
+What the replay leaves to other checks:
+
+- The typed JNI bridge `diff` calls through; the replay calls `call_json`. Step 2's Java tests cover that bridge.
+- `known-failures.txt` and `known-diffs.jsonl` are not read: every recorded case has to match (neither file holds an entry).
+- Whether the recording is still true of the original.
+- The few JDK exceptions that keep their class but rewrite the message (formatter, regex and path exceptions): the replayer throws them as the bridge throws an abstract one, which is stricter.
+
+Running it: `cargo test --manifest-path rust/<unit-id>-rs/Cargo.toml`, no JDK needed. `sea-planner-rs` tests with `opt-level = 3` (`[profile.dev]` in its `Cargo.toml`): its 1,930 route plans over the real sea take 1,251 s unoptimized and 52 s so. `jagex-auth-rs` takes about 4 minutes either way, in recorded loopback waits. A crate whose `Cargo.toml` changes has to be gated again: `rust-anything` counts the manifest as the port, and `map` lists the unit as ungated until then.
+
 ## Open items for the user
 
-1. **Two decisions block Phase 8 (cut-over):** (a) the **ADR-008 known-diff proposal (trajectory)** — the 10,000-movement shadow run had one difference in 10,000 (a warped point's y is 52 in Java and 51 natively) because HotSpot's `Math.cos` is wrongly rounded for that argument and the port computes the correctly rounded value; it is not written to `known-diffs.jsonl` and must be approved or rejected before the originals are deleted. The difference can only surface through `findSimilar`, `dtwWarp` and `dtwBlend`, and ADR-007 reverted all three call sites to the Java path, so no production path runs the native float today; (b) the **Phase 5 and 6 live tests** (below), which must pass before those originals are deleted.
+1. **The destructive cut-over steps wait on the live tests** (the three lists at the end): until they pass, no Java original is deleted and no `java` fallback is removed. The two decisions that were open here are taken on the user's *you decide* (ADR-025): the ADR-008 known-diff is not written — the one difference in 10,000 can only surface through `findSimilar`, `dtwWarp` and `dtwBlend`, which ADR-007 keeps on the Java path, and it is proposed again only if one of them is switched back on — and the Phase 7 helpers stay latent.
 2. **Idle-bench noise**: several exports were near the 2% line (Phase 6 `hub.state` and `profiler-json` split across runs); the mixed ones got extra runs before their verdicts.
 3. **Checkpoint 5/6 CI**: run 49506972134 at `18ab3fc9` is green on all four platforms (see the verification sections above).
-4. **Phase 7 helpers are latent**: five bytecode ports are gated and bit-exact but on the Java path. Say whether to leave them so, or to attempt the direct-call follow-up that would make them pay.
+4. **The Java `jagex-auth` seam keeps the two timing windows the port now closes** (by its code; it was not run under load). A re-recording of that unit on a loaded machine could therefore differ from the committed one on the six 13-request `loginScenario` cases; re-record on a quiet machine, or give its browser thread the same two changes first.
 
 ## Next Phase
 
-**Phase 8 — Cut-over**: per-unit `cargo test` replays, seams moved to test source sets, deleting the Java originals of the ported units (a unit on the Java path by ADR-007 keeps its original, its switch and its gate), the startup cleanup, Gradle tests with natives in CI, the release dry run, and the final counts in `rust/DECISIONS.md`. It starts only after the user's live tests below and a go-ahead.
+**Phase 8 — Cut-over**, continuing. Step 1 (the `cargo test` replays) is done. Next is step 2, JUnit tests over the recorded cases against each unit's façade; then, once the user's live tests below pass, steps 3–6: deleting the Java originals of the ported units (a unit on the Java path by ADR-007 keeps its original, its switch and its gate), the startup cleanup, Gradle tests with natives in CI, the release dry run, and the final counts in `rust/DECISIONS.md`.
 
 ## What the user must test live (Checkpoint 1)
 
