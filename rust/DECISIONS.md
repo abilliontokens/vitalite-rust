@@ -95,6 +95,7 @@ Approved seam units:
 - `plugins/src/main/java/com/tonic/seams/ProfilesSeam.java` (max `6.1`: `ProfilesSession.java`, `Profile.java`, `JagexAccount.java`, `JagexAccountCharacter.java`, `ProfileRef.java`, `OS.java`, `GsonUtil.java`).
 - `base-api/src/main/java/com/tonic/seams/GcStatsSeam.java` (max `13.3`: `GCPauseAnalyzer.java`'s `getStatistics` and `percentile`, 23 code lines, factored into `statisticsOf`).
 - `base-api/src/main/java/com/tonic/seams/FrameStatsSeam.java` (max `10.7`: `FrameProfiler.java`'s frame-time kernel — `lastSecond`, `frameTimes`, `percentile`, `round`, 33 code lines — moved to `FrameStats.java`).
+- `api/src/main/java/com/tonic/seams/HubSeam.java` (max `8.0`, library-surface amendment: `HubFetcher.java`, `HubSignature.java`, `HubState.java`, `HubRepo.java`, `HubVersions.java`, `HubManifest.java`, `HubPlugin.java`, plus the JDK 11 `HttpClient`, `URI`, `Paths` and `Base64` behavior they call, Gson 2.8.9's lenient reader and reflective binder, SunEC's ECDSA and DER rules, and the seam's scripted HTTP and raw servers).
 
 ## ADR-018 — Seam contract
 
