@@ -560,19 +560,32 @@ mod tests {
     #[test]
     fn refused_connect_is_unreachable_not_silent() {
         // A port bound and closed again refuses the connect, as a dead service does: the
-        // production shape is UNREACHABLE with the JDK's connect text.
-        let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
-        let port = listener.local_addr().unwrap().port();
-        drop(listener);
-        let handle = auth_client_new(&format!("http://127.0.0.1:{port}"), ProxyConfig::default());
-        let items = create_session(handle, Some("token")).unwrap();
-        assert_eq!(items[0].as_deref(), Some("UNREACHABLE"));
-        assert_eq!(items[1].as_deref(), Some("0"));
-        assert_eq!(
-            items[2].as_deref(),
-            Some("Connection refused: no further information")
-        );
-        CLIENTS.remove(handle);
+        // production shape is UNREACHABLE with the JDK's connect text. Tests run in
+        // parallel, so another test's listener can take the just-freed port and accept,
+        // reset or hold the connection; only a genuine refusal counts, and any other
+        // outcome retries with a fresh port.
+        let mut last = (String::new(), String::new(), String::new());
+        for _ in 0..8 {
+            let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+            let port = listener.local_addr().unwrap().port();
+            drop(listener);
+            let handle =
+                auth_client_new(&format!("http://127.0.0.1:{port}"), ProxyConfig::default());
+            let items = create_session(handle, Some("token")).unwrap();
+            CLIENTS.remove(handle);
+            let outcome: Vec<String> = items
+                .iter()
+                .map(|item| item.clone().unwrap_or_default())
+                .collect();
+            if outcome[0] == "UNREACHABLE"
+                && outcome[1] == "0"
+                && outcome[2].starts_with("Connection refused")
+            {
+                return;
+            }
+            last = (outcome[0].clone(), outcome[1].clone(), outcome[2].clone());
+        }
+        panic!("a closed port never refused the connect; last outcome {last:?}");
     }
 
     #[test]

@@ -27,11 +27,15 @@ use crate::transfer::{
 };
 use crate::{RegistrationError, format_jni_error};
 use hub_rs::port::{
-    HubState, Installed, JavaError, Manifest, Plugin, Repo, compare_versions, download_to_file_secs,
-    fetch_manifest, repo_label, resolve_repo, runs_on_version, sha256_file, verify_signature,
+    HubState, Installed, JavaError, Manifest, Plugin, Repo, compare_versions,
+    download_to_file_secs, fetch_manifest, repo_label, resolve_repo, runs_on_version, sha256_file,
+    verify_signature,
 };
 use jni::errors::ThrowRuntimeExAndDefault;
-use jni::objects::{JBooleanArray, JByteArray, JCharArray, JClass, JIntArray, JLongArray, JObject, JObjectArray, JString};
+use jni::objects::{
+    JBooleanArray, JByteArray, JCharArray, JClass, JIntArray, JLongArray, JObject, JObjectArray,
+    JString,
+};
 use jni::sys::{jboolean, jcharArray, jint, jlong, jobjectArray};
 use jni::{Env, EnvUnowned, NativeMethod, jni_str};
 use std::ffi::c_void;
@@ -58,7 +62,9 @@ pub fn register(env: &mut Env<'_>) -> Result<(), RegistrationError> {
         unsafe {
             NativeMethod::from_raw_parts(
                 jni_str!("fetchManifest"),
-                jni_str!("([CZLjava/lang/String;Ljava/lang/String;J[Ljava/lang/Object;)[Ljava/lang/Object;"),
+                jni_str!(
+                    "([CZLjava/lang/String;Ljava/lang/String;J[Ljava/lang/Object;)[Ljava/lang/Object;"
+                ),
                 native_fetch_manifest as *mut c_void,
             )
         },
@@ -450,7 +456,11 @@ fn snapshot_object<'local>(
         .collect();
     let value = chars2_array(env, Some(&keys))?;
     put(env, &out, 3, value)?;
-    let value_null: Vec<bool> = state.installed.iter().map(|(_, value)| value.is_none()).collect();
+    let value_null: Vec<bool> = state
+        .installed
+        .iter()
+        .map(|(_, value)| value.is_none())
+        .collect();
     let value = new_boolean_array(env, &value_null)?;
     put(env, &out, 4, value)?;
     let column = |pick: &dyn Fn(&Installed) -> &Option<Vec<u16>>| {
@@ -482,7 +492,10 @@ fn snapshot_object<'local>(
     let mut offsets: Vec<i32> = Vec::new();
     let mut lengths: Vec<i32> = Vec::new();
     for (_, installed) in &state.installed {
-        match installed.as_ref().and_then(|installed| installed.requires.as_ref()) {
+        match installed
+            .as_ref()
+            .and_then(|installed| installed.requires.as_ref())
+        {
             None => {
                 offsets.push(flat.len() as i32);
                 lengths.push(-1);
@@ -514,7 +527,11 @@ fn snapshot_object<'local>(
         .collect();
     let value = new_long_array(env, &seq_values)?;
     put(env, &out, 14, value)?;
-    let seq_null: Vec<bool> = state.sequences.iter().map(|(_, value)| value.is_none()).collect();
+    let seq_null: Vec<bool> = state
+        .sequences
+        .iter()
+        .map(|(_, value)| value.is_none())
+        .collect();
     let value = new_boolean_array(env, &seq_null)?;
     put(env, &out, 15, value)?;
     let value = chars2_array(env, Some(&state.pending))?;
@@ -583,8 +600,6 @@ fn manifest_object<'local>(
     }
     Ok(out.into())
 }
-
-
 
 /// The sequence entry for `url` in a snapshot-built state: absent, present-null, or a value.
 fn sequence_entry(state: &HubState, url: &[u16]) -> Option<Option<i64>> {

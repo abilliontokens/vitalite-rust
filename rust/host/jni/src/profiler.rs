@@ -730,7 +730,10 @@ fn tree_json(node: &TreeNode) -> String {
             "children",
             JsonField::Raw(json_joined(&node.children, tree_json)),
         ),
-        ("seq", JsonField::Raw(strings_json(&sim_sequence(&node.sim)))),
+        (
+            "seq",
+            JsonField::Raw(strings_json(&sim_sequence(&node.sim))),
+        ),
     ])
 }
 
@@ -785,8 +788,14 @@ fn results_json(results: &Results) -> String {
             ("total", JsonField::Num(i64::from(node.total_samples))),
             ("callers", JsonField::Raw(pairs_json(&node.callers))),
             ("callees", JsonField::Raw(pairs_json(&node.callees))),
-            ("callersSeq", JsonField::Raw(strings_json(&sim_sequence(&node.callers_sim)))),
-            ("calleesSeq", JsonField::Raw(strings_json(&sim_sequence(&node.callees_sim)))),
+            (
+                "callersSeq",
+                JsonField::Raw(strings_json(&sim_sequence(&node.callers_sim))),
+            ),
+            (
+                "calleesSeq",
+                JsonField::Raw(strings_json(&sim_sequence(&node.callees_sim))),
+            ),
         ]
     });
     let allocations = match &results.allocations {
@@ -795,8 +804,14 @@ fn results_json(results: &Results) -> String {
             ("totalBytes", JsonField::Num(allocations.total_bytes)),
             ("byClass", JsonField::Raw(rows_json(&allocations.by_class))),
             ("bySite", JsonField::Raw(rows_json(&allocations.by_site))),
-            ("byClassSeq", JsonField::Raw(strings_json(&results.alloc_class_seq))),
-            ("bySiteSeq", JsonField::Raw(strings_json(&results.alloc_site_seq))),
+            (
+                "byClassSeq",
+                JsonField::Raw(strings_json(&results.alloc_class_seq)),
+            ),
+            (
+                "bySiteSeq",
+                JsonField::Raw(strings_json(&results.alloc_site_seq)),
+            ),
         ]),
     };
     let lock_waits = match &results.lock_waits {
@@ -848,7 +863,10 @@ fn results_json(results: &Results) -> String {
         ("allocations", JsonField::Raw(allocations)),
         ("lockWaits", JsonField::Raw(lock_waits)),
         ("statsSeq", JsonField::Raw(strings_json(&results.stats_seq))),
-        ("nativeSeq", JsonField::Raw(strings_json(&results.native_seq))),
+        (
+            "nativeSeq",
+            JsonField::Raw(strings_json(&results.native_seq)),
+        ),
         ("nodesSeq", JsonField::Raw(strings_json(&results.nodes_seq))),
     ])
 }
@@ -1113,7 +1131,13 @@ extern "system" fn native_render_lock_rows_json<'local>(
                 return Ok(std::ptr::null_mut());
             }
             let triples: Vec<(i64, i64, i64)> = (0..keys.len())
-                .map(|index| (totals[index * 3], totals[index * 3 + 1], totals[index * 3 + 2]))
+                .map(|index| {
+                    (
+                        totals[index * 3],
+                        totals[index * 3 + 1],
+                        totals[index * 3 + 2],
+                    )
+                })
                 .collect();
             let text = profiler_json_rs::port::render_lock_rows_json(
                 &keys,
