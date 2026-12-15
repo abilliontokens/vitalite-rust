@@ -4,7 +4,7 @@
 
 - Branch: `rust-port` on `vitalite-rust` (`https://github.com/abilliontokens/vitalite-rust`, off `main` at `8776ddc`; `origin` `Tonic-Box/VitaLite` returned HTTP 403 for `abilliontokens`)
 - VitaLauncher branch: `rust-exe-entry` on `fork` (`https://github.com/abilliontokens/VitaLauncher`, commit `95d696e95b`); it already extracts the four executables and launches `vitalite[.exe]` with `-J<jvm arg> -safeLaunch <args> --launcherCom <port>`, so it needs no change for Phase 1 — it receives `Done` from the Rust host (process model step 12).
-- Current phase: **Phase 5 (Accounts, identity, hub) and Phase 6 (Profiler) unit work complete** — all ten units gated, reviewed (port and ADR-023 wiring), wired or reverted per ADR-007 with idle-machine benches run. Checkpoint reports below; the Phase 5 live tests are the user's. Next: Phase 7 (bytecode spike).
+- Current phase: **Phases 1–7 unit work complete** — every unit gated, reviewed (port and, where JNI-wired, ADR-023 wiring), and wired or on the Java path per ADR-007 with idle-machine benches run. Checkpoint reports below. Phase 8 (cut-over) waits for the user's live tests and go-ahead.
 
 ## Phase 1 Summary
 
@@ -159,16 +159,49 @@ Deviations (full text in `rust/MAP.md`):
 - Local Windows smokes: `help` passes (run with every wiring and revert round); `check-jni-rules.py` OK (119 descriptors).
 - All-platform CI: https://github.com/abilliontokens/vitalite-rust/actions/runs/49506972134 (`workflow_dispatch` at `18ab3fc9`), green in full: `jar` (incl. `check-jni-rules`), all four `build` jobs (`cargo test --workspace`, release build, `help`, `badint`) on windows-x64, linux-x64, macos-x64 and macos-arm64, `smoke-linux` (`client`), and all four `smoke-all` jobs (`client` + `badport`). (An earlier dispatch, 49501432471 at `b5fab91f`, was cancelled by the branch concurrency group when later pushes landed; it contained no failure.)
 
+## Phase 7 Summary (helpers as bytecode)
+
+Spike: **GO** for plain-int helpers. `IntegralPilot/rustc_codegen_jvm` at `67e89c1` with `nightly-2026-10-23` passes all six plan criteria (class version 52; generated classes reference only the allowed runtime classes; a selective jar loads on Temurin 11; 100,000 inputs equal including `Integer.MIN_VALUE`/`MAX_VALUE`; Gradle can emit into `shadowJar`; the pin lives in `rust/bytecode/rust-toolchain.toml` only). **NO-GO for the atan2 callers**: `f64::atan2` differs from `Math.atan2` on 6,740 of 100,000 finite inputs, so `Heading.getOptimalHeading` and `Compass.bearing` stay Java. Three backend traps were designed around: no struct wrappers, no `wrapping_abs`/`wrapping_neg`, no `f64::sqrt`/`abs` method calls.
+
+Five helper groups were ported to JVM bytecode and gated. **None runs in production**: a direct real-call probe showed every route slower than the pre-wiring original, because a `MethodHandle` call costs about 3 ns — more than these helpers themselves. The reflection-driven `FacadeReplay bench` had read them all faster; by the project's own rule (Phase 1 process change 5) the real-call probe decides.
+
+| Unit | Crate | Gate | Real-call probe, original vs bytecode route | Review |
+|---|---|---|---|---|
+| `distance` | `rust/distance-rs` | 5341/5341 | euclidean 2.38 vs 4.07–4.91 ns; manhattan 1.94–2.04 vs 3.68–4.35 | 323 billion inputs, 0 mismatches |
+| `world-point-util` | `rust/world-point-util-rs` | 4263/4263 | `compress` 0.49 vs 3.13–4.30 ns | 206 billion inputs, 0 mismatches |
+| `compass` | `rust/compass-rs` | 2181/2181 | `bearingOf` 0.24 vs 3.10–3.92 ns | 8.7 billion inputs, 0 mismatches |
+| `varint` | `rust/varint-rs` | 1395/1395 | `varIntSize` 3.46 vs 6.08–6.83 ns | 421 billion inputs, 0 mismatches |
+| `text-util` | `rust/text-util-rs` | 1410/1410 | `decodeUtf8` 19–20 vs 149–200 ns | ~17.6 billion inputs, 0 mismatches |
+
+How the latent ports are kept honest:
+
+- **One source.** Each group's module file lives in its gate crate and is mounted by path into `rust/bytecode/src/lib.rs`; only `sqrtf64` differs by target (`core::intrinsics::sqrtf64` for the JVM target, `f64::sqrt` natively).
+- **The classes themselves are checked** by `rust/tools/bytecode-diff/BytecodeDiff.java` against the Java originals: 43,995,476,335 comparisons, 0 mismatches.
+- **Recordings are reproducible**: every generator writes exactly the recorded inputs to `rust/inputs/<unit>.jsonl`.
+- **The emission is opt-in** (`-Pvitalite.bytecode=true` or `VITALITE_BYTECODE=true`). Default builds and CI never look for `cargo-jvm`; an opt-in build skips loudly on any tool failure and fails on a non-zero class scan (`rust/tools/bytecode-refs.py`, strict to what ships, self-tested by `rust/tools/bytecode-refs-selftest.py`).
+- **The backend pin**, the build commands and the Windows cargo-jvm patch are recorded in `rust/bytecode/BACKEND.md` and `rust/bytecode/backend/`.
+
+Re-enabling any of these in production needs a direct `invokestatic` (Java compiled against the generated classes), not a `MethodHandle`; that is a possible follow-up, not done.
+
+## Checkpoint 7 verification
+
+- Host `cargo test --workspace`: 170 passed (18 `vitalite`, 152 `vitalite-jni`), 0 failed (bindings unchanged in this phase). The five gate crates build and test clean (they carry no unit tests; their proof is the gate and `BytecodeDiff`).
+- `check-jni-rules.py`: OK (119 descriptors). `bytecode-refs-selftest.py`: `SELFTEST PASS`.
+- Build, emission off (the default): compile ×3 + `shadowJar` succeed even with `CARGO_JVM_EXE` pointing at a nonexistent binary; the jar holds 0 `bytecode_spike` and 0 `org/rustlang` entries; `help` smoke passes.
+- Build, emission on: the in-build scan passes, the jar holds exactly the five `bytecode_spike/*.class` and the three `Intrinsics` classes, and `BytecodeDiff` passes against them.
+- All-platform CI: results appended below once the run at the final tip finishes.
+
 ## Open items for the user
 
 1. **ADR-008 known-diff proposal (trajectory)**: the 10,000-movement shadow run had one difference in 10,000 (a warped point's y is 52 in Java and 51 natively) because HotSpot's `Math.cos` is wrongly rounded for that argument and the port computes the correctly rounded value. It is not written to `known-diffs.jsonl`; approve or reject it.
 2. **Idle-bench noise**: several exports were near the 2% line (Phase 6 `hub.state` and `profiler-json` split across runs); the mixed ones got extra runs before their verdicts.
 3. **Phase 5 live tests (below)**: needed before Phase 8 may delete these originals.
 4. **Checkpoint 5/6 CI**: run 49506972134 at `18ab3fc9` is green on all four platforms (see the verification sections above).
+5. **Phase 7 helpers are latent**: five bytecode ports are gated and bit-exact but on the Java path. Say whether to leave them so, or to attempt the direct-call follow-up that would make them pay.
 
 ## Next Phase
 
-**Phase 7 — Helpers as bytecode**: the `rustc_codegen_jvm` spike (`Distance` int overloads) and the atan2 probe; port eligible helpers or record the ADR-006 fallback.
+**Phase 8 — Cut-over**: per-unit `cargo test` replays, seams moved to test source sets, deleting the Java originals of the ported units (a unit on the Java path by ADR-007 keeps its original, its switch and its gate), the startup cleanup, Gradle tests with natives in CI, the release dry run, and the final counts in `rust/DECISIONS.md`. It starts only after the user's live tests below and a go-ahead.
 
 ## What the user must test live (Checkpoint 1)
 
