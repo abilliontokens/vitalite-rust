@@ -63,6 +63,57 @@ public class CallTreeNode {
     }
 
     /**
+     * Puts an already-created child, for rebuilding a tree from the native
+     * analyzer's results: {@code put} appends in the emitted order, where
+     * {@code computeIfAbsent} would prepend and scramble the tie order the
+     * sorted views rely on
+     * @param child the child node
+     */
+    void putRebuiltChild(CallTreeNode child) {
+        children.put(child.methodKey, child);
+        child.parent = this;
+    }
+
+    /**
+     * Puts one rebuilt caller count, for rebuilding a node from the native
+     * analyzer's results: {@code put} appends in the emitted order
+     * @param callerKey the caller's method key
+     * @param count its call count
+     */
+    void putRebuiltCaller(String callerKey, int count) {
+        callers.put(callerKey, count);
+    }
+
+    /**
+     * Puts one rebuilt callee count, as {@link #putRebuiltCaller} does for callees
+     * @param calleeKey the callee's method key
+     * @param count its call count
+     */
+    void putRebuiltCallee(String calleeKey, int count) {
+        callees.put(calleeKey, count);
+    }
+
+    /**
+     * Computes one rebuilt caller count by {@code computeIfAbsent}, for rebuilds
+     * whose original map reached the smaller capacity: its insertion prepends
+     * within a bin and its growth lags {@code put} by one resize
+     * @param callerKey the caller's method key
+     * @param count its call count
+     */
+    void computeRebuiltCaller(String callerKey, int count) {
+        callers.computeIfAbsent(callerKey, ignored -> count);
+    }
+
+    /**
+     * Computes one rebuilt callee count, as {@link #computeRebuiltCaller} does for callees
+     * @param calleeKey the callee's method key
+     * @param count its call count
+     */
+    void computeRebuiltCallee(String calleeKey, int count) {
+        callees.computeIfAbsent(calleeKey, ignored -> count);
+    }
+
+    /**
      * Add a sample where this method was at top of stack
      */
     public void addSelfSample() {

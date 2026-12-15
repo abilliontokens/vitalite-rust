@@ -30,6 +30,8 @@ gc-pause-stats-rs = { path = "../../gc-pause-stats-rs", default-features = false
 frame-stats-rs = { path = "../../frame-stats-rs", default-features = false }
 heap-diff-rs = { path = "../../heap-diff-rs", default-features = false }
 dcmd-parsers-rs = { path = "../../dcmd-parsers-rs", default-features = false }
+stack-analyzer-rs = { path = "../../stack-analyzer-rs", default-features = false }
+profiler-json-rs = { path = "../../profiler-json-rs", default-features = false }
 hub-rs = { path = "../../hub-rs", default-features = false }
 serde_json = "1"
 jni = "0.22.4"

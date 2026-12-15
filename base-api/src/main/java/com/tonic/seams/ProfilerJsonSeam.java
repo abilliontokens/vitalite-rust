@@ -4,6 +4,9 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeProfiler;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -87,6 +90,12 @@ public final class ProfilerJsonSeam {
     public static String renderScenario(String scenarioJson) {
         JsonObject root = JsonParser.parseString(scenarioJson).getAsJsonObject();
         String kind = root.get("kind").getAsString();
+        if (NativeBridge.use("profiler-json")) {
+            String nativeJson = renderNative(root, kind);
+            if (nativeJson != null) {
+                return GSON.toJson(JsonParser.parseString(nativeJson));
+            }
+        }
         Map<String, Object> body;
         if ("methods".equals(kind) || "hotspots".equals(kind)) {
             body = methodsBody(root, kind.equals("hotspots"));
@@ -104,7 +113,7 @@ public final class ProfilerJsonSeam {
         return GSON.toJson(body);
     }
 
-    private static Map<String, Object> methodsBody(JsonObject root, boolean hotspots) {
+    private static Object[] methodsListed(JsonObject root, boolean hotspots) {
         Map<String, Object> stats = new HashMap<>();
         for (JsonElement element : root.getAsJsonArray("rows")) {
             JsonObject row = element.getAsJsonObject();
@@ -126,21 +135,31 @@ public final class ProfilerJsonSeam {
                 root.get("truncatedSamples").getAsInt(),
                 root.get("samplePeriodMs").getAsInt(),
                 0L, duration, null, null, null, new HashMap<>(), new HashMap<>(), root.get("nativeSamples").getAsInt(), null, null);
-        Map<String, Object> body = summary(results);
         List<?> listed;
         if (hotspots) {
             int top = root.get("top").getAsInt();
             listed = (List<?>) invokeOn(results, "getTopMethodsBySelfTime", top);
-            body.put("hotspots", invoke(METHODS, null, listed, results));
         } else {
             listed = (List<?>) invokeOn(results, "getAllMethodsBySelfTime");
+        }
+        return new Object[]{results, listed};
+    }
+
+    private static Map<String, Object> methodsBody(JsonObject root, boolean hotspots) {
+        Object[] parts = methodsListed(root, hotspots);
+        Object results = parts[0];
+        List<?> listed = (List<?>) parts[1];
+        Map<String, Object> body = summary(results);
+        if (hotspots) {
+            body.put("hotspots", invoke(METHODS, null, listed, results));
+        } else {
             body.put("methodCount", invokeOn(results, "getMethodCount"));
             body.put("methods", invoke(METHODS, null, listed, results));
         }
         return body;
     }
 
-    private static Map<String, Object> nativeBody(JsonObject root) {
+    private static Object[] nativeListed(JsonObject root) {
         Map<String, Object> stats = new HashMap<>();
         for (JsonElement element : root.getAsJsonArray("rows")) {
             JsonObject row = element.getAsJsonObject();
@@ -157,8 +176,16 @@ public final class ProfilerJsonSeam {
         Object results = newInstance(RESULTS, new HashMap<>(), 0, 0,
                 root.get("samplePeriodMs").getAsInt(), 0L, 0L, null, null, null, new HashMap<>(), stats, nativeSamples, null, null);
         int top = Math.max(0, root.get("top").getAsInt());
+        List<?> listed = limit((List<?>) invokeOn(results, "getNativeMethodsBySelfTime"), top);
+        return new Object[]{results, listed, nativeSamples};
+    }
+
+    private static Map<String, Object> nativeBody(JsonObject root) {
+        Object[] parts = nativeListed(root);
+        List<?> listed = (List<?>) parts[1];
+        int nativeSamples = (Integer) parts[2];
         List<Object> methods = new ArrayList<>();
-        for (Object method : limit((List<?>) invokeOn(results, "getNativeMethodsBySelfTime"), top)) {
+        for (Object method : listed) {
             long self = (Integer) invokeOn(method, "getSelfSamples");
             long total = (Integer) invokeOn(method, "getTotalSamples");
             Map<String, Object> row = new LinkedHashMap<>();
@@ -205,6 +232,23 @@ public final class ProfilerJsonSeam {
         }
         int top = Math.max(0, root.get("top").getAsInt());
         String thread = root.get("thread").getAsString();
+        if (NativeBridge.use("profiler-json")) {
+            String[] keys = new String[waits.size()];
+            long[] totals = new long[keys.length * 3];
+            int index = 0;
+            for (Map.Entry<String, long[]> entry : waits.entrySet()) {
+                keys[index] = entry.getKey();
+                totals[index * 3] = entry.getValue()[0];
+                totals[index * 3 + 1] = entry.getValue()[1];
+                totals[index * 3 + 2] = entry.getValue()[2];
+                index++;
+            }
+            Map<String, Object> nativeBody = new LinkedHashMap<>();
+            nativeBody.put("hasResults", true);
+            nativeBody.put("note", "Waits of 1 ms or more to park or enter a monitor; idle pool threads park too, so filter with ?thread=");
+            nativeBody.put("waits", nativeRows(NativeProfiler.renderLockRowsJson(keys, totals, top, thread)));
+            return nativeBody;
+        }
         List<Object> rows = new ArrayList<>();
         for (Object entry : (List<?>) invoke(ALLOCATIONS_SORTED, null, waits)) {
             if (rows.size() == top) {
@@ -252,7 +296,7 @@ public final class ProfilerJsonSeam {
         return body;
     }
 
-    private static Map<String, Object> methodBody(JsonObject root) {
+    private static Object methodNode(JsonObject root) {
         Object node = newInstance(CALL_TREE_NODE,
                 root.get("key").getAsString(),
                 root.get("className").getAsString(),
@@ -276,6 +320,11 @@ public final class ProfilerJsonSeam {
                 invoke(ADD_CALLEE, node, pair.get(0).getAsString());
             }
         }
+        return node;
+    }
+
+    private static Map<String, Object> methodBody(JsonObject root) {
+        Object node = methodNode(root);
         int totalSamples = root.get("totalSamples").getAsInt();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("found", true);
@@ -301,6 +350,133 @@ public final class ProfilerJsonSeam {
             out.add(row);
         }
         return out;
+    }
+
+    private static String renderNative(JsonObject root, String kind) {
+        if ("allocations".equals(kind) || "locks".equals(kind)) {
+            return null;
+        }
+        if ("methods".equals(kind) || "hotspots".equals(kind)) {
+            boolean hotspots = "hotspots".equals(kind);
+            Object[] parts = methodsListed(root, hotspots);
+            Object results = parts[0];
+            List<?> listed = (List<?>) parts[1];
+            String[] keys = new String[listed.size()];
+            String[] classes = new String[listed.size()];
+            String[] names = new String[listed.size()];
+            long[] selfs = new long[listed.size()];
+            long[] totals = new long[listed.size()];
+            for (int index = 0; index < listed.size(); index++) {
+                Object method = listed.get(index);
+                keys[index] = (String) field(method, "methodKey");
+                classes[index] = (String) field(method, "className");
+                names[index] = (String) field(method, "methodName");
+                selfs[index] = (Integer) invokeOn(method, "getSelfSamples");
+                totals[index] = (Integer) invokeOn(method, "getTotalSamples");
+            }
+            return NativeProfiler.renderMethodsJson(keys, classes, names, selfs, totals,
+                    ((Number) field(results, "totalSamples")).longValue(), ((Number) field(results, "samplePeriodMs")).longValue(), false,
+                    ((Number) field(results, "recordingDurationMs")).longValue(), ((Number) field(results, "truncatedSamples")).intValue(),
+                    ((Number) field(results, "nativeSamples")).intValue(), hotspots ? -1 : (Integer) invokeOn(results, "getMethodCount"),
+                    hotspots ? "hotspots" : "methods");
+        }
+        if ("native".equals(kind)) {
+            Object[] parts = nativeListed(root);
+            Object results = parts[0];
+            List<?> listed = (List<?>) parts[1];
+            String[] keys = new String[listed.size()];
+            long[] selfs = new long[listed.size()];
+            long[] totals = new long[listed.size()];
+            for (int index = 0; index < listed.size(); index++) {
+                Object method = listed.get(index);
+                keys[index] = (String) field(method, "methodKey");
+                selfs[index] = (Integer) invokeOn(method, "getSelfSamples");
+                totals[index] = (Integer) invokeOn(method, "getTotalSamples");
+            }
+            return NativeProfiler.renderMethodsJson(keys, new String[0], new String[0], selfs, totals,
+                    ((Number) field(results, "totalSamples")).longValue(), ((Number) field(results, "samplePeriodMs")).longValue(), true,
+                    ((Number) field(results, "recordingDurationMs")).longValue(), ((Number) field(results, "truncatedSamples")).intValue(),
+                    (Integer) parts[2], -1, "methods");
+        }
+        if ("exact".equals(kind)) {
+            JsonArray rows = root.getAsJsonArray("rows");
+            String[] labels = new String[rows.size()];
+            long[] calls = new long[rows.size()];
+            double[] totalMs = new double[rows.size()];
+            double[] avgMs = new double[rows.size()];
+            double[] minMs = new double[rows.size()];
+            double[] maxMs = new double[rows.size()];
+            for (int index = 0; index < rows.size(); index++) {
+                JsonObject row = rows.get(index).getAsJsonObject();
+                labels[index] = row.get("label").getAsString();
+                calls[index] = row.get("calls").getAsLong();
+                totalMs[index] = row.get("totalMs").getAsDouble();
+                avgMs[index] = row.get("avgMs").getAsDouble();
+                minMs[index] = row.get("minMs").getAsDouble();
+                maxMs[index] = row.get("maxMs").getAsDouble();
+            }
+            return NativeProfiler.renderExactJson(labels, calls, totalMs, avgMs, minMs, maxMs, root.get("timestamp").getAsLong(), root.get("enabled").getAsBoolean());
+        }
+        Object node = methodNode(root);
+        List<?> callers = (List<?>) invokeOn(node, "getCallersSorted");
+        List<?> callees = (List<?>) invokeOn(node, "getCalleesSorted");
+        String[] callerKeys = new String[callers.size()];
+        int[] callerCounts = new int[callers.size()];
+        for (int index = 0; index < callers.size(); index++) {
+            Map.Entry<?, ?> entry = (Map.Entry<?, ?>) callers.get(index);
+            callerKeys[index] = (String) entry.getKey();
+            callerCounts[index] = (Integer) entry.getValue();
+        }
+        String[] calleeKeys = new String[callees.size()];
+        int[] calleeCounts = new int[callees.size()];
+        for (int index = 0; index < callees.size(); index++) {
+            Map.Entry<?, ?> entry = (Map.Entry<?, ?>) callees.get(index);
+            calleeKeys[index] = (String) entry.getKey();
+            calleeCounts[index] = (Integer) entry.getValue();
+        }
+        return NativeProfiler.renderMethodJson((String) invokeOn(node, "getMethodKey"), (String) invokeOn(node, "getClassName"),
+                (String) invokeOn(node, "getMethodName"), (Integer) invokeOn(node, "getSelfSamples"), (Integer) invokeOn(node, "getTotalSamples"),
+                root.get("totalSamples").getAsInt(), callerKeys, callerCounts, calleeKeys, calleeCounts);
+    }
+
+    private static List<Object> nativeRows(String json) {
+        List<Object> rows = new ArrayList<>();
+        for (JsonElement element : JsonParser.parseString(json).getAsJsonArray()) {
+            rows.add(nativeValue(element));
+        }
+        return rows;
+    }
+
+    private static Object nativeValue(JsonElement element) {
+        if (element.isJsonNull()) {
+            return null;
+        }
+        if (element.isJsonPrimitive()) {
+            JsonPrimitive primitive = element.getAsJsonPrimitive();
+            if (primitive.isString()) {
+                return primitive.getAsString();
+            }
+            if (primitive.isBoolean()) {
+                return primitive.getAsBoolean();
+            }
+            String number = primitive.getAsNumber().toString();
+            if (number.contains(".") || number.contains("e") || number.contains("E")) {
+                return primitive.getAsDouble();
+            }
+            return primitive.getAsLong();
+        }
+        if (element.isJsonArray()) {
+            List<Object> values = new ArrayList<>();
+            for (JsonElement child : element.getAsJsonArray()) {
+                values.add(nativeValue(child));
+            }
+            return values;
+        }
+        Map<String, Object> values = new LinkedHashMap<>();
+        for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) {
+            values.put(entry.getKey(), nativeValue(entry.getValue()));
+        }
+        return values;
     }
 
     @SuppressWarnings("unchecked")

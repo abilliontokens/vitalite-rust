@@ -1757,6 +1757,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "profiler-json-rs"
+version = "0.1.0"
+dependencies = [
+ "jni 0.21.1",
+ "mimalloc",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "profiles-store-rs"
 version = "0.1.0"
 dependencies = [
@@ -2446,6 +2456,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
+name = "stack-analyzer-rs"
+version = "0.1.0"
+dependencies = [
+ "jni 0.21.1",
+ "mimalloc",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "subtle"
 version = "2.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2817,6 +2837,7 @@ dependencies = [
  "object-map-rs",
  "packet-map-rs",
  "pathfinder-rs",
+ "profiler-json-rs",
  "profiles-store-rs",
  "rapids-rs",
  "scene-reach-rs",
@@ -2826,6 +2847,7 @@ dependencies = [
  "serde_json",
  "shared-map-file-rs",
  "slab",
+ "stack-analyzer-rs",
  "totp-rs",
  "trajectory-rs",
  "zip",

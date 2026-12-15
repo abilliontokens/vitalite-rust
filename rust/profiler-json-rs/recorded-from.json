@@ -1,9 +1,9 @@
 {
   "unit": "base-api/src/main/java/com/tonic/seams/ProfilerJsonSeam.java",
   "files": 1,
-  "fingerprint": "1ed579df3aa27843",
+  "fingerprint": "f8e20024767b8c00",
   "file_sha256": {
-    "base-api/src/main/java/com/tonic/seams/ProfilerJsonSeam.java": "99e26e9b59e7a6876a6674091ca92477d036ddd4ac61ba5d6d27b8eb126cc24a"
+    "base-api/src/main/java/com/tonic/seams/ProfilerJsonSeam.java": "7fac56c221e50abe7ee82fea5c6e7e105cd34d24b2f16b7f591044b2a87fdddd"
   },
   "closure": 2,
   "loosened": {

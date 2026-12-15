@@ -1,9 +1,9 @@
 {
   "unit": "base-api/src/main/java/com/tonic/seams/StackAnalyzerSeam.java",
   "files": 1,
-  "fingerprint": "adcb8b0fe5d4e420",
+  "fingerprint": "9720aa2edf581a5b",
   "file_sha256": {
-    "base-api/src/main/java/com/tonic/seams/StackAnalyzerSeam.java": "902e028535bab6d6e1c70718bb80bc6db79ed01a6af62f400148ed44f68cd0aa"
+    "base-api/src/main/java/com/tonic/seams/StackAnalyzerSeam.java": "257819f2078d9b019ec66048ef10255983740fc50a27d1e1e1cc8ee8cb710b00"
   },
   "closure": 2,
   "loosened": {
