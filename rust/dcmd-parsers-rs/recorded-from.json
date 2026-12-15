@@ -1,0 +1,47 @@
+{
+  "unit": "base-api/src/main/java/com/tonic/seams/DcmdParsersSeam.java",
+  "files": 1,
+  "fingerprint": "5a72ac47565d413f",
+  "file_sha256": {
+    "base-api/src/main/java/com/tonic/seams/DcmdParsersSeam.java": "9edd81d25112ed905c8f5088dbb8f05548ab774a8c671f9d49987f413a1a9c81"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null
+  },
+  "locale": {
+    "LC_ALL": "C.UTF-8",
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "C.UTF-8"
+  },
+  "cases": 68,
+  "cases_hash": "fde83b47754e73f5",
+  "generated": 68,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "java",
+    "version": "openjdk version \"11.0.32.1\" 2026-08-18"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/dcmd-parsers-rs",
+      "--messages",
+      "--count",
+      "0",
+      "--inputs",
+      "rust/inputs/dcmd-parsers.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

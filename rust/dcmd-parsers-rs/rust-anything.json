@@ -1,0 +1,77 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "base-api/src/main/java/com/tonic/seams/DcmdParsersSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "dcmd-parsers-rs",
+  "exports": [
+    {
+      "name": "codeList",
+      "file": "base-api/src/main/java/com/tonic/seams/DcmdParsersSeam.java",
+      "line": 35,
+      "params": [
+        {
+          "name": "output",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.DcmdParsersSeam.codeList(String output)"
+    },
+    {
+      "name": "codeCache",
+      "file": "base-api/src/main/java/com/tonic/seams/DcmdParsersSeam.java",
+      "line": 53,
+      "params": [
+        {
+          "name": "output",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.DcmdParsersSeam.codeCache(String output)"
+    },
+    {
+      "name": "vmFlags",
+      "file": "base-api/src/main/java/com/tonic/seams/DcmdParsersSeam.java",
+      "line": 76,
+      "params": [
+        {
+          "name": "output",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "native_type": "String"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "String",
+      "prototype": "com.tonic.seams.DcmdParsersSeam.vmFlags(String output)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
