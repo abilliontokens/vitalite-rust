@@ -1,5 +1,7 @@
 package com.tonic.services.profiler.heap;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeProfiler;
 import com.tonic.services.profiler.DiagnosticCommands;
 
 import java.util.ArrayList;
@@ -76,6 +78,19 @@ public final class HeapSnapshot {
      * @return the snapshot, with totals summed from the rows when the output has no total line
      */
     public static HeapSnapshot parse(String output, long time) {
+        if (NativeBridge.use("heap-diff")) {
+            Object[] parsed = NativeProfiler.heapParse(output, time);
+            String[] names = (String[]) parsed[0];
+            String[] modules = (String[]) parsed[1];
+            long[] instances = (long[]) parsed[2];
+            long[] bytes = (long[]) parsed[3];
+            long[] totals = (long[]) parsed[4];
+            List<ClassCount> classes = new ArrayList<>(names.length);
+            for (int index = 0; index < names.length; index++) {
+                classes.add(new ClassCount(names[index], modules[index], instances[index], bytes[index]));
+            }
+            return new HeapSnapshot(time, classes, totals[0], totals[1]);
+        }
         List<ClassCount> classes = new ArrayList<>();
         long instances = 0;
         long bytes = 0;
@@ -105,6 +120,9 @@ public final class HeapSnapshot {
      * @return the readable name, such as java.lang.String, byte[] or java.lang.Object[][]
      */
     public static String readable(String name) {
+        if (NativeBridge.use("heap-diff")) {
+            return NativeProfiler.readableClassName(name);
+        }
         int dimensions = 0;
         while (dimensions < name.length() && name.charAt(dimensions) == '[') {
             dimensions++;

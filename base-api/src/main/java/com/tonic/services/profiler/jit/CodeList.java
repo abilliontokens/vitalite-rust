@@ -1,5 +1,7 @@
 package com.tonic.services.profiler.jit;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeProfiler;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -77,6 +79,20 @@ public final class CodeList {
      * @return the compiled methods in output order
      */
     public static List<Method> parse(String output) {
+        if (NativeBridge.use("dcmd-parsers")) {
+            Object[] parsed = NativeProfiler.parseCodeList(output);
+            int[] compileIds = (int[]) parsed[0];
+            int[] tiers = (int[]) parsed[1];
+            int[] states = (int[]) parsed[2];
+            String[] names = (String[]) parsed[3];
+            String[] signatures = (String[]) parsed[4];
+            long[] codeSizes = (long[]) parsed[5];
+            List<Method> methods = new ArrayList<>(compileIds.length);
+            for (int index = 0; index < compileIds.length; index++) {
+                methods.add(new Method(compileIds[index], tiers[index], states[index], names[index], signatures[index], codeSizes[index]));
+            }
+            return methods;
+        }
         List<Method> methods = new ArrayList<>();
         for (String line : output.split("\\R")) {
             Matcher matcher = LINE.matcher(line);

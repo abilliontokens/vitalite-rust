@@ -1,5 +1,7 @@
 package com.tonic.services.profiler.frames;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeProfiler;
 import java.util.Arrays;
 
 /**
@@ -23,6 +25,10 @@ public final class FrameStats
      */
     public static double[] frameTimes(long[] window, long now)
     {
+        if (NativeBridge.use("frame-stats"))
+        {
+            return NativeProfiler.frameTimes(window, now);
+        }
         double lastSecondFps = lastSecond(window, now);
         if (window.length < 2)
         {

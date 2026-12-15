@@ -1,5 +1,7 @@
 package com.tonic.services.profiler.jvm;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeProfiler;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -55,6 +57,19 @@ public final class VmFlags {
      * @return the flags in output order
      */
     public static List<Flag> parse(String output) {
+        if (NativeBridge.use("dcmd-parsers")) {
+            Object[] parsed = NativeProfiler.parseVmFlags(output);
+            String[] types = (String[]) parsed[0];
+            String[] names = (String[]) parsed[1];
+            String[] values = (String[]) parsed[2];
+            String[] kinds = (String[]) parsed[3];
+            String[] origins = (String[]) parsed[4];
+            List<Flag> flags = new ArrayList<>(types.length);
+            for (int index = 0; index < types.length; index++) {
+                flags.add(new Flag(types[index], names[index], values[index], kinds[index], origins[index]));
+            }
+            return flags;
+        }
         List<Flag> flags = new ArrayList<>();
         for (String line : output.split("\\R")) {
             Matcher matcher = LINE.matcher(line);
