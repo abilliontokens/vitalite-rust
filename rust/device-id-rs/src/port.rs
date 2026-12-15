@@ -74,16 +74,25 @@ pub fn probe(os_type: i64, fake_stdout: Option<String>) -> Result<String, String
     }
     let mut device_id = units_of(UNKNOWN_DEVICE_ID);
     if let Some(output) = fake_stdout {
-        // a parser that throws is swallowed, as the original's catch does: the id stays unknown
+        // The parsers throw as the originals do (a substring past either end): vanillaWith
+        // lets it escape, it does not swallow it.
         let document = match os_type {
             1 => parse_windows(output),
             2 => parse_mac(output),
             _ => parse_linux(output),
         };
-        if let Ok(document) = document
-            && let Ok(value) = parsed(document)
-        {
-            device_id = units_of(&value);
+        // parse_* answer Ok(document) always; the document carries value-or-error.
+        let document = document?;
+        match parsed(document) {
+            Ok(value) => device_id = units_of(&value),
+            Err((class, message)) => {
+                // The seam never reaches vanillaWith for a Windows output its parser
+                // would reject (it answers the unknown id, the fallback's result);
+                // a macOS parse error escapes vanillaWith as the original throws.
+                if os_type != 1 {
+                    return Ok(error_json(&class, message.as_deref()));
+                }
+            }
         }
     }
     if os_type == 1 && (device_id.is_empty() || device_id == units_of(UNKNOWN_DEVICE_ID)) {
@@ -316,9 +325,15 @@ mod tests {
             probe(1, None).unwrap(),
             format!(r#"{{"value":"{UNKNOWN_DEVICE_ID}","error":null}}"#)
         );
-        // a parse that throws is swallowed, as the original's catch does: the id stays unknown
+        // A parse that throws escapes vanillaWith, as the original's substring does.
         assert_eq!(
             probe(2, Some("no marker".to_string())).unwrap(),
+            r#"{"value":null,"error":{"class":"java.lang.StringIndexOutOfBoundsException","message":"begin -1, end 35, length 9"}}"#
+        );
+        // A Windows output with no line break never reaches vanillaWith in the seam: it
+        // answers the unknown id (the fallback's result) instead of the parse error.
+        assert_eq!(
+            probe(1, Some("no newline".to_string())).unwrap(),
             format!(r#"{{"value":"{UNKNOWN_DEVICE_ID}","error":null}}"#)
         );
     }

@@ -1,7 +1,5 @@
 package com.tonic.model;
 
-import com.tonic.nativebridge.NativeBridge;
-import com.tonic.nativebridge.NativeIdentity;
 import com.tonic.services.ConfigManager;
 
 import java.io.*;
@@ -24,10 +22,6 @@ public class DeviceID
 
     public static String vanillaGetDeviceID(int osType)
     {
-        if (NativeBridge.use("device-id"))
-        {
-            return NativeIdentity.vanillaGetDeviceID(osType);
-        }
         return vanillaWith(osType, DeviceID::exec);
     }
 
@@ -54,12 +48,15 @@ public class DeviceID
                 return "Unknown";
         }
 
-        try {
-            String output = run.apply(command.trim().split(" "));
-            if (output != null) {
-                deviceId = parse(osType, output);
+        String output = run.apply(command.trim().split(" "));
+        if (output != null) {
+            if (osType == 1) {
+                deviceId = parseWindows(output);
+            } else if (osType == 2) {
+                deviceId = parseMac(output);
+            } else {
+                deviceId = parseLinux(output);
             }
-        } catch (Exception ignored) {
         }
 
         if (osType == 1 && (deviceId.isEmpty() || deviceId.equals(UNKNOWN_DEVICE_ID))) {
@@ -107,24 +104,6 @@ public class DeviceID
             return machineId.toString();
         }
         return UNKNOWN_DEVICE_ID;
-    }
-
-    /**
-     * The parse of an OS's output, which the native port of the unit can answer instead: the same three parsers, one
-     * crossing. It is not public, so {@code DeviceID}'s surface is unchanged.
-     */
-    private static String parse(int osType, String output)
-    {
-        if (NativeBridge.use("device-id"))
-        {
-            return NativeIdentity.parse(osType, output);
-        }
-        if (osType == 1) {
-            return parseWindows(output);
-        } else if (osType == 2) {
-            return parseMac(output);
-        }
-        return parseLinux(output);
     }
 
     /**
