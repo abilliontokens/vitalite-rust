@@ -59,12 +59,24 @@ public final class StackAnalyzerSeam {
         String mode = root.get("filterMode").getAsString();
         String filter = root.get("filter").getAsString();
         Predicate<String> include;
-        if ("PACKAGE".equals(mode)) {
-            include = cls -> filter.isEmpty() || cls.startsWith(filter);
-        } else if ("CLASS".equals(mode)) {
-            include = cls -> filter.isEmpty() || cls.equals(filter);
-        } else {
-            include = cls -> true;
+        try {
+            Class<?> recorderClass = Class.forName("com.tonic.services.profiler.recording.JFRMethodRecorder");
+            Class<?> modeClass = Class.forName("com.tonic.services.profiler.recording.JFRMethodRecorder$FilterMode");
+            Object recorder = recorderClass.getConstructor().newInstance();
+            recorderClass.getMethod("setFilterMode", modeClass).invoke(recorder, modeClass.getField(mode).get(null));
+            recorderClass.getMethod("setPackageFilter", String.class).invoke(recorder, filter);
+            recorderClass.getMethod("setClassFilter", String.class).invoke(recorder, filter);
+            Method matchesFilter = recorderClass.getDeclaredMethod("matchesFilter", String.class);
+            matchesFilter.setAccessible(true);
+            include = cls -> {
+                try {
+                    return (Boolean) matchesFilter.invoke(recorder, cls);
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            };
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
         List<Object> pool = new ArrayList<>();
         for (JsonElement element : root.getAsJsonArray("framesPool")) {
@@ -122,12 +134,6 @@ public final class StackAnalyzerSeam {
             entry.put("total", intGetter(method, "getTotalSamples"));
             out.add(entry);
         }
-        out.sort((a, b) -> {
-            Map<?, ?> ma = (Map<?, ?>) a;
-            Map<?, ?> mb = (Map<?, ?>) b;
-            int bySelf = Integer.compare((Integer) mb.get("self"), (Integer) ma.get("self"));
-            return bySelf != 0 ? bySelf : ((String) ma.get("key")).compareTo((String) mb.get("key"));
-        });
         return out;
     }
 
@@ -152,10 +158,8 @@ public final class StackAnalyzerSeam {
         out.put("package", invokeOn(node, "getPackageName"));
         out.put("total", intGetter(node, "getTotalSamples"));
         out.put("self", intGetter(node, "getSelfSamples"));
-        List<Object> childNodes = new ArrayList<>((List<?>) invokeOn(node, "getChildren"));
-        childNodes.sort((a, b) -> ((String) invokeOn(a, "getMethodKey")).compareTo((String) invokeOn(b, "getMethodKey")));
         List<Object> children = new ArrayList<>();
-        for (Object child : childNodes) {
+        for (Object child : (List<?>) invokeOn(node, "getChildren")) {
             children.add(callTreeNode(child));
         }
         out.put("children", children);
@@ -163,10 +167,8 @@ public final class StackAnalyzerSeam {
     }
 
     private static List<Object> methodNodes(Object nodes) {
-        List<Object> nodeList = new ArrayList<>(((Map<?, ?>) nodes).values());
-        nodeList.sort((a, b) -> ((String) invokeOn(a, "getMethodKey")).compareTo((String) invokeOn(b, "getMethodKey")));
         List<Object> out = new ArrayList<>();
-        for (Object node : nodeList) {
+        for (Object node : ((Map<?, ?>) nodes).values()) {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("key", invokeOn(node, "getMethodKey"));
             entry.put("className", invokeOn(node, "getClassName"));
@@ -190,12 +192,6 @@ public final class StackAnalyzerSeam {
             row.add(pair.getValue());
             out.add(row);
         }
-        out.sort((a, b) -> {
-            List<?> ra = (List<?>) a;
-            List<?> rb = (List<?>) b;
-            int byCount = Integer.compare((Integer) rb.get(1), (Integer) ra.get(1));
-            return byCount != 0 ? byCount : ((String) ra.get(0)).compareTo((String) rb.get(0));
-        });
         return out;
     }
 
@@ -226,12 +222,6 @@ public final class StackAnalyzerSeam {
             row.add(total[2]);
             waits.add(row);
         }
-        waits.sort((a, b) -> {
-            List<?> ra = (List<?>) a;
-            List<?> rb = (List<?>) b;
-            int byTotal = Long.compare((Long) rb.get(1), (Long) ra.get(1));
-            return byTotal != 0 ? byTotal : ((String) ra.get(0)).compareTo((String) rb.get(0));
-        });
         out.put("waits", waits);
         return out;
     }
@@ -247,12 +237,6 @@ public final class StackAnalyzerSeam {
             row.add(total[1]);
             out.add(row);
         }
-        out.sort((a, b) -> {
-            List<?> ra = (List<?>) a;
-            List<?> rb = (List<?>) b;
-            int byBytes = Long.compare((Long) rb.get(1), (Long) ra.get(1));
-            return byBytes != 0 ? byBytes : ((String) ra.get(0)).compareTo((String) rb.get(0));
-        });
         return out;
     }
 

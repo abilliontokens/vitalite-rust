@@ -242,6 +242,21 @@ def hand_cases() -> list[dict]:
     cases.append(scenario(pool_tie, [cpu(0), cpu(1), cpu(2), cpu(0), cpu(1), cpu(2)]))
     # Negative lock nanos: max stays at the initial 0.
     cases.append(scenario(pool, [lockwait("t", "l.L", -50, 0), lockwait("t", "l.L", -10, 0)]))
+    # Gson numeric widths: the recorder setters trim the filter; getAsInt wraps a
+    # JSON number into int range; getAsLong accepts numeric strings and truncates floats.
+    cases.append(scenario(pool_top, [cpu(0, 1, 2)], mode="PACKAGE", filt="  com.keep  "))
+    wrapped = scenario(pool, [cpu(0, 1)], period=3_000_000_000)
+    cases.append(wrapped)
+    odd_nums = scenario(pool, [alloc("n.N", "12345", 0), alloc("n.N", 1.5, 1),
+                               lockwait("t", "l.L", "678", 0)])
+    odd_nums["startMs"] = 1.5
+    odd_nums["endMs"] = 2.9
+    cases.append(odd_nums)
+    cases.append(scenario(pool, [alloc("n.N", "9999999999999999999", 0)]))
+    tied = scenario(pool, [cpu(0), cpu(1), cpu(2), cpu(0), cpu(1), cpu(2),
+                           alloc("t.A", 100, 0), alloc("t.B", 100, 1), alloc("t.C", 100, 2),
+                           lockwait("t1", "l.L", 50, 0), lockwait("t2", "l.L", 50, 1)])
+    cases.append(tied)
     return cases
 
 
@@ -252,7 +267,10 @@ def mid_cases() -> list[dict]:
     wrap_filter = scenario(pool, [cpu(3, 0, 1)] * 150 + [alloc("big.C", LONG_MAX, 3, 0)] * 100
                            + [lockwait("t", "l.L", LONG_MAX, 0, 1)] * 120,
                            mode="PACKAGE", filt="com.mid")
-    return [dup_pairs, deep, wrap_filter]
+    alloc_heavy_events = ([alloc(f"alloc.C{i % 500}", 1000 + (i % 7), 0) for i in range(3000)]
+                          + [lockwait(f"th{i % 50}", f"lk{i % 10}", 100 + (i % 5), 0) for i in range(3000)])
+    alloc_heavy = scenario(pool, alloc_heavy_events)
+    return [dup_pairs, deep, wrap_filter, alloc_heavy]
 
 
 def large_case() -> dict:

@@ -1,9 +1,9 @@
 {
   "unit": "base-api/src/main/java/com/tonic/seams/StackAnalyzerSeam.java",
   "files": 1,
-  "fingerprint": "794a9f08407886b3",
+  "fingerprint": "adcb8b0fe5d4e420",
   "file_sha256": {
-    "base-api/src/main/java/com/tonic/seams/StackAnalyzerSeam.java": "9d785a77ba3e5b0fb3abb25bd329d7351166d46e228390c1ec1f61be5704e09c"
+    "base-api/src/main/java/com/tonic/seams/StackAnalyzerSeam.java": "902e028535bab6d6e1c70718bb80bc6db79ed01a6af62f400148ed44f68cd0aa"
   },
   "closure": 2,
   "loosened": {
@@ -21,9 +21,9 @@
     "LC_MESSAGES": null,
     "LANG": "C.UTF-8"
   },
-  "cases": 25,
-  "cases_hash": "0d1a8ea8cc77a409",
-  "generated": 25,
+  "cases": 31,
+  "cases_hash": "a46f2e49ad483c3f",
+  "generated": 31,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
