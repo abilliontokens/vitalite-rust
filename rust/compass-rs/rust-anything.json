@@ -1,0 +1,84 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "api/src/main/java/com/tonic/seams/CompassSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "compass-rs",
+  "exports": [
+    {
+      "name": "of",
+      "file": "api/src/main/java/com/tonic/seams/CompassSeam.java",
+      "line": 17,
+      "params": [
+        {
+          "name": "bearing",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.CompassSeam.of(int bearing)"
+    },
+    {
+      "name": "bearingOf",
+      "file": "api/src/main/java/com/tonic/seams/CompassSeam.java",
+      "line": 21,
+      "params": [
+        {
+          "name": "heading",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.CompassSeam.bearingOf(int heading)"
+    },
+    {
+      "name": "shortestArc",
+      "file": "api/src/main/java/com/tonic/seams/CompassSeam.java",
+      "line": 25,
+      "params": [
+        {
+          "name": "from",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        },
+        {
+          "name": "to",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "int"
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "int",
+      "prototype": "com.tonic.seams.CompassSeam.shortestArc(int from, int to)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
