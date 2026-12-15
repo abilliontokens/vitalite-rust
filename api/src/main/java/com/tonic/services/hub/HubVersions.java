@@ -1,5 +1,7 @@
 package com.tonic.services.hub;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeHub;
 import com.tonic.Static;
 
 import java.io.IOException;
@@ -23,6 +25,9 @@ public final class HubVersions {
      * @return negative, zero or positive as the first is older than, the same as or newer than the second
      */
     public static int compare(String first, String second) {
+        if (NativeBridge.use("hub")) {
+            return NativeHub.compareVersions(chars(first), chars(second));
+        }
         String[] a = parts(first);
         String[] b = parts(second);
         for (int index = 0; index < Math.max(a.length, b.length); index++) {
@@ -49,6 +54,9 @@ public final class HubVersions {
      * @return whether {@code version} is at least {@code minimum}
      */
     public static boolean runsOn(String minimum, String version) {
+        if (NativeBridge.use("hub")) {
+            return NativeHub.runsOnVersion(chars(minimum), chars(version));
+        }
         return minimum == null || minimum.isEmpty() || version == null || compare(version, minimum) >= 0;
     }
 
@@ -72,5 +80,8 @@ public final class HubVersions {
     private static long number(String part) {
         String digits = part.replaceAll("\\D.*$", "");
         return digits.isEmpty() ? 0 : Long.parseLong(digits);
+    }
+    private static char[] chars(String text) {
+        return text == null ? null : text.toCharArray();
     }
 }

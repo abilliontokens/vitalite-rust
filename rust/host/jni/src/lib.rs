@@ -1,5 +1,6 @@
 mod cache_client;
 mod collision_map;
+mod hub;
 mod identity;
 mod jagex;
 mod mouse_packet;
@@ -64,6 +65,7 @@ pub fn register_all(env: &mut jni::Env<'_>) -> Result<(), RegistrationError> {
     collision_map::register(env)?;
     pathfinder::register(env)?;
     object_map::register(env)?;
+    hub::register(env)?;
     sea_map::register(env)?;
     sea_graph::register(env)?;
     rapids::register(env)?;

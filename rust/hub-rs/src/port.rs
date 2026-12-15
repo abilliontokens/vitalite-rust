@@ -23,7 +23,7 @@ use std::time::Duration;
 // ---------------------------------------------------------------- Java-string helpers
 
 /// A Java `String` as UTF-16 code units (lone surrogates preserved).
-type JStr = Vec<u16>;
+pub type JStr = Vec<u16>;
 
 fn ju(s: &str) -> JStr {
     s.encode_utf16().collect()
@@ -3095,7 +3095,7 @@ pub fn download_to_file(url: &str, file: &Path) -> Result<(), JavaError> {
     download_to_file_secs(url, file, 60)
 }
 
-fn download_to_file_secs(url: &str, file: &Path, timeout_secs: i64) -> Result<(), JavaError> {
+pub fn download_to_file_secs(url: &str, file: &Path, timeout_secs: i64) -> Result<(), JavaError> {
     let absolute = if file.is_absolute() {
         file.to_path_buf()
     } else {
@@ -4349,28 +4349,28 @@ const OFFICIAL_PUBLIC_KEY: &str = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEO+tpWhwrH
 
 #[derive(Clone, Debug, Default)]
 pub struct Manifest {
-    name: Option<JStr>,
-    sequence: i64,
-    plugins: Option<Vec<Option<Plugin>>>,
+    pub name: Option<JStr>,
+    pub sequence: i64,
+    pub plugins: Option<Vec<Option<Plugin>>>,
 }
 
 #[derive(Clone, Debug)]
 pub struct Plugin {
-    id: Option<JStr>,
-    name: Option<JStr>,
-    author: Option<JStr>,
-    description: Option<JStr>,
-    tags: Option<Vec<Option<JStr>>>,
-    version: Option<JStr>,
-    min_vita: Option<JStr>,
-    requires: Option<Vec<Option<JStr>>>,
-    url: Option<JStr>,
-    sha256: Option<JStr>,
-    size: i64,
-    source: Option<JStr>,
-    readme: Option<JStr>,
-    icon: Option<JStr>,
-    icon_sha256: Option<JStr>,
+    pub id: Option<JStr>,
+    pub name: Option<JStr>,
+    pub author: Option<JStr>,
+    pub description: Option<JStr>,
+    pub tags: Option<Vec<Option<JStr>>>,
+    pub version: Option<JStr>,
+    pub min_vita: Option<JStr>,
+    pub requires: Option<Vec<Option<JStr>>>,
+    pub url: Option<JStr>,
+    pub sha256: Option<JStr>,
+    pub size: i64,
+    pub source: Option<JStr>,
+    pub readme: Option<JStr>,
+    pub icon: Option<JStr>,
+    pub icon_sha256: Option<JStr>,
 }
 
 impl Plugin {
@@ -4396,10 +4396,10 @@ impl Plugin {
 }
 
 #[derive(Clone, Debug)]
-struct Repo {
-    url: Option<JStr>,
-    official: bool,
-    enabled: bool,
+pub struct Repo {
+    pub url: Option<JStr>,
+    pub official: bool,
+    pub enabled: bool,
 }
 
 impl Repo {
@@ -4421,13 +4421,13 @@ impl Repo {
 }
 
 #[derive(Clone, Debug)]
-struct Installed {
-    id: Option<JStr>,
-    repo: Option<JStr>,
-    version: Option<JStr>,
-    sha256: Option<JStr>,
-    file: Option<JStr>,
-    requires: Option<Vec<Option<JStr>>>,
+pub struct Installed {
+    pub id: Option<JStr>,
+    pub repo: Option<JStr>,
+    pub version: Option<JStr>,
+    pub sha256: Option<JStr>,
+    pub file: Option<JStr>,
+    pub requires: Option<Vec<Option<JStr>>>,
 }
 
 impl Installed {
@@ -4716,14 +4716,14 @@ fn gson_state(text: &[u16]) -> GResult<Option<RawState>> {
 // ---------------------------------------------------------------- HubState
 
 pub struct HubState {
-    repos: Vec<Repo>,
+    pub repos: Vec<Repo>,
     #[allow(dead_code)]
-    installed: Vec<(JStr, Option<Installed>)>,
-    sequences: Vec<(JStr, Option<i64>)>,
+    pub installed: Vec<(JStr, Option<Installed>)>,
+    pub sequences: Vec<(JStr, Option<i64>)>,
     #[allow(dead_code)]
-    pending: Vec<Option<JStr>>,
-    warned: bool,
-    dir: PathBuf,
+    pub pending: Vec<Option<JStr>>,
+    pub warned: bool,
+    pub dir: PathBuf,
 }
 
 impl HubState {
