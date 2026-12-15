@@ -179,8 +179,8 @@ fn match_code_list_line(line: &str) -> Option<(&str, &str, &str, &str, &str, &st
     if name_start >= bytes.len() || is_java_ws(bytes[name_start]) {
         return None;
     }
-    for (offset, _) in line[name_start + 1..].match_indices(' ') {
-        let p = name_start + 1 + offset;
+    for (offset, _) in line[name_start..].match_indices(' ') {
+        let p = name_start + offset;
         if let Some((hex1, hex2, hex3)) = match_bracket(line, p) {
             return Some((
                 groups[0],

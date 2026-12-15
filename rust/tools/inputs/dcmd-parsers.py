@@ -165,6 +165,7 @@ def self_check() -> None:
         "signature": "(int)", "codeSize": 0x30,
     }]
     fake = "7 4 0 com.example.Foo.bar [0xdead, 0xbeef - 0xcafe] tail [0x1, 0x2 - 0x9]"
+    assert mirror_code_list("9 3 9 \u00e9name [0x1, 0x2 - 0x3]")[0]["name"] == "\u00e9name"
     assert mirror_code_list(fake)[0]["name"] == "com.example.Foo.bar [0xdead, 0xbeef - 0xcafe] tail"
     assert mirror_code_list("7 4 0 n [0x0, 0xFFFFFFFFFFFFFFFF - 0x0]")[0]["codeSize"] == 1
     assert mirror_vm_flags("string Z = a{b} {product}") == [{
@@ -228,6 +229,19 @@ def code_list_cases(fixture: str) -> list[list]:
         cases.append([terminator.join(lines) + terminator])
     # No-break space: not the literal space the pattern wants, but a fine \S in a name.
     cases.append(["9 3 9\u00a0n [0x1, 0x2 - 0x3]\n9 3 9 A\u00a0B [0x1, 0x2 - 0x3]\n"])
+    # Multibyte first char of the name (review D1): \S in Java, but slicing one byte
+    # past the name start splits the char in Rust. Each line on its own, then joined.
+    multibyte_lines = [
+        "9 3 9 \u00e9name [0x1, 0x2 - 0x3]",
+        "9 3 9 \U0001F600name [0x1, 0x2 - 0x3]",
+        "9 3 9 \u00a0name [0x1, 0x2 - 0x3]",
+        "9 3 9 \u2003em [0x1, 0x2 - 0x3]",
+        "9 3 9 \u00e9 [0x1, 0x2 - 0x3]",
+        "9 3 9 n\u00e9 [0x1, 0x2 - 0x3]",
+    ]
+    for mb_line in multibyte_lines:
+        cases.append([mb_line + "\n"])
+    cases.append(["\n".join(multibyte_lines) + "\n"])
     # Overflow throws, in the original's evaluation order (codeSize first).
     cases.append(["3000000000 4 0 n [0x1, 0x2 - 0x3]\n"])
     cases.append(["9 -3000000000 0 n [0x1, 0x2 - 0x3]\n"])
