@@ -7,6 +7,8 @@ import com.tonic.nativebridge.NativeHub;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
+import java.net.Proxy;
+import java.net.ProxySelector;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -173,16 +175,13 @@ public final class HubFetcher {
      * @throws InterruptedException if the download is interrupted
      */
     public static void download(String url, Path file, Duration timeout) throws IOException, InterruptedException {
-        if (NativeBridge.use("hub")) {
-            String[] proxy = proxyProperties();
+        if (NativeBridge.use("hub") && direct(url)) {
             Object[] result = NativeHub.downloadToFile(HubState.chars(url), file.toString(),
-                    timeoutSeconds(url, timeout), proxy[0], proxy[1], proxy[2], proxy[3], proxy[4]);
+                    timeoutSeconds(url, timeout));
             if ("ok".equals(result[0])) {
                 return;
             }
-            if ("error".equals(result[0])) {
-                throwReconstructed((String) result[1], (String) result[2]);
-            }
+            throwReconstructed((String) result[1], (String) result[2]);
         }
         Files.createDirectories(file.toAbsolutePath().getParent());
         if (url.startsWith("file:")) {
@@ -264,12 +263,24 @@ public final class HubFetcher {
         return hex(digest.digest());
     }
 
-    /** The JVM's proxy selection properties, read per call as the JDK selector reads them. */
-    private static String[] proxyProperties() {
-        return new String[]{
-                System.getProperty("http.proxyHost"), System.getProperty("http.proxyPort"),
-                System.getProperty("https.proxyHost"), System.getProperty("https.proxyPort"),
-                System.getProperty("http.nonProxyHosts")};
+    /**
+     * Whether this call may go native: the JVM's default proxy selection for the address is not
+     * an HTTP proxy. The port connects directly; a SOCKS selection is one the JDK HttpClient
+     * itself ignores, so it goes native too. The selector runs once per user request and is
+     * copied onto redirected requests, so this once-per-call decision matches the original on
+     * every hop. A selection that throws (an out-of-range proxy port) goes Java, which
+     * reproduces the throw.
+     */
+    private static boolean direct(String url) {
+        if (url.startsWith("file:")) {
+            return true;
+        }
+        try {
+            List<Proxy> selection = ProxySelector.getDefault().select(URI.create(url));
+            return !selection.isEmpty() && selection.get(0).type() != Proxy.Type.HTTP;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     private static long timeoutSeconds(String url, Duration timeout) {
@@ -283,26 +294,24 @@ public final class HubFetcher {
     }
 
     /**
-     * The native fetch, or null when a selected proxy sends this call to the Java path. The
-     * binding has already saved the state file when a sequence advanced, as {@code check} does;
-     * only the mirror's sequence entry is synced here.
+     * The native fetch, or null when the proxy selection is an HTTP proxy and this call stays
+     * on the Java path. The binding has already saved the state file when a sequence advanced,
+     * as {@code check} does; only the mirror's sequence entry is synced here.
      */
     private static Result fetchNative(HubRepo repo, Path cacheDir, HubState state, Duration timeout) {
         if (repo == null || repo.url == null || cacheDir == null || timeout == null) {
             throw new NullPointerException();
+        }
+        if (!direct(repo.url)) {
+            return null;
         }
         HubState actual = state != null ? state : HubState.get();
         Object[] snapshot;
         synchronized (actual) {
             snapshot = HubState.snapshot(actual);
         }
-        String[] proxy = proxyProperties();
         Object[] result = NativeHub.fetchManifest(HubState.chars(repo.url), repo.official, cacheDir.toString(),
-                actual.directory().toString(), timeout.getSeconds(), snapshot,
-                proxy[0], proxy[1], proxy[2], proxy[3], proxy[4]);
-        if ("proxy".equals(result[0])) {
-            return null;
-        }
+                actual.directory().toString(), timeout.getSeconds(), snapshot);
         for (char[] line : (char[][]) result[5]) {
             Logger.error(new String(line));
         }

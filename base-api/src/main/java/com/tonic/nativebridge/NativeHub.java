@@ -37,25 +37,20 @@ public final class NativeHub {
 
     /**
      * Fetches a repository manifest into {@code cacheDir} under the port's rules, updating the
-     * given state snapshot's sequences and state file for the official repository. When the
-     * facade's five proxy properties would select a proxy for the manifest address, the status
-     * is {@code "proxy"} and nothing was fetched: the port's client connects directly, so the
-     * facade keeps the Java path (whose HttpClient honours the JVM's proxy selection) for that
-     * call instead.
+     * given state snapshot's sequences and state file for the official repository. The facade
+     * calls this only when the JVM's default proxy selection for the address is not an HTTP
+     * proxy: the port's client connects directly, and the selector runs once per user request
+     * (copied onto redirected requests), so that once-per-call decision matches the original.
      */
     public static native Object[] fetchManifest(char[] url, boolean official, String cacheDir, String stateDir,
-            long timeoutSeconds, Object[] stateSnapshot, String httpProxyHost, String httpProxyPort,
-            String httpsProxyHost, String httpsProxyPort, String httpNonProxyHosts);
+            long timeoutSeconds, Object[] stateSnapshot);
 
     /**
-     * Downloads {@code url} to {@code file} as {@code HubFetcher.download} does. The result is
-     * {@code {"ok", null, null}}, {@code {"proxy", null, null}} when a selected proxy sends the
-     * facade to its Java path, or {@code {"error", class, message}} for the exception the
-     * original throws.
+     * Downloads {@code url} to {@code file} as {@code HubFetcher.download} does, under the same
+     * not-an-HTTP-proxy condition as {@link #fetchManifest}. The result is {@code {"ok", null,
+     * null}} or {@code {"error", class, message}} for the exception the original throws.
      */
-    public static native Object[] downloadToFile(char[] url, String file, long timeoutSeconds,
-            String httpProxyHost, String httpProxyPort, String httpsProxyHost, String httpsProxyPort,
-            String httpNonProxyHosts);
+    public static native Object[] downloadToFile(char[] url, String file, long timeoutSeconds);
 
     /**
      * The lowercase hex SHA-256 of a file, as {@code HubFetcher.sha256}: {@code {hash, null,

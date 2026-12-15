@@ -13,11 +13,12 @@
 //! originals do (`NumberFormatException`, `IllegalArgumentException`, and the null-key
 //! `NullPointerException`, all `String`- or no-argument-constructed).
 //!
-//! The port's HTTP client connects directly and makes no proxy decision, so the binding makes
-//! the JDK-default-selector decision from the facade's five raw properties: when a proxy would
-//! be selected for the address, fetch and download answer `"proxy"` and the facade keeps its
-//! Java path for that call. `file:` addresses never select one. A redirect that changes scheme
-//! or host after a direct first hop is the documented residue of that decision.
+//! The port's HTTP client connects directly and makes no proxy decision. The facade decides
+//! with the JVM's default proxy selector: fetch and download go native only when that
+//! selection is not an HTTP proxy (direct, or a selection the JDK's HttpClient itself ignores),
+//! so no proxy input is passed here. The selector runs once per user request on this JDK and
+//! is copied onto redirected requests, so the facade's once-per-call decision matches the
+//! original on every redirect hop.
 
 use crate::shared_map::JavaException;
 use crate::transfer::{
@@ -47,8 +48,8 @@ pub fn register(env: &mut Env<'_>) -> Result<(), RegistrationError> {
         })?;
 
     // SAFETY: Every function pointer has the exact JNI signature of its method:
-    // `fetchManifest` `([CZLjava/lang/String;Ljava/lang/String;J[Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)[Ljava/lang/Object;`,
-    // `downloadToFile` `([CLjava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)[Ljava/lang/Object;`,
+    // `fetchManifest` `([CZLjava/lang/String;Ljava/lang/String;J[Ljava/lang/Object;)[Ljava/lang/Object;`,
+    // `downloadToFile` `([CLjava/lang/String;J)[Ljava/lang/Object;`,
     // `sha256File` and `readState` `(Ljava/lang/String;)[Ljava/lang/Object;`,
     // `verifySignature` `([B[C[C)Z`, `compareVersions` `([C[C)I`, `runsOnVersion` `([C[C)Z`,
     // `resolveRepo` and `repoLabel` `([C)[C`, and `saveState`
@@ -57,14 +58,14 @@ pub fn register(env: &mut Env<'_>) -> Result<(), RegistrationError> {
         unsafe {
             NativeMethod::from_raw_parts(
                 jni_str!("fetchManifest"),
-                jni_str!("([CZLjava/lang/String;Ljava/lang/String;J[Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)[Ljava/lang/Object;"),
+                jni_str!("([CZLjava/lang/String;Ljava/lang/String;J[Ljava/lang/Object;)[Ljava/lang/Object;"),
                 native_fetch_manifest as *mut c_void,
             )
         },
         unsafe {
             NativeMethod::from_raw_parts(
                 jni_str!("downloadToFile"),
-                jni_str!("([CLjava/lang/String;JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)[Ljava/lang/Object;"),
+                jni_str!("([CLjava/lang/String;J)[Ljava/lang/Object;"),
                 native_download_to_file as *mut c_void,
             )
         },
@@ -523,72 +524,6 @@ fn snapshot_object<'local>(
     Ok(out)
 }
 
-/// `nonProxyHosts` matching as JDK 11's default selector does it (probed): `|`-separated,
-/// case-insensitive; only a leading `*.` (suffix match) or a trailing `*` (prefix match) is a
-/// wildcard, and a pattern of only `*`s matches everything.
-fn non_proxy_matches(host: &str, patterns: &str) -> bool {
-    let host = host
-        .trim_start_matches('[')
-        .trim_end_matches(']')
-        .to_ascii_lowercase();
-    patterns.split('|').any(|pattern| {
-        let pattern = pattern
-            .trim()
-            .trim_start_matches('[')
-            .trim_end_matches(']')
-            .to_ascii_lowercase();
-        if pattern.is_empty() {
-            return false;
-        }
-        if pattern.bytes().all(|b| b == b'*') {
-            return true;
-        }
-        if let Some(suffix) = pattern.strip_prefix('*') {
-            return host.ends_with(suffix);
-        }
-        if let Some(prefix) = pattern.strip_suffix('*') {
-            return host.starts_with(prefix);
-        }
-        host == pattern
-    })
-}
-
-/// Whether the JVM's default proxy selection would pick a proxy for `url` under the facade's
-/// raw properties (the port never proxies; the facade then keeps its Java path). Any numeric
-/// proxy port, valid or out of range, selects the fallback: a valid port proxies and an
-/// out-of-range one makes the Java selector throw, both of which only the Java path reproduces.
-fn proxy_selected(
-    url: &str,
-    http_host: Option<&str>,
-    https_host: Option<&str>,
-    non_proxy: Option<&str>,
-) -> bool {
-    let Some((scheme, rest)) = url.split_once("://") else {
-        return false;
-    };
-    let host_property = match scheme.to_ascii_lowercase().as_str() {
-        "http" => http_host,
-        "https" => https_host,
-        _ => return false,
-    };
-    let Some(host_property) = host_property.filter(|host| !host.is_empty()) else {
-        return false;
-    };
-    let _ = host_property;
-    let authority = rest
-        .split(['/', '?', '#'])
-        .next()
-        .unwrap_or_default();
-    let hostport = authority.rsplit('@').next().unwrap_or(authority);
-    let host = if let Some(end) = hostport.strip_prefix('[').and_then(|h| h.find(']')) {
-        &hostport[1..=end]
-    } else {
-        hostport.split(':').next().unwrap_or_default()
-    };
-    let patterns = non_proxy.unwrap_or("localhost|127.*|[::1]");
-    !non_proxy_matches(host, patterns)
-}
-
 /// The manifest snapshot of `NativeHub`'s layout, or the null object for no manifest.
 fn manifest_object<'local>(
     env: &mut Env<'local>,
@@ -669,11 +604,6 @@ extern "system" fn native_fetch_manifest<'local>(
     state_dir: JString<'local>,
     timeout_seconds: jlong,
     state_snapshot: JObjectArray<'local>,
-    http_host: JString<'local>,
-    _http_port: JString<'local>,
-    https_host: JString<'local>,
-    _https_port: JString<'local>,
-    non_proxy: JString<'local>,
 ) -> jobjectArray {
     unowned_env
         .with_env(|env| -> Result<jobjectArray, jni::errors::Error> {
@@ -691,19 +621,6 @@ extern "system" fn native_fetch_manifest<'local>(
                 return Ok(std::ptr::null_mut());
             };
             let out = new_object_array(env, jni_str!("java/lang/Object"), 8)?;
-            let http_host = opt_string(env, &http_host)?;
-            let https_host = opt_string(env, &https_host)?;
-            let non_proxy = opt_string(env, &non_proxy)?;
-            if proxy_selected(
-                &url,
-                http_host.as_deref(),
-                https_host.as_deref(),
-                non_proxy.as_deref(),
-            ) {
-                let status = env.new_string("proxy")?;
-                put(env, &out, 0, status)?;
-                return Ok(out.into_raw());
-            }
             if state_snapshot.is_null() {
                 throw_null().throw(env);
                 return Ok(std::ptr::null_mut());
@@ -756,11 +673,6 @@ extern "system" fn native_download_to_file<'local>(
     url: JCharArray<'local>,
     file: JString<'local>,
     timeout_seconds: jlong,
-    http_host: JString<'local>,
-    _http_port: JString<'local>,
-    https_host: JString<'local>,
-    _https_port: JString<'local>,
-    non_proxy: JString<'local>,
 ) -> jobjectArray {
     unowned_env
         .with_env(|env| -> Result<jobjectArray, jni::errors::Error> {
@@ -773,19 +685,6 @@ extern "system" fn native_download_to_file<'local>(
                 return Ok(std::ptr::null_mut());
             };
             let out = new_object_array(env, jni_str!("java/lang/Object"), 3)?;
-            let http_host = opt_string(env, &http_host)?;
-            let https_host = opt_string(env, &https_host)?;
-            let non_proxy = opt_string(env, &non_proxy)?;
-            if proxy_selected(
-                &url,
-                http_host.as_deref(),
-                https_host.as_deref(),
-                non_proxy.as_deref(),
-            ) {
-                let status = env.new_string("proxy")?;
-                put(env, &out, 0, status)?;
-                return Ok(out.into_raw());
-            }
             match download_to_file_secs(&url, Path::new(&file), timeout_seconds) {
                 Ok(()) => {
                     let status = env.new_string("ok")?;
