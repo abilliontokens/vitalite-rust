@@ -1,18 +1,13 @@
 package com.tonic.plugins.profiles.session;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonNull;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import com.tonic.Static;
 import com.tonic.model.DeviceID;
-import com.tonic.nativebridge.NativeBridge;
-import com.tonic.nativebridge.NativeProfiles;
 import com.tonic.plugins.profiles.data.JagexAccount;
 import com.tonic.plugins.profiles.data.JagexAccountCharacter;
 import com.tonic.plugins.profiles.data.Profile;
@@ -34,7 +29,6 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -51,7 +45,6 @@ public class ProfilesSession
     private static final String NAME_SEPARATOR = " / ";
     private static final Type LEGACY_LIST = new TypeToken<List<Profile>>(){}.getType();
     private static final Type JAGEX_LIST = new TypeToken<List<JagexAccount>>(){}.getType();
-    private static final Gson NULLS_GSON = new GsonBuilder().serializeNulls().create();
 
     private static ProfilesSession INSTANCE;
 
@@ -59,15 +52,7 @@ public class ProfilesSession
     {
         if (INSTANCE == null)
         {
-            Path file = Static.VITA_DIR.resolve(FILE_NAME);
-            if (NativeBridge.use("profiles-store"))
-            {
-                INSTANCE = new ProfilesSession(file, null);
-            }
-            else
-            {
-                INSTANCE = new ProfilesSession(file, generateAESKey());
-            }
+            INSTANCE = new ProfilesSession(Static.VITA_DIR.resolve(FILE_NAME), generateAESKey());
         }
 
         return INSTANCE;
@@ -80,17 +65,11 @@ public class ProfilesSession
     private final List<JagexAccount> jagex = new ArrayList<>();
     private String loadError;
     private boolean migrated;
-    private long nativeHandle;
 
     private ProfilesSession(Path file, String key)
     {
         this.file = file;
         this.backup = file.resolveSibling(file.getFileName() + ".bak");
-
-        if (NativeBridge.use("profiles-store"))
-        {
-            nativeHandle = NativeProfiles.openStore(file.toString(), key, OS.detect().getValue());
-        }
         this.key = key;
     }
 
@@ -115,16 +94,6 @@ public class ProfilesSession
      */
     public synchronized List<Profile> getLegacyProfiles()
     {
-        if (nativeHandle != 0)
-        {
-            List<Profile> copies = new ArrayList<>();
-            for (JsonElement element : new JsonParser().parse((String) applyNative(nativeOp("getLegacy"))[0]).getAsJsonArray())
-            {
-                copies.add(profileFromJson(element.getAsJsonObject()));
-            }
-            return copies;
-        }
-
         List<Profile> copies = new ArrayList<>();
         for (Profile profile : legacy)
         {
@@ -138,16 +107,6 @@ public class ProfilesSession
      */
     public synchronized List<JagexAccount> getJagexAccounts()
     {
-        if (nativeHandle != 0)
-        {
-            List<JagexAccount> copies = new ArrayList<>();
-            for (JsonElement element : new JsonParser().parse((String) applyNative(nativeOp("getJagexList"))[0]).getAsJsonArray())
-            {
-                copies.add(accountFromJson(element.getAsJsonObject()));
-            }
-            return copies;
-        }
-
         List<JagexAccount> copies = new ArrayList<>();
         for (JagexAccount account : jagex)
         {
@@ -162,14 +121,6 @@ public class ProfilesSession
      */
     public synchronized JagexAccount getJagexAccount(String label)
     {
-        if (nativeHandle != 0)
-        {
-            JsonObject operation = nativeOp("getJagex");
-            put(operation, "label", label);
-            String detail = (String) applyNative(operation)[0];
-            return "null".equals(detail) ? null : accountFromJson(new JsonParser().parse(detail).getAsJsonObject());
-        }
-
         int index = jagexIndex(label);
         return index < 0 ? null : jagex.get(index).copy();
     }
@@ -181,16 +132,6 @@ public class ProfilesSession
      */
     public synchronized List<ProfileRef> getProfileRefs()
     {
-        if (nativeHandle != 0)
-        {
-            List<ProfileRef> refs = new ArrayList<>();
-            for (JsonElement element : new JsonParser().parse((String) applyNative(nativeOp("refs"))[0]).getAsJsonArray())
-            {
-                refs.add(refFrom(element.getAsJsonArray()));
-            }
-            return refs;
-        }
-
         List<ProfileRef> refs = new ArrayList<>();
         for (Profile profile : legacy)
         {
@@ -212,20 +153,6 @@ public class ProfilesSession
      */
     public synchronized ProfileRef findRef(String key)
     {
-        if (nativeHandle != 0)
-        {
-            JsonArray refs = new JsonParser().parse((String) applyNative(nativeOp("refs"))[0]).getAsJsonArray();
-            for (JsonElement element : refs)
-            {
-                JsonArray entry = element.getAsJsonArray();
-                if (entry.get(3).getAsString().equals(key))
-                {
-                    return refFrom(entry);
-                }
-            }
-            return null;
-        }
-
         for (ProfileRef ref : getProfileRefs())
         {
             if (ref.getKey().equals(key))
@@ -242,20 +169,6 @@ public class ProfilesSession
      */
     public synchronized ProfileRef findRefByName(String name)
     {
-        if (nativeHandle != 0)
-        {
-            JsonArray refs = new JsonParser().parse((String) applyNative(nativeOp("refs"))[0]).getAsJsonArray();
-            for (JsonElement element : refs)
-            {
-                JsonArray entry = element.getAsJsonArray();
-                if (entry.get(2).getAsString().equals(name))
-                {
-                    return refFrom(entry);
-                }
-            }
-            return null;
-        }
-
         for (ProfileRef ref : getProfileRefs())
         {
             if (ref.getName().equals(name))
@@ -274,12 +187,6 @@ public class ProfilesSession
      */
     public synchronized List<String> getProfileNames()
     {
-        if (nativeHandle != 0)
-        {
-            String detail = (String) applyNative(nativeOp("profileNames"))[0];
-            return new ArrayList<>(Arrays.asList(GsonUtil.GSON.fromJson(detail, String[].class)));
-        }
-
         List<String> names = new ArrayList<>();
         for (ProfileRef ref : getProfileRefs())
         {
@@ -294,12 +201,6 @@ public class ProfilesSession
      */
     public synchronized void loadProfilesFromFile()
     {
-        if (nativeHandle != 0)
-        {
-            applyNative(nativeOp("load"));
-            return;
-        }
-
         legacy.clear();
         jagex.clear();
         loadError = null;
@@ -359,14 +260,6 @@ public class ProfilesSession
      */
     public synchronized void checkNewName(String name)
     {
-        if (nativeHandle != 0)
-        {
-            JsonObject operation = nativeOp("check");
-            put(operation, "name", name);
-            applyNative(operation);
-            return;
-        }
-
         requireReadable();
         requireFreeName(name, null);
     }
@@ -383,15 +276,6 @@ public class ProfilesSession
      */
     public synchronized void updateLegacy(String identifier, Profile updated) throws IOException
     {
-        if (nativeHandle != 0)
-        {
-            JsonObject operation = nativeOp("updateLegacy");
-            put(operation, "identifier", identifier);
-            operation.add("profile", updated == null ? JsonNull.INSTANCE : treeOf(updated));
-            applyNative(operation);
-            return;
-        }
-
         requireReadable();
         int index = requireLegacyIndex(identifier);
         requireFreeName(updated.getIdentifier(), identifier);
@@ -417,13 +301,6 @@ public class ProfilesSession
      */
     public synchronized boolean removeLegacy(String identifier) throws IOException
     {
-        if (nativeHandle != 0)
-        {
-            JsonObject operation = nativeOp("removeLegacy");
-            put(operation, "identifier", identifier);
-            return Boolean.parseBoolean((String) applyNative(operation)[0]);
-        }
-
         requireReadable();
         int index = legacyIndex(identifier);
         if (index < 0)
@@ -453,14 +330,6 @@ public class ProfilesSession
      */
     public synchronized void addJagex(JagexAccount account) throws IOException
     {
-        if (nativeHandle != 0)
-        {
-            JsonObject operation = nativeOp("addJagex");
-            operation.add("account", account == null ? JsonNull.INSTANCE : treeOf(account));
-            applyNative(operation);
-            return;
-        }
-
         requireReadable();
         requireFreeName(account.getLabel(), null);
         jagex.add(account.copy());
@@ -487,15 +356,6 @@ public class ProfilesSession
      */
     public synchronized void updateJagex(String label, JagexAccount updated) throws IOException
     {
-        if (nativeHandle != 0)
-        {
-            JsonObject operation = nativeOp("updateJagex");
-            put(operation, "label", label);
-            operation.add("account", updated == null ? JsonNull.INSTANCE : treeOf(updated));
-            applyNative(operation);
-            return;
-        }
-
         requireReadable();
         int index = requireJagexIndex(label);
         requireFreeName(updated.getLabel(), label);
@@ -521,13 +381,6 @@ public class ProfilesSession
      */
     public synchronized boolean removeJagex(String label) throws IOException
     {
-        if (nativeHandle != 0)
-        {
-            JsonObject operation = nativeOp("removeJagex");
-            put(operation, "label", label);
-            return Boolean.parseBoolean((String) applyNative(operation)[0]);
-        }
-
         requireReadable();
         int index = jagexIndex(label);
         if (index < 0)
@@ -644,105 +497,6 @@ public class ProfilesSession
     {
         String displayName = character.isNamed() ? character.getDisplayName() : "";
         return LoginService.login(account.getSessionId(), character.getAccountId(), displayName, login);
-    }
-
-    /**
-     * Runs one operation on the native store and rebuilds this session's mirror from the state it now
-     * holds, so the login methods (which stay Java) read the same store. An operation the store refuses
-     * throws as it does in Java, with the mirror left at the state before it.
-     */
-    private Object[] applyNative(JsonObject operation)
-    {
-        Object[] result = (Object[]) NativeProfiles.applyOp(nativeHandle, NULLS_GSON.toJson(operation));
-        refreshFromState((String) result[1]);
-        return result;
-    }
-
-    private void refreshFromState(String stateJson)
-    {
-        JsonObject state = new JsonParser().parse(stateJson).getAsJsonObject();
-        legacy.clear();
-        for (JsonElement element : state.getAsJsonArray("legacy"))
-        {
-            legacy.add(profileFromJson(element.getAsJsonObject()));
-        }
-        jagex.clear();
-        for (JsonElement element : state.getAsJsonArray("jagex"))
-        {
-            jagex.add(accountFromJson(element.getAsJsonObject()));
-        }
-        loadError = text(state, "loadError");
-        migrated = state.get("migrated").getAsBoolean();
-    }
-
-    private static JsonObject nativeOp(String name)
-    {
-        JsonObject operation = new JsonObject();
-        operation.addProperty("op", name);
-        return operation;
-    }
-
-    private static void put(JsonObject operation, String field, String value)
-    {
-        if (value == null)
-        {
-            operation.add(field, JsonNull.INSTANCE);
-        }
-        else
-        {
-            operation.addProperty(field, value);
-        }
-    }
-
-    private static ProfileRef refFrom(JsonArray entry)
-    {
-        String id = entry.get(1).isJsonNull() ? null : entry.get(1).getAsString();
-        if ("JAGEX".equals(entry.get(0).getAsString()))
-        {
-            return ProfileRef.jagex(id, entry.get(2).getAsString());
-        }
-        return ProfileRef.legacy(id);
-    }
-
-    private static Profile profileFromJson(JsonObject profile)
-    {
-        boolean jagexAccount = profile.has("isJagexAccount") && profile.get("isJagexAccount").getAsBoolean();
-        return new Profile(text(profile, "identifier"), jagexAccount, text(profile, "username"), text(profile, "password"),
-                text(profile, "characterName"), text(profile, "sessionId"), text(profile, "characterId"), text(profile, "bankPin"));
-    }
-
-    private static JagexAccount accountFromJson(JsonObject account)
-    {
-        JagexAccount result = new JagexAccount();
-        result.setLabel(text(account, "label"));
-        result.setSessionId(text(account, "sessionId"));
-        result.setSelectedCharacterId(text(account, "selectedCharacterId"));
-        if (account.has("characters") && !account.get("characters").isJsonNull())
-        {
-            List<JagexAccountCharacter> characters = new ArrayList<>();
-            for (JsonElement element : account.getAsJsonArray("characters"))
-            {
-                characters.add(characterFromJson(element.getAsJsonObject()));
-            }
-            result.setCharacters(characters);
-        }
-        return result;
-    }
-
-    private static JagexAccountCharacter characterFromJson(JsonObject character)
-    {
-        return new JagexAccountCharacter(text(character, "accountId"), text(character, "displayName"), text(character, "bankPin"));
-    }
-
-    private static String text(JsonObject object, String field)
-    {
-        JsonElement value = object.get(field);
-        return value == null || value.isJsonNull() ? null : value.getAsString();
-    }
-
-    private static JsonElement treeOf(Object value)
-    {
-        return new JsonParser().parse(NULLS_GSON.toJson(value));
     }
 
     private void read(JsonObject root)
