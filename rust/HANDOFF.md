@@ -161,7 +161,7 @@ Deviations (full text in `rust/MAP.md`):
 
 ## Phase 7 Summary (helpers as bytecode)
 
-Spike: **GO** for plain-int helpers. `IntegralPilot/rustc_codegen_jvm` at `67e89c1` with `nightly-2026-10-23` passes all six plan criteria (class version 52; generated classes reference only the allowed runtime classes; a selective jar loads on Temurin 11; 100,000 inputs equal including `Integer.MIN_VALUE`/`MAX_VALUE`; Gradle can emit into `shadowJar`; the pin lives in `rust/bytecode/rust-toolchain.toml` only). **NO-GO for the atan2 callers**: `f64::atan2` differs from `Math.atan2` on 6,740 of 100,000 finite inputs, so `Heading.getOptimalHeading` and `Compass.bearing` stay Java. Three backend traps were designed around: no struct wrappers, no `wrapping_abs`/`wrapping_neg`, no `f64::sqrt`/`abs` method calls.
+Spike: **GO** for plain-int helpers. `IntegralPilot/rustc_codegen_jvm` at `67e89c1` with `nightly-2026-10-23` passes all six plan criteria (class version 52; generated classes reference only the allowed runtime classes; a selective jar loads on Temurin 11; 100,000 inputs equal including `Integer.MIN_VALUE`/`MAX_VALUE`; Gradle can emit into `shadowJar`; the nightly pin sits in `rust/bytecode/rust-toolchain.toml` and nowhere else in the repo). `rust/bytecode/BACKEND.md` is the authority for reproducing the backend: cargo-jvm takes its toolchain from the backend checkout's own pin, not from the repo's file, so the commit and the Windows patch recorded there are what make the artifact reproducible. **NO-GO for the atan2 callers**: `f64::atan2` differs from `Math.atan2` on 6,740 of 100,000 finite inputs, so `Heading.getOptimalHeading` and `Compass.bearing` stay Java. Three backend traps were designed around: no struct wrappers, no `wrapping_abs`/`wrapping_neg`, no `f64::sqrt`/`abs` method calls.
 
 Five helper groups were ported to JVM bytecode and gated. **None runs in production**: a direct real-call probe showed every route slower than the pre-wiring original, because a `MethodHandle` call costs about 3 ns — more than these helpers themselves. The reflection-driven `FacadeReplay bench` had read them all faster; by the project's own rule (Phase 1 process change 5) the real-call probe decides.
 
@@ -193,11 +193,10 @@ Re-enabling any of these in production needs a direct `invokestatic` (Java compi
 
 ## Open items for the user
 
-1. **ADR-008 known-diff proposal (trajectory)**: the 10,000-movement shadow run had one difference in 10,000 (a warped point's y is 52 in Java and 51 natively) because HotSpot's `Math.cos` is wrongly rounded for that argument and the port computes the correctly rounded value. It is not written to `known-diffs.jsonl`; approve or reject it.
+1. **Two decisions block Phase 8 (cut-over):** (a) the **ADR-008 known-diff proposal (trajectory)** — the 10,000-movement shadow run had one difference in 10,000 (a warped point's y is 52 in Java and 51 natively) because HotSpot's `Math.cos` is wrongly rounded for that argument and the port computes the correctly rounded value; it is not written to `known-diffs.jsonl` and must be approved or rejected before the originals are deleted; (b) the **Phase 5 and 6 live tests** (below), which must pass before those originals are deleted.
 2. **Idle-bench noise**: several exports were near the 2% line (Phase 6 `hub.state` and `profiler-json` split across runs); the mixed ones got extra runs before their verdicts.
-3. **Phase 5 live tests (below)**: needed before Phase 8 may delete these originals.
-4. **Checkpoint 5/6 CI**: run 49506972134 at `18ab3fc9` is green on all four platforms (see the verification sections above).
-5. **Phase 7 helpers are latent**: five bytecode ports are gated and bit-exact but on the Java path. Say whether to leave them so, or to attempt the direct-call follow-up that would make them pay.
+3. **Checkpoint 5/6 CI**: run 49506972134 at `18ab3fc9` is green on all four platforms (see the verification sections above).
+4. **Phase 7 helpers are latent**: five bytecode ports are gated and bit-exact but on the Java path. Say whether to leave them so, or to attempt the direct-call follow-up that would make them pay.
 
 ## Next Phase
 
