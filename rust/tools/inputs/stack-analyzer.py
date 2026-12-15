@@ -13,6 +13,13 @@ filter, prefix trap), unicode names, tied self counts, mid-size adversarial case
 sums), and one large synthetic recording of 7,000 events in a single batched case
 (frames as pool indices over a small template set, so the recording stays compact).
 The 200k-event scale check lives in the crate as an unrecorded cargo test instead.
+Coverage cases (25-key colliding maps with/without a trailing hit, 49-key
+caller/callee maps, tied counts across resize boundaries, and a 3,000-method
+case) pin the HashMap-order simulation: dropping the trailing hit changes
+capacity and order, so those cases fail on a build without it. The 37+9
+treeify construction is deliberately not recorded (inside a tree bin the
+port's order is list order — the documented residual; the shipped rebuild
+replays it, verified separately).
 
 The mirror recomputes the counts (insertion-ordered) for self-checks on the small
 hand cases; the recording against the real analyzer is the authority.
@@ -34,6 +41,13 @@ def wrap(value: int) -> int:
 
 def wrap32(value: int) -> int:
     return (value + 2**31) % 2**32 - 2**31
+
+def java_spread(text: str) -> int:
+    h = 0
+    raw = text.encode("utf-16-le", "surrogatepass")
+    for i in range(0, len(raw), 2):
+        h = (31 * h + (raw[i] | (raw[i + 1] << 8))) & 0xFFFFFFFF
+    return h ^ (h >> 16)
 
 
 def key_of(frame: tuple[str, str]) -> str:
@@ -272,6 +286,49 @@ def mid_cases() -> list[dict]:
     alloc_heavy = scenario(pool, alloc_heavy_events)
     return [dup_pairs, deep, wrap_filter, alloc_heavy]
 
+def coverage_cases() -> list[dict]:
+    def colliding_pool(count: int) -> list[tuple[str, str]]:
+        names = []
+        i = 0
+        while len(names) < count:
+            cand = f"com.w2.K{i}"
+            if java_spread(cand) & 63 == 21:
+                names.append(cand)
+            i += 1
+        return [(name, f"m{j}") for j, name in enumerate(names)]
+
+    pool25 = colliding_pool(25)
+    cases = [
+        scenario(pool25, [cpu(i) for i in range(25)]),
+        scenario(pool25, [cpu(i) for i in range(25)] + [cpu(0)]),
+        scenario(pool25, [native(i) for i in range(25)]),
+        scenario(pool25, [native(i) for i in range(25)] + [native(0)]),
+    ]
+    pool_callers = [("com.w2.Center", "center")] + [(f"com.w2.Caller{i}", "call") for i in range(49)]
+    caller_events = [cpu(0, i) for i in range(1, 50)]
+    cases.append(scenario(pool_callers, caller_events))
+    cases.append(scenario(pool_callers, caller_events + [cpu(0, 1)]))
+    pool_callees = [("com.w2.Hub", "hub")] + [(f"com.w2.Callee{i}", "call") for i in range(49)]
+    callee_events = [cpu(i, 0) for i in range(1, 50)]
+    cases.append(scenario(pool_callees, callee_events))
+    cases.append(scenario(pool_callees, callee_events + [cpu(1, 0)]))
+    tie_pool = [(f"com.tie.K{i}", "m") for i in range(64)]
+    tie_events = []
+    for index in range(64):
+        count = 13 if index < 12 else 25 if index < 24 else 49 if index < 36 else 7
+        tie_events += [cpu(index)] * count
+    cases.append(scenario(tie_pool, tie_events))
+    rng = random.Random(99)
+    # Names chosen (by offline replay) so no bin treeifies at capacity >= 64: the
+    # port keeps list order inside tree bins (documented residual), and this case
+    # must stay on the exact side of that line.
+    many_pool = [(f"com.many.Class{i}", f"run{i}") for i in range(3000)]
+    many_events = [cpu(rng.randrange(3000)) for _ in range(30000)]
+    many_events += [alloc(f"alloc.C{j % 500}", 1000 + j, j % 3000) for j in range(500)]
+    many_events += [lockwait(f"th{j % 50}", f"lk{j % 10}", 100 + j, j % 3000) for j in range(500)]
+    cases.append(scenario(many_pool, many_events))
+    return cases
+
 
 def large_case() -> dict:
     rng = random.Random(20261214)
@@ -324,7 +381,7 @@ def main() -> None:
     repo_root = Path(__file__).resolve().parents[3]
     out_path = repo_root / "rust" / "inputs" / "stack-analyzer.jsonl"
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    cases = hand_cases() + mid_cases() + [large_case()]
+    cases = hand_cases() + mid_cases() + coverage_cases() + [large_case()]
     total = 0
     with out_path.open("w", encoding="utf-8", newline="\n") as fh:
         for item in cases:
