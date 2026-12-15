@@ -1,7 +1,5 @@
 package com.tonic.services.profiler.jit;
 
-import com.tonic.nativebridge.NativeBridge;
-import com.tonic.nativebridge.NativeProfiler;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -54,17 +52,6 @@ public final class CodeCache {
      * @return the code heaps and totals, with -1 counts and an unknown state for what the output lacks
      */
     public static CodeCache parse(String output) {
-        if (NativeBridge.use("dcmd-parsers")) {
-            Object[] parsed = NativeProfiler.parseCodeCache(output);
-            String[] names = (String[]) parsed[0];
-            long[] kb = (long[]) parsed[1];
-            int[] counts = (int[]) parsed[2];
-            List<Segment> segments = new ArrayList<>(names.length);
-            for (int index = 0; index < names.length; index++) {
-                segments.add(new Segment(names[index], kb[index * 4], kb[index * 4 + 1], kb[index * 4 + 2], kb[index * 4 + 3]));
-            }
-            return new CodeCache(segments, counts[0], counts[1], counts[2], (String) parsed[3]);
-        }
         List<Segment> segments = new ArrayList<>();
         Matcher segment = SEGMENT.matcher(output);
         while (segment.find()) {

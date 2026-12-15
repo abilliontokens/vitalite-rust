@@ -1,7 +1,5 @@
 package com.tonic.services.hub;
 
-import com.tonic.nativebridge.NativeBridge;
-import com.tonic.nativebridge.NativeHub;
 import java.util.Objects;
 
 /**
@@ -29,9 +27,6 @@ public final class HubRepo {
      * @throws IllegalArgumentException if it is neither
      */
     public static String resolve(String input) {
-        if (NativeBridge.use("hub")) {
-            return new String(NativeHub.resolveRepo(chars(input)));
-        }
         String text = input == null ? "" : input.trim();
         if (text.matches("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) {
             return "https://raw.githubusercontent.com/" + text + "/HEAD/plugins.json";
@@ -48,10 +43,6 @@ public final class HubRepo {
 
     /** @return a short name for lists: owner/repo for GitHub repositories, else the address */
     public String label() {
-        if (NativeBridge.use("hub")) {
-            char[] label = NativeHub.repoLabel(chars(url));
-            return label == null ? null : new String(label);
-        }
         String prefix = "https://raw.githubusercontent.com/";
         if (url != null && url.startsWith(prefix)) {
             String[] parts = url.substring(prefix.length()).split("/");
@@ -70,9 +61,5 @@ public final class HubRepo {
     @Override
     public int hashCode() {
         return Objects.hashCode(url);
-    }
-
-    private static char[] chars(String text) {
-        return text == null ? null : text.toCharArray();
     }
 }

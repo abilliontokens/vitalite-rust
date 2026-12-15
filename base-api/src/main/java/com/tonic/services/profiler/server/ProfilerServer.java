@@ -2,15 +2,8 @@ package com.tonic.services.profiler.server;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import com.google.gson.JsonPrimitive;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
-import com.tonic.nativebridge.NativeBridge;
-import com.tonic.nativebridge.NativeProfiler;
 import com.tonic.services.profiler.MetricSnapshot;
 import com.tonic.services.profiler.ResourceMetricsCollector;
 import com.tonic.services.profiler.frames.FrameProfiler;
@@ -200,26 +193,6 @@ public class ProfilerServer {
         if (!allow(exchange, "GET")) {
             return;
         }
-        if (NativeBridge.use("profiler-json")) {
-            List<MethodProfiler.MethodTiming> timings = MethodProfiler.getAllTimings();
-            String[] labels = new String[timings.size()];
-            long[] calls = new long[timings.size()];
-            double[] totalMs = new double[timings.size()];
-            double[] avgMs = new double[timings.size()];
-            double[] minMs = new double[timings.size()];
-            double[] maxMs = new double[timings.size()];
-            for (int index = 0; index < timings.size(); index++) {
-                MethodProfiler.MethodTiming timing = timings.get(index);
-                labels[index] = timing.getLabel();
-                calls[index] = timing.getCallCount();
-                totalMs[index] = timing.getTotalMs();
-                avgMs[index] = timing.getAverageMs();
-                minMs[index] = timing.getMinMs();
-                maxMs[index] = timing.getMaxMs();
-            }
-            sendText(exchange, 200, NativeProfiler.renderExactJson(labels, calls, totalMs, avgMs, minMs, maxMs, System.currentTimeMillis(), MethodProfiler.isEnabled()), "application/json");
-            return;
-        }
         List<Map<String, Object>> methods = new ArrayList<>();
         for (MethodProfiler.MethodTiming timing : MethodProfiler.getAllTimings()) {
             methods.add(map("label", timing.getLabel(), "calls", timing.getCallCount(), "totalMs", round(timing.getTotalMs(), 3), "avgMs", round(timing.getAverageMs(), 6), "minMs", round(timing.getMinMs(), 6), "maxMs", round(timing.getMaxMs(), 6)));
@@ -252,11 +225,6 @@ public class ProfilerServer {
             return;
         }
         MethodTimingResults results = lastJFRResults;
-        if (NativeBridge.use("profiler-json")) {
-            Object[] columns = methodColumns(results.getAllMethodsBySelfTime());
-            sendText(exchange, 200, NativeProfiler.renderMethodsJson((String[]) columns[0], (String[]) columns[1], (String[]) columns[2], (long[]) columns[3], (long[]) columns[4], results.totalSamples, results.samplePeriodMs, false, results.recordingDurationMs, results.truncatedSamples, results.nativeSamples, results.getMethodCount(), "methods"), "application/json");
-            return;
-        }
         Map<String, Object> body = recordingSummary(results);
         body.put("methodCount", results.getMethodCount());
         body.put("methods", methods(results.getAllMethodsBySelfTime(), results));
@@ -326,11 +294,6 @@ public class ProfilerServer {
             return;
         }
         MethodTimingResults results = lastJFRResults;
-        if (NativeBridge.use("profiler-json")) {
-            Object[] columns = methodColumns(results.getTopMethodsBySelfTime(intParam(query(exchange), "top", 10)));
-            sendText(exchange, 200, NativeProfiler.renderMethodsJson((String[]) columns[0], (String[]) columns[1], (String[]) columns[2], (long[]) columns[3], (long[]) columns[4], results.totalSamples, results.samplePeriodMs, false, results.recordingDurationMs, results.truncatedSamples, results.nativeSamples, -1, "hotspots"), "application/json");
-            return;
-        }
         Map<String, Object> body = recordingSummary(results);
         body.put("hotspots", methods(results.getTopMethodsBySelfTime(intParam(query(exchange), "top", 10)), results));
         send(exchange, 200, body);
@@ -354,12 +317,6 @@ public class ProfilerServer {
             send(exchange, 200, map("found", false, "method", name));
             return;
         }
-        if (NativeBridge.use("profiler-json")) {
-            List<Map.Entry<String, Integer>> callerEntries = node.getCallersSorted();
-            List<Map.Entry<String, Integer>> calleeEntries = node.getCalleesSorted();
-            sendText(exchange, 200, NativeProfiler.renderMethodJson(node.getMethodKey(), node.getClassName(), node.getMethodName(), node.getSelfSamples(), node.getTotalSamples(), results.totalSamples, entryKeys(callerEntries), entryCounts(callerEntries), entryKeys(calleeEntries), entryCounts(calleeEntries)), "application/json");
-            return;
-        }
         List<Map<String, Object>> callers = new ArrayList<>();
         for (Map.Entry<String, Integer> caller : node.getCallersSorted()) {
             callers.add(map("method", caller.getKey(), "count", caller.getValue()));
@@ -376,11 +333,6 @@ public class ProfilerServer {
             return;
         }
         MethodTimingResults results = lastJFRResults;
-        if (NativeBridge.use("profiler-json")) {
-            Object[] columns = methodColumns(limit(results.getNativeMethodsBySelfTime(), intParam(query(exchange), "top", 20)));
-            sendText(exchange, 200, NativeProfiler.renderMethodsJson((String[]) columns[0], new String[0], new String[0], (long[]) columns[3], (long[]) columns[4], results.totalSamples, results.samplePeriodMs, true, results.recordingDurationMs, results.truncatedSamples, results.nativeSamples, -1, "methods"), "application/json");
-            return;
-        }
         List<Map<String, Object>> methods = new ArrayList<>();
         for (MethodStats method : limit(results.getNativeMethodsBySelfTime(), intParam(query(exchange), "top", 20))) {
             methods.add(map("method", method.methodKey, "selfSamples", method.getSelfSamples(), "sharePercent", round(percent(method.getSelfSamples(), results.nativeSamples), 2), "totalSamples", method.getTotalSamples()));
@@ -511,21 +463,6 @@ public class ProfilerServer {
         Map<String, String> query = query(exchange);
         int top = Math.max(0, intParam(query, "top", 20));
         String thread = query.getOrDefault("thread", "");
-        if (NativeBridge.use("profiler-json")) {
-            String[] keys = new String[locks.waits.size()];
-            long[] totals = new long[keys.length * 3];
-            int index = 0;
-            for (Map.Entry<String, long[]> entry : locks.waits.entrySet()) {
-                keys[index] = entry.getKey();
-                totals[index * 3] = entry.getValue()[0];
-                totals[index * 3 + 1] = entry.getValue()[1];
-                totals[index * 3 + 2] = entry.getValue()[2];
-                index++;
-            }
-            List<Map<String, Object>> rows = rowsFromJson(NativeProfiler.renderLockRowsJson(keys, totals, top, thread));
-            send(exchange, 200, map("hasResults", true, "note", "Waits of 1 ms or more to park or enter a monitor; idle pool threads park too, so filter with ?thread=", "waits", rows));
-            return;
-        }
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Map.Entry<String, long[]> entry : MethodTimingResults.Allocations.sorted(locks.waits)) {
             if (rows.size() == top) {
@@ -583,107 +520,11 @@ public class ProfilerServer {
     }
 
     private static List<Map<String, Object>> allocationRows(Map<String, long[]> totals, long all, int top, String nameKey, boolean className) {
-        if (NativeBridge.use("profiler-json")) {
-            String[] names = new String[totals.size()];
-            long[] bytes = new long[totals.size()];
-            long[] events = new long[totals.size()];
-            int index = 0;
-            for (Map.Entry<String, long[]> entry : totals.entrySet()) {
-                names[index] = entry.getKey();
-                bytes[index] = entry.getValue()[0];
-                events[index] = entry.getValue()[1];
-                index++;
-            }
-            return rowsFromJson(NativeProfiler.renderAllocRowsJson(names, bytes, events, all, top, className, nameKey));
-        }
         List<Map<String, Object>> rows = new ArrayList<>();
         for (Map.Entry<String, long[]> entry : limit(MethodTimingResults.Allocations.sorted(totals), top)) {
             rows.add(map(nameKey, className ? HeapSnapshot.readable(entry.getKey()) : entry.getKey(), "bytes", entry.getValue()[0], "sharePercent", round(percent(entry.getValue()[0], all), 2), "events", entry.getValue()[1]));
         }
         return rows;
-    }
-
-    /**
-     * The parallel columns of one method list for {@link NativeProfiler#renderMethodsJson}:
-     * {@code {keys, classes, methods, selfs, totals}} in list order.
-     */
-    private static Object[] methodColumns(List<MethodStats> listed) {
-        String[] keys = new String[listed.size()];
-        String[] classes = new String[listed.size()];
-        String[] names = new String[listed.size()];
-        long[] selfs = new long[listed.size()];
-        long[] totals = new long[listed.size()];
-        for (int index = 0; index < listed.size(); index++) {
-            MethodStats method = listed.get(index);
-            keys[index] = method.methodKey;
-            classes[index] = method.className;
-            names[index] = method.methodName;
-            selfs[index] = method.getSelfSamples();
-            totals[index] = method.getTotalSamples();
-        }
-        return new Object[]{keys, classes, names, selfs, totals};
-    }
-
-    private static String[] entryKeys(List<Map.Entry<String, Integer>> entries) {
-        String[] keys = new String[entries.size()];
-        for (int index = 0; index < entries.size(); index++) {
-            keys[index] = entries.get(index).getKey();
-        }
-        return keys;
-    }
-
-    private static int[] entryCounts(List<Map.Entry<String, Integer>> entries) {
-        int[] counts = new int[entries.size()];
-        for (int index = 0; index < entries.size(); index++) {
-            counts[index] = entries.get(index).getValue();
-        }
-        return counts;
-    }
-
-    /**
-     * Parses a native rows document into the row maps {@code send} serializes,
-     * keeping integral values as {@code Long} and fractions as {@code Double},
-     * as the Java rows carry them.
-     */
-    @SuppressWarnings("unchecked")
-    private static List<Map<String, Object>> rowsFromJson(String json) {
-        List<Map<String, Object>> rows = new ArrayList<>();
-        for (JsonElement element : JsonParser.parseString(json).getAsJsonArray()) {
-            rows.add((Map<String, Object>) jsonValue(element));
-        }
-        return rows;
-    }
-
-    private static Object jsonValue(JsonElement element) {
-        if (element.isJsonNull()) {
-            return null;
-        }
-        if (element.isJsonPrimitive()) {
-            JsonPrimitive primitive = element.getAsJsonPrimitive();
-            if (primitive.isString()) {
-                return primitive.getAsString();
-            }
-            if (primitive.isBoolean()) {
-                return primitive.getAsBoolean();
-            }
-            String number = primitive.getAsNumber().toString();
-            if (number.contains(".") || number.contains("e") || number.contains("E")) {
-                return primitive.getAsDouble();
-            }
-            return primitive.getAsLong();
-        }
-        if (element.isJsonArray()) {
-            List<Object> values = new ArrayList<>();
-            for (JsonElement child : element.getAsJsonArray()) {
-                values.add(jsonValue(child));
-            }
-            return values;
-        }
-        Map<String, Object> values = new LinkedHashMap<>();
-        for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) {
-            values.put(entry.getKey(), jsonValue(entry.getValue()));
-        }
-        return values;
     }
 
     private boolean hasResults(HttpExchange exchange) throws IOException {

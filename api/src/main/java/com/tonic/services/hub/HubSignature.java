@@ -1,6 +1,4 @@
 package com.tonic.services.hub;
-import com.tonic.nativebridge.NativeBridge;
-import com.tonic.nativebridge.NativeHub;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
@@ -35,11 +33,6 @@ public final class HubSignature {
      * @return whether the signature is valid for the data
      */
     public static boolean verify(byte[] data, String signature, String publicKey) {
-        if (NativeBridge.use("hub")) {
-            return NativeHub.verifySignature(data,
-                    signature == null ? null : signature.toCharArray(),
-                    publicKey == null ? null : publicKey.toCharArray());
-        }
         if (data == null || signature == null) {
             return false;
         }

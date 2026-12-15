@@ -2,8 +2,6 @@ package com.tonic.services.profiler.gc;
 
 import com.sun.management.GarbageCollectionNotificationInfo;
 import com.sun.management.GcInfo;
-import com.tonic.nativebridge.NativeBridge;
-import com.tonic.nativebridge.NativeProfiler;
 
 import javax.management.Notification;
 import javax.management.NotificationEmitter;
@@ -125,9 +123,6 @@ public class GCPauseAnalyzer implements NotificationListener {
      * @return {count, total, average, p95, p99, longestIndex}, the longest index -1 with none
      */
     public static long[] statisticsOf(long[] durationsMs) {
-        if (NativeBridge.use("gc-pause-stats")) {
-            return NativeProfiler.gcStatistics(durationsMs);
-        }
         if (durationsMs.length == 0) {
             return new long[]{0, 0, 0, 0, 0, -1};
         }

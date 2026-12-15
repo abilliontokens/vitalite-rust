@@ -4,8 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.tonic.nativebridge.NativeBridge;
-import com.tonic.nativebridge.NativeProfiler;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -60,9 +58,6 @@ public final class StackAnalyzerSeam {
         JsonObject root = JsonParser.parseString(scenarioJson).getAsJsonObject();
         String mode = root.get("filterMode").getAsString();
         String filter = root.get("filter").getAsString();
-        if (NativeBridge.use("stack-analyzer")) {
-            return scenarioNative(root);
-        }
         Predicate<String> include;
         try {
             Class<?> recorderClass = Class.forName("com.tonic.services.profiler.recording.JFRMethodRecorder");
@@ -134,87 +129,6 @@ public final class StackAnalyzerSeam {
         return SeamJson.toJson(out);
     }
 
-    private static String scenarioNative(JsonObject root) {
-        JsonArray pool = root.getAsJsonArray("framesPool");
-        List<Integer> kinds = new ArrayList<>();
-        List<Boolean> truncated = new ArrayList<>();
-        List<String> objectClasses = new ArrayList<>();
-        List<Long> values = new ArrayList<>();
-        List<String> threads = new ArrayList<>();
-        List<String> locks = new ArrayList<>();
-        List<Integer> frameStarts = new ArrayList<>();
-        List<String> frameClasses = new ArrayList<>();
-        List<String> frameMethods = new ArrayList<>();
-        frameStarts.add(0);
-        for (JsonElement element : root.getAsJsonArray("events")) {
-            JsonObject event = element.getAsJsonObject();
-            for (JsonElement index : event.getAsJsonArray("f")) {
-                JsonArray pair = pool.get(index.getAsInt()).getAsJsonArray();
-                frameClasses.add(pair.get(0).getAsString());
-                frameMethods.add(pair.get(1).getAsString());
-            }
-            frameStarts.add(frameClasses.size());
-            int kind = event.get("k").getAsInt();
-            kinds.add(kind);
-            truncated.add(kind == 0 && event.has("t") && event.get("t").getAsBoolean());
-            objectClasses.add(kind == 2 ? event.get("o").getAsString() : null);
-            values.add(kind == 2 ? event.get("b").getAsLong() : kind == 3 ? event.get("n").getAsLong() : 0L);
-            threads.add(kind == 3 ? event.get("th").getAsString() : null);
-            locks.add(kind == 3 ? event.get("l").getAsString() : null);
-        }
-        String mode = root.get("filterMode").getAsString();
-        int filterMode;
-        switch (mode) {
-            case "ALL":
-                filterMode = 0;
-                break;
-            case "PACKAGE":
-                filterMode = 1;
-                break;
-            case "CLASS":
-                filterMode = 2;
-                break;
-            default:
-                throw new IllegalStateException(new NoSuchFieldException(mode));
-        }
-        String json = NativeProfiler.analyzeAll(intArray(kinds), boolArray(truncated), objectClasses.toArray(new String[0]),
-                longArray(values), threads.toArray(new String[0]), locks.toArray(new String[0]), intArray(frameStarts),
-                frameClasses.toArray(new String[0]), frameMethods.toArray(new String[0]), filterMode,
-                root.get("filter").getAsString().trim(), root.get("samplePeriodMs").getAsInt(), root.get("startMs").getAsLong(),
-                root.get("endMs").getAsLong(), root.get("allocationsRecorded").getAsBoolean(), root.get("locksRecorded").getAsBoolean());
-        Method rebuild;
-        try {
-            rebuild = Class.forName("com.tonic.services.profiler.recording.JFRMethodRecorder").getDeclaredMethod("rebuildNativeResults", String.class);
-            rebuild.setAccessible(true);
-        } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException(e);
-        }
-        return serializeResults(invoke(rebuild, null, json));
-    }
-
-    private static int[] intArray(List<Integer> values) {
-        int[] out = new int[values.size()];
-        for (int index = 0; index < out.length; index++) {
-            out[index] = values.get(index);
-        }
-        return out;
-    }
-
-    private static boolean[] boolArray(List<Boolean> values) {
-        boolean[] out = new boolean[values.size()];
-        for (int index = 0; index < out.length; index++) {
-            out[index] = values.get(index);
-        }
-        return out;
-    }
-
-    private static long[] longArray(List<Long> values) {
-        long[] out = new long[values.size()];
-        for (int index = 0; index < out.length; index++) {
-            out[index] = values.get(index);
-        }
-        return out;
-    }
 
     private static List<Object> methodStatsList(Object stats) {
         List<Object> out = new ArrayList<>();

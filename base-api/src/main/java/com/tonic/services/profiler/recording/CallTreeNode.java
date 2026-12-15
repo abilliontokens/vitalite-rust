@@ -62,26 +62,6 @@ public class CallTreeNode {
         });
     }
 
-
-    /**
-     * Overwrites one rebuilt caller count in place, for rebuilding a node from
-     * the native analyzer's results after its call sequence has been replayed
-     * @param callerKey the caller's method key
-     * @param count its call count
-     */
-    void putRebuiltCaller(String callerKey, int count) {
-        callers.put(callerKey, count);
-    }
-
-    /**
-     * Puts one rebuilt callee count, as {@link #putRebuiltCaller} does for callees
-     * @param calleeKey the callee's method key
-     * @param count its call count
-     */
-    void putRebuiltCallee(String calleeKey, int count) {
-        callees.put(calleeKey, count);
-    }
-
     /**
      * Add a sample where this method was at top of stack
      */

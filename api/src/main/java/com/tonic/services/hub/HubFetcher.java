@@ -1,9 +1,6 @@
 package com.tonic.services.hub;
 
 import com.google.gson.Gson;
-import com.tonic.Logger;
-import com.tonic.nativebridge.NativeBridge;
-import com.tonic.nativebridge.NativeHub;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
@@ -20,7 +17,6 @@ import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
-import java.lang.reflect.Constructor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -82,12 +78,6 @@ public final class HubFetcher {
      * @return its manifest, freshly fetched or, when that fails, the last good copy with the reason it was not refreshed
      */
     public static Result fetch(HubRepo repo, Path cacheDir, HubState state, Duration timeout) {
-        if (NativeBridge.use("hub")) {
-            Result nativeResult = fetchNative(repo, cacheDir, state, timeout);
-            if (nativeResult != null) {
-                return nativeResult;
-            }
-        }
         String failure;
         try {
             byte[] bytes = download(repo.url, timeout);
@@ -175,14 +165,6 @@ public final class HubFetcher {
      * @throws InterruptedException if the download is interrupted
      */
     public static void download(String url, Path file, Duration timeout) throws IOException, InterruptedException {
-        if (NativeBridge.use("hub") && direct(url)) {
-            Object[] result = NativeHub.downloadToFile(HubState.chars(url), file.toString(),
-                    timeoutSeconds(url, timeout));
-            if ("ok".equals(result[0])) {
-                return;
-            }
-            throwReconstructed((String) result[1], (String) result[2]);
-        }
         Files.createDirectories(file.toAbsolutePath().getParent());
         if (url.startsWith("file:")) {
             Files.copy(Paths.get(URI.create(url)), file, StandardCopyOption.REPLACE_EXISTING);
@@ -246,13 +228,6 @@ public final class HubFetcher {
      * @throws IOException if it cannot be read
      */
     public static String sha256(Path file) throws IOException {
-        if (NativeBridge.use("hub")) {
-            Object[] result = NativeHub.sha256File(file == null ? null : file.toString());
-            if (result[0] != null) {
-                return (String) result[0];
-            }
-            throwIo((String) result[1], (String) result[2]);
-        }
         MessageDigest digest = digest();
         try (InputStream in = Files.newInputStream(file)) {
             byte[] buffer = new byte[65536];
@@ -281,172 +256,6 @@ public final class HubFetcher {
         } catch (IllegalArgumentException e) {
             return false;
         }
-    }
-
-    private static long timeoutSeconds(String url, Duration timeout) {
-        if (timeout != null) {
-            return timeout.getSeconds();
-        }
-        if (url != null && url.startsWith("file:")) {
-            return 60;
-        }
-        throw new NullPointerException();
-    }
-
-    /**
-     * The native fetch, or null when the proxy selection is an HTTP proxy and this call stays
-     * on the Java path. The binding has already saved the state file when a sequence advanced,
-     * as {@code check} does; only the mirror's sequence entry is synced here.
-     */
-    private static Result fetchNative(HubRepo repo, Path cacheDir, HubState state, Duration timeout) {
-        if (repo == null || repo.url == null || cacheDir == null || timeout == null) {
-            throw new NullPointerException();
-        }
-        if (!direct(repo.url)) {
-            return null;
-        }
-        HubState actual = state != null ? state : HubState.get();
-        Object[] snapshot;
-        synchronized (actual) {
-            snapshot = HubState.snapshot(actual);
-        }
-        Object[] result = NativeHub.fetchManifest(HubState.chars(repo.url), repo.official, cacheDir.toString(),
-                actual.directory().toString(), timeout.getSeconds(), snapshot);
-        for (char[] line : (char[][]) result[5]) {
-            Logger.error(new String(line));
-        }
-        if (result[6] != null) {
-            throw uncheckedThrowable((String) result[6], (String) result[7]);
-        }
-        boolean[] flags = (boolean[]) result[3];
-        if (flags[1]) {
-            synchronized (actual) {
-                actual.sequences.put(repo.url, ((long[]) result[4])[0]);
-            }
-        }
-        return new Result(repo, manifestFrom((Object[]) result[1]), HubState.string((char[]) result[2]), flags[0]);
-    }
-
-    private static HubManifest manifestFrom(Object[] snap) {
-        if (snap == null) {
-            return null;
-        }
-        HubManifest manifest = new HubManifest();
-        manifest.name = HubState.string((char[]) snap[0]);
-        manifest.sequence = ((long[]) snap[1])[0];
-        if (((boolean[]) snap[2])[0]) {
-            manifest.plugins = null;
-            return manifest;
-        }
-        manifest.plugins = new ArrayList<>();
-        int count = ((int[]) snap[3])[0];
-        for (int index = 0; index < count; index++) {
-            int base = 4 + index * 15;
-            HubPlugin plugin = new HubPlugin();
-            plugin.id = HubState.string((char[]) snap[base]);
-            plugin.name = HubState.string((char[]) snap[base + 1]);
-            plugin.author = HubState.string((char[]) snap[base + 2]);
-            plugin.description = HubState.string((char[]) snap[base + 3]);
-            char[][] tags = (char[][]) snap[base + 4];
-            plugin.tags = tags == null ? null : stringList(tags);
-            plugin.version = HubState.string((char[]) snap[base + 5]);
-            plugin.minVita = HubState.string((char[]) snap[base + 6]);
-            char[][] requires = (char[][]) snap[base + 7];
-            plugin.requires = requires == null ? null : stringList(requires);
-            plugin.url = HubState.string((char[]) snap[base + 8]);
-            plugin.sha256 = HubState.string((char[]) snap[base + 9]);
-            plugin.size = ((long[]) snap[base + 10])[0];
-            plugin.source = HubState.string((char[]) snap[base + 11]);
-            plugin.readme = HubState.string((char[]) snap[base + 12]);
-            plugin.icon = HubState.string((char[]) snap[base + 13]);
-            plugin.iconSha256 = HubState.string((char[]) snap[base + 14]);
-            manifest.plugins.add(plugin);
-        }
-        return manifest;
-    }
-
-    private static List<String> stringList(char[][] rows) {
-        List<String> out = new ArrayList<>();
-        for (char[] row : rows) {
-            out.add(HubState.string(row));
-        }
-        return out;
-    }
-
-    /** The exception the port reports, rebuilt with its original class and message. */
-    private static Throwable reconstruct(String className, String message) {
-        try {
-            Class<?> type = Class.forName(className);
-            if ("java.nio.file.InvalidPathException".equals(className) && message != null) {
-                int at = message.indexOf("at index ");
-                int sep = at < 0 ? -1 : message.indexOf(": ", at);
-                if (sep >= 0) {
-                    Constructor<?> constructor = type.getConstructor(String.class, String.class);
-                    return (Throwable) constructor.newInstance(message.substring(sep + 2), message.substring(0, sep));
-                }
-            }
-            if (message == null) {
-                try {
-                    return (Throwable) type.getConstructor().newInstance();
-                } catch (NoSuchMethodException ignored) {
-                }
-            } else {
-                try {
-                    return (Throwable) type.getConstructor(String.class).newInstance(message);
-                } catch (NoSuchMethodException ignored) {
-                    int sep = message.indexOf(": ");
-                    Constructor<?> constructor = type.getConstructor(String.class, String.class);
-                    constructor.setAccessible(true);
-                    return (Throwable) constructor.newInstance(
-                            sep < 0 ? message : message.substring(0, sep),
-                            sep < 0 ? null : message.substring(sep + 2));
-                }
-            }
-        } catch (Throwable ignored) {
-        }
-        return new RuntimeException(className + (message == null ? "" : ": " + message));
-    }
-
-    private static RuntimeException uncheckedThrowable(String className, String message) {
-        Throwable thrown = reconstruct(className, message);
-        if (thrown instanceof Error) {
-            throw (Error) thrown;
-        }
-        if (thrown instanceof RuntimeException) {
-            return (RuntimeException) thrown;
-        }
-        return new RuntimeException(className + (message == null ? "" : ": " + message));
-    }
-
-    private static void throwReconstructed(String className, String message) throws IOException, InterruptedException {
-        Throwable thrown = reconstruct(className, message);
-        if (thrown instanceof IOException) {
-            throw (IOException) thrown;
-        }
-        if (thrown instanceof InterruptedException) {
-            throw (InterruptedException) thrown;
-        }
-        if (thrown instanceof RuntimeException) {
-            throw (RuntimeException) thrown;
-        }
-        if (thrown instanceof Error) {
-            throw (Error) thrown;
-        }
-        throw new RuntimeException(thrown);
-    }
-
-    private static void throwIo(String className, String message) throws IOException {
-        Throwable thrown = reconstruct(className, message);
-        if (thrown instanceof IOException) {
-            throw (IOException) thrown;
-        }
-        if (thrown instanceof RuntimeException) {
-            throw (RuntimeException) thrown;
-        }
-        if (thrown instanceof Error) {
-            throw (Error) thrown;
-        }
-        throw new IOException(className + (message == null ? "" : ": " + message));
     }
 
     private static String sha256(byte[] data) {
