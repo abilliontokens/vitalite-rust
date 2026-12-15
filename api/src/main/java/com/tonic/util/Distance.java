@@ -5,9 +5,6 @@ import com.tonic.api.game.SceneAPI;
 import net.runelite.api.Tile;
 import net.runelite.api.coords.WorldPoint;
 
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.util.List;
 
 /**
@@ -16,75 +13,6 @@ import java.util.List;
 public class Distance
 {
     //higher
-    // Phase 7: int overloads run their Rust originals compiled to JVM
-    // bytecode (bytecode_spike.distance) when that class is present and
-    // vitalite.unit.distance is not "java"; otherwise the Java bodies
-    // below run unchanged. Presence is checked once; the holder class
-    // is only initialised on first use, so a jar without the generated
-    // classes never loads it.
-    private static boolean useBytecode()
-    {
-        return Bytecode.PRESENT && !"java".equals(System.getProperty("vitalite.unit.distance"));
-    }
-
-    private static int call(MethodHandle mh, int x1, int y1, int x2, int y2)
-    {
-        try
-        {
-            return (int) mh.invokeExact(x1, y1, x2, y2);
-        }
-        catch (Throwable t)
-        {
-            throw new AssertionError("bytecode_spike.distance call failed", t);
-        }
-    }
-
-    private static final class Bytecode
-    {
-        static final boolean PRESENT;
-        static final MethodHandle EUCLIDEAN;
-        static final MethodHandle MANHATTAN;
-        static final MethodHandle CHEBYSHEV;
-        static final MethodHandle DIAGONAL;
-        static final MethodHandle EUCLIDEAN_SQUARED;
-
-        static
-        {
-            boolean present = false;
-            MethodHandle euclidean = null;
-            MethodHandle manhattan = null;
-            MethodHandle chebyshev = null;
-            MethodHandle diagonal = null;
-            MethodHandle euclideanSquared = null;
-            try
-            {
-                Class<?> cls = Class.forName("bytecode_spike.distance");
-                MethodHandles.Lookup lookup = MethodHandles.lookup();
-                MethodType type = MethodType.methodType(int.class, int.class, int.class, int.class, int.class);
-                euclidean = lookup.findStatic(cls, "euclidean", type);
-                manhattan = lookup.findStatic(cls, "manhattan", type);
-                chebyshev = lookup.findStatic(cls, "chebyshev", type);
-                diagonal = lookup.findStatic(cls, "diagonal", type);
-                euclideanSquared = lookup.findStatic(cls, "euclideanSquared", type);
-                present = true;
-            }
-            catch (Throwable t)
-            {
-                euclidean = null;
-                manhattan = null;
-                chebyshev = null;
-                diagonal = null;
-                euclideanSquared = null;
-            }
-            PRESENT = present;
-            EUCLIDEAN = euclidean;
-            MANHATTAN = manhattan;
-            CHEBYSHEV = chebyshev;
-            DIAGONAL = diagonal;
-            EUCLIDEAN_SQUARED = euclideanSquared;
-        }
-    }
-
     public static int pathDistanceTo(Tile from, Tile to)
     {
         if(from == null || to == null)
@@ -122,10 +50,6 @@ public class Distance
      */
     public static int euclidean(int x1, int y1, int x2, int y2)
     {
-        if (useBytecode())
-        {
-            return call(Bytecode.EUCLIDEAN, x1, y1, x2, y2);
-        }
         int dx = x2 - x1;
         int dy = y2 - y1;
         return (int) Math.sqrt(dx * dx + dy * dy);
@@ -160,10 +84,6 @@ public class Distance
      */
     public static int manhattan(int x1, int y1, int x2, int y2)
     {
-        if (useBytecode())
-        {
-            return call(Bytecode.MANHATTAN, x1, y1, x2, y2);
-        }
         return Math.abs(x2 - x1) + Math.abs(y2 - y1);
     }
 
@@ -196,10 +116,6 @@ public class Distance
      */
     public static int chebyshev(int x1, int y1, int x2, int y2)
     {
-        if (useBytecode())
-        {
-            return call(Bytecode.CHEBYSHEV, x1, y1, x2, y2);
-        }
         return Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1));
     }
 
@@ -234,10 +150,6 @@ public class Distance
      */
     public static int diagonal(int x1, int y1, int x2, int y2)
     {
-        if (useBytecode())
-        {
-            return call(Bytecode.DIAGONAL, x1, y1, x2, y2);
-        }
         int dx = Math.abs(x2 - x1);
         int dy = Math.abs(y2 - y1);
         double D = 1.0; // Orthogonal cost
@@ -275,10 +187,6 @@ public class Distance
      */
     public static int euclideanSquared(int x1, int y1, int x2, int y2)
     {
-        if (useBytecode())
-        {
-            return call(Bytecode.EUCLIDEAN_SQUARED, x1, y1, x2, y2);
-        }
         int dx = x2 - x1;
         int dy = y2 - y1;
         return dx * dx + dy * dy;

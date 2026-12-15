@@ -1,7 +1,4 @@
 package com.tonic.services.pathfinder.sailing.sea;
-import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 
 /**
  * Boat angles in the client's 0..2047 units (0 south, 512 west, 1024 north, 1536 east) and the sixteen compass points
@@ -18,78 +15,6 @@ public final class Compass
 
     private Compass()
     {
-    }
-
-    // Phase 7: of/bearingOf/shortestArc run their Rust originals compiled
-    // to JVM bytecode (bytecode_spike.compass) when that class is present
-    // and vitalite.unit.compass is not "java"; otherwise the Java bodies
-    // run unchanged. bearing (atan2) and name (String table) stay Java.
-    // Presence is checked once; the holder class is only initialised on
-    // first use, so a jar without the generated classes never loads it.
-    private static boolean useBytecode()
-    {
-        return Bytecode.PRESENT && !"java".equals(System.getProperty("vitalite.unit.compass"));
-    }
-
-    private static int call1(MethodHandle mh, int a)
-    {
-        try
-        {
-            return (int) mh.invokeExact(a);
-        }
-        catch (Throwable t)
-        {
-            throw new AssertionError("bytecode_spike.compass call failed", t);
-        }
-    }
-
-    private static int call2(MethodHandle mh, int a, int b)
-    {
-        try
-        {
-            return (int) mh.invokeExact(a, b);
-        }
-        catch (Throwable t)
-        {
-            throw new AssertionError("bytecode_spike.compass call failed", t);
-        }
-    }
-
-    private static final class Bytecode
-    {
-        static final boolean PRESENT;
-        static final MethodHandle OF;
-        static final MethodHandle BEARING_OF;
-        static final MethodHandle SHORTEST_ARC;
-
-        static
-        {
-            boolean present = false;
-            MethodHandle of = null;
-            MethodHandle bearingOf = null;
-            MethodHandle shortestArc = null;
-            try
-            {
-                Class<?> cls = Class.forName("bytecode_spike.compass");
-                MethodHandles.Lookup lookup = MethodHandles.lookup();
-                MethodType i1 = MethodType.methodType(int.class, int.class);
-                MethodType i2 = MethodType.methodType(int.class, int.class, int.class);
-                of = lookup.findStatic(cls, "of", i1);
-                bearingOf = lookup.findStatic(cls, "bearingOf", i1);
-                shortestArc = lookup.findStatic(cls, "shortestArc", i2);
-                present = true;
-            }
-            catch (Throwable t)
-            {
-                of = null;
-                bearingOf = null;
-                shortestArc = null;
-            }
-            PRESENT = present;
-            OF = of;
-            BEARING_OF = bearingOf;
-            SHORTEST_ARC = shortestArc;
-        }
     }
 
     /**
@@ -112,10 +37,6 @@ public final class Compass
      */
     public static int of(int bearing)
     {
-        if (useBytecode())
-        {
-            return call1(Bytecode.OF, bearing);
-        }
         return ((bearing + STEP / 2) & ANGLE_MASK) / STEP;
     }
 
@@ -126,10 +47,6 @@ public final class Compass
      */
     public static int bearingOf(int heading)
     {
-        if (useBytecode())
-        {
-            return call1(Bytecode.BEARING_OF, heading);
-        }
         return (heading * STEP) & ANGLE_MASK;
     }
 
@@ -141,10 +58,6 @@ public final class Compass
      */
     public static int shortestArc(int from, int to)
     {
-        if (useBytecode())
-        {
-            return call2(Bytecode.SHORTEST_ARC, from, to);
-        }
         int arc = (to - from) & ANGLE_MASK;
         if (arc > TURN / 2)
         {
