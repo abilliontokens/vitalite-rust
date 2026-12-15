@@ -279,10 +279,11 @@ public final class FrameProfiler
         double seconds = (now - started) / (double) SECOND;
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("frames", count);
-        out.put("seconds", round(seconds));
-        out.put("fps", round(seconds > 0 ? count / seconds : 0));
-        out.put("lastSecondFps", lastSecond(window, now));
-        out.put("frameMs", frameTimes(window));
+        out.put("seconds", FrameStats.round(seconds));
+        out.put("fps", FrameStats.round(seconds > 0 ? count / seconds : 0));
+        double[] stats = FrameStats.frameTimes(window, now);
+        out.put("lastSecondFps", stats[0]);
+        out.put("frameMs", frameMs(stats));
         if (thread >= 0 && allocatedBefore >= 0 && count > 0)
         {
             long allocatedBytes = allocated(thread) - allocatedBefore;
@@ -379,7 +380,7 @@ public final class FrameProfiler
                     long amount = inFrame.get(i);
                     if (amount != 0)
                     {
-                        ran.put(names.get(i), round(counters.get(i) ? amount : amount / 1e6));
+                        ran.put(names.get(i), FrameStats.round(counters.get(i) ? amount : amount / 1e6));
                     }
                 }
             }
@@ -387,7 +388,7 @@ public final class FrameProfiler
             {
                 slowFrames.removeFirst();
             }
-            slowFrames.addLast(map("atSeconds", round((now - resetAt) / (double) SECOND), "ms", round(interval / 1e6), "gcCount", gcCount - gcCountAtFrame, "gcMs", gcTime - gcTimeAtFrame, "sections", ran));
+            slowFrames.addLast(map("atSeconds", FrameStats.round((now - resetAt) / (double) SECOND), "ms", FrameStats.round(interval / 1e6), "gcCount", gcCount - gcCountAtFrame, "gcMs", gcTime - gcTimeAtFrame, "sections", ran));
         }
         gcCountAtFrame = gcCount;
         gcTimeAtFrame = gcTime;
@@ -416,14 +417,14 @@ public final class FrameProfiler
         slowStacks.forEach((stack, count) -> methods.computeIfAbsent(innermost(stack), key -> new double[2])[0] += count);
         normalStacks.forEach((stack, count) -> methods.computeIfAbsent(innermost(stack), key -> new double[2])[1] += count);
         List<Map<String, Object>> excess = new ArrayList<>();
-        methods.entrySet().stream().sorted((a, b) -> Double.compare(share(b.getValue()[0], slowSamples) - share(b.getValue()[1], normalSamples), share(a.getValue()[0], slowSamples) - share(a.getValue()[1], normalSamples))).limit(TOP_STACKS).forEach(entry -> excess.add(map("method", entry.getKey(), "slowPercent", round(share(entry.getValue()[0], slowSamples)), "normalPercent", round(share(entry.getValue()[1], normalSamples)))));
+        methods.entrySet().stream().sorted((a, b) -> Double.compare(share(b.getValue()[0], slowSamples) - share(b.getValue()[1], normalSamples), share(a.getValue()[0], slowSamples) - share(a.getValue()[1], normalSamples))).limit(TOP_STACKS).forEach(entry -> excess.add(map("method", entry.getKey(), "slowPercent", FrameStats.round(share(entry.getValue()[0], slowSamples)), "normalPercent", FrameStats.round(share(entry.getValue()[1], normalSamples)))));
         return map("periodMs", samplePeriodMillis, "slowSamples", slowSamples, "normalSamples", normalSamples, "innermostBySlowExcess", excess, "slowStacks", top(slowStacks, slowSamples), "normalStacks", top(normalStacks, normalSamples));
     }
 
     private static List<Map<String, Object>> top(Map<String, Integer> stacks, int total)
     {
         List<Map<String, Object>> out = new ArrayList<>();
-        stacks.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(TOP_STACKS).forEach(entry -> out.add(map("percent", round(share(entry.getValue(), total)), "samples", entry.getValue(), "stack", entry.getKey())));
+        stacks.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(TOP_STACKS).forEach(entry -> out.add(map("percent", FrameStats.round(share(entry.getValue(), total)), "samples", entry.getValue(), "stack", entry.getKey())));
         return out;
     }
 
@@ -471,53 +472,23 @@ public final class FrameProfiler
                 Map<String, Object> section = new LinkedHashMap<>();
                 section.put("name", names.get(i));
                 section.put("kind", counter ? "count" : "ms");
-                section.put("perFrame", round(count > 0 ? total / scale / count : 0));
-                section.put("perCall", round(total / scale / sectionCalls));
-                section.put("max", round(maxima.get(i) / scale));
-                section.put("callsPerFrame", round(count > 0 ? sectionCalls / (double) count : 0));
+                section.put("perFrame", FrameStats.round(count > 0 ? total / scale / count : 0));
+                section.put("perCall", FrameStats.round(total / scale / sectionCalls));
+                section.put("max", FrameStats.round(maxima.get(i) / scale));
+                section.put("callsPerFrame", FrameStats.round(count > 0 ? sectionCalls / (double) count : 0));
                 out.add(section);
             }
         }
         return out;
     }
 
-    private static double lastSecond(long[] window, long now)
+    private static Map<String, Object> frameMs(double[] stats)
     {
-        int frameCount = 0;
-        for (int i = window.length - 1; i >= 0 && now - window[i] <= SECOND; i--)
-        {
-            frameCount++;
-        }
-        return frameCount;
-    }
-
-    private static Map<String, Object> frameTimes(long[] window)
-    {
-        if (window.length < 2)
+        if (stats.length < 2)
         {
             return map();
         }
-        long[] intervals = new long[window.length - 1];
-        long sum = 0;
-        for (int i = 1; i < window.length; i++)
-        {
-            intervals[i - 1] = window[i] - window[i - 1];
-            sum += intervals[i - 1];
-        }
-        Arrays.sort(intervals);
-        int onePercent = Math.max(1, intervals.length / 100);
-        long slowest = 0;
-        for (int i = intervals.length - onePercent; i < intervals.length; i++)
-        {
-            slowest += intervals[i];
-        }
-        return map("avg", round(sum / 1e6 / intervals.length), "p50", percentile(intervals, 0.50), "p90", percentile(intervals, 0.90), "p95", percentile(intervals, 0.95), "p99", percentile(intervals, 0.99), "max", round(intervals[intervals.length - 1] / 1e6), "onePercentLowFps", round(onePercent * 1e9 / slowest));
-    }
-
-    private static double percentile(long[] sorted, double fraction)
-    {
-        int index = (int) Math.min(sorted.length - 1, Math.round(fraction * (sorted.length - 1)));
-        return round(sorted[index] / 1e6);
+        return map("avg", stats[1], "p50", stats[2], "p90", stats[3], "p95", stats[4], "p99", stats[5], "max", stats[6], "onePercentLowFps", stats[7]);
     }
 
     private static long allocated(long thread)
@@ -548,11 +519,6 @@ public final class FrameProfiler
             time += Math.max(0, bean.getCollectionTime());
         }
         return time;
-    }
-
-    private static double round(double value)
-    {
-        return Math.round(value * 100) / 100.0;
     }
 
     private static Map<String, Object> map(Object... pairs)

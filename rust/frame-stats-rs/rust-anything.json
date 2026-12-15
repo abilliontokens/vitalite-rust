@@ -1,0 +1,42 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "base-api/src/main/java/com/tonic/seams/FrameStatsSeam.java",
+  "language": "java",
+  "kind": "ffi",
+  "crate_name": "frame-stats-rs",
+  "exports": [
+    {
+      "name": "frameTimes",
+      "file": "base-api/src/main/java/com/tonic/seams/FrameStatsSeam.java",
+      "line": 9,
+      "params": [
+        {
+          "name": "window",
+          "ts_type": "int[]",
+          "optional": false,
+          "rest": false,
+          "native_type": "long[]"
+        },
+        {
+          "name": "now",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false,
+          "native_type": "long"
+        }
+      ],
+      "returns": "int[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false,
+      "native_return": "long[]",
+      "prototype": "com.tonic.seams.FrameStatsSeam.frameTimes(long[] window, long now)"
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "replace"
+}
