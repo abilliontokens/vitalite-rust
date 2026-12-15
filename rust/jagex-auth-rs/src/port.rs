@@ -2939,6 +2939,8 @@ pub struct LoginAttempt {
     listener: TcpListener,
     cancelled: std::sync::Arc<AtomicBool>,
     state: String,
+    /// The connections `poll` has accepted.
+    accepted: std::sync::atomic::AtomicUsize,
 }
 
 impl LoginAttempt {
@@ -2964,11 +2966,17 @@ impl LoginAttempt {
             listener,
             cancelled,
             state,
+            accepted: std::sync::atomic::AtomicUsize::new(0),
         })
     }
 
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
+    }
+
+    /// How many connections `poll` has accepted.
+    fn accepted(&self) -> usize {
+        self.accepted.load(Ordering::SeqCst)
     }
 
     /// `JagexLogin.await` after the bind: up to twelve connections until one of them carries the
@@ -3017,6 +3025,7 @@ impl LoginAttempt {
             let _ = listener.set_nonblocking(true);
             match listener.accept() {
                 Ok((stream, _)) => {
+                    self.accepted.fetch_add(1, Ordering::SeqCst);
                     let _ = listener.set_nonblocking(false);
                     // An accepted socket can inherit the listener's non-blocking mode;
                     // `serve` reads with its own timeout and needs blocking.
@@ -3438,11 +3447,15 @@ pub fn login_scenario(port: i64, timeout_ms: i64, requests_json: String) -> Resu
     // its first accept, which the documented behaviour turns into a timeout; a port the
     // script holds open is only noticed by the bind, so it wins whenever the bind fails.
     let outcome = attempt.poll(timeout_ms);
+    let accepted = attempt.accepted();
     attempt.cancel();
     // Closing the listener, as the seam's `login.cancel()` does after `await` returns,
     // before the browser thread is joined: later connects are refused, not served.
     drop(attempt);
-    let served = drain_served(&served_rx);
+    let mut served = drain_served(&served_rx);
+    // The browser counts a request as it connects, and one more can connect in the instant
+    // between the sign-in's last connection and that close: the sign-in served what it accepted.
+    served.truncate(accepted);
     Ok(match outcome {
         Ok(token) => login_json(&normalize_tokens(&authorize), &token, "", &served, None),
         Err(LoginOutcome::Kind(kind)) => {
@@ -3587,12 +3600,15 @@ fn browse(
 }
 
 fn connect(port: u16, cancelled: &AtomicBool) -> Option<TcpStream> {
+    let address = SocketAddr::from((Ipv4Addr::LOCALHOST, port));
     let deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < deadline {
         if cancelled.load(Ordering::SeqCst) {
             return None;
         }
-        if let Ok(stream) = TcpStream::connect((Ipv4Addr::LOCALHOST, port)) {
+        // Bounded: a refused connect takes this stack two seconds to report, which would keep
+        // the browser in a scenario that has ended until the next one on the same port.
+        if let Ok(stream) = TcpStream::connect_timeout(&address, Duration::from_millis(50)) {
             return Some(stream);
         }
         thread::sleep(Duration::from_millis(10));
