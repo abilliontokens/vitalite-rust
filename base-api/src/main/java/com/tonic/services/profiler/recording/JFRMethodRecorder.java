@@ -24,8 +24,10 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Records Java Flight Recorder samples: Java execution, threads blocked in native code, and optionally allocations
@@ -298,10 +300,14 @@ public class JFRMethodRecorder {
 
     /**
      * Rebuilds the results of {@link NativeProfiler#analyzeAll} from its JSON
-     * document. Keys go into the rebuilt {@code HashMap}s in the order the port
-     * emits them — the order the Java getters emit — so their iteration, and
-     * every stable-sorted view over it, matches the Java path; flame children
-     * keep the emitted insertion order through {@code getOrCreateChild}.
+     * document. Each rebuilt {@code HashMap} gets the port's call sequence for
+     * the map it simulates — first-seen keys plus the hit calls after the last
+     * new key, which test the threshold at entry in JDK 11 and can resize —
+     * replayed through the same {@code computeIfAbsent}/{@code merge} calls the
+     * analyzer made, so capacity, bin order and treeification all land as the
+     * Java path's did. Counts are then set from the emitted rows, which the
+     * replay leaves structurally untouched. Flame children keep insertion
+     * order through {@code getOrCreateChild}.
      * @param json the document {@code analyzeAll} answered
      * @return the results, as {@code StackAnalyzer.results} builds them
      */
@@ -310,36 +316,38 @@ public class JFRMethodRecorder {
         JsonElement allocationsElement = root.get("allocations");
         MethodTimingResults.Allocations allocations = allocationsElement.isJsonNull() ? null : allocations(allocationsElement.getAsJsonObject());
         JsonElement locksElement = root.get("lockWaits");
-        MethodTimingResults.LockWaits lockWaits = locksElement.isJsonNull() ? null : new MethodTimingResults.LockWaits(lockTotals(locksElement.getAsJsonObject().getAsJsonArray("waits")));
+        MethodTimingResults.LockWaits lockWaits = locksElement.isJsonNull() ? null : new MethodTimingResults.LockWaits(lockTotals(locksElement.getAsJsonObject()));
         return new MethodTimingResults(
-                statsMap(root.getAsJsonArray("methods")),
+                statsMap(root.getAsJsonArray("methods"), root.getAsJsonArray("statsSeq")),
                 root.get("totalSamples").getAsInt(),
                 root.get("truncatedSamples").getAsInt(),
                 root.get("samplePeriodMs").getAsInt(),
                 root.get("start").getAsLong(),
                 root.get("end").getAsLong(),
                 flameNode(root.getAsJsonObject("flame"), null),
-                treeNode(root.getAsJsonObject("callTree"), null, false),
-                treeNode(root.getAsJsonObject("callersTree"), null, false),
-                methodNodes(root.getAsJsonArray("methodNodes")),
-                statsMap(root.getAsJsonArray("nativeMethods")),
+                treeNode(root.getAsJsonObject("callTree"), CallTreeNode.createRoot()),
+                treeNode(root.getAsJsonObject("callersTree"), CallTreeNode.createRoot()),
+                methodNodes(root.getAsJsonArray("methodNodes"), root.getAsJsonArray("nodesSeq")),
+                statsMap(root.getAsJsonArray("nativeMethods"), root.getAsJsonArray("nativeSeq")),
                 root.get("nativeSamples").getAsInt(),
                 allocations,
                 lockWaits);
     }
 
-    private static Map<String, MethodStats> statsMap(JsonArray rows) {
+    private static Map<String, MethodStats> statsMap(JsonArray rows, JsonArray sequence) {
         Map<String, MethodStats> stats = new HashMap<>();
+        for (JsonElement key : sequence) {
+            stats.computeIfAbsent(key.getAsString(), MethodStats::new);
+        }
         for (JsonElement element : rows) {
             JsonObject row = element.getAsJsonObject();
-            MethodStats method = new MethodStats(row.get("key").getAsString());
+            MethodStats method = stats.get(row.get("key").getAsString());
             for (int count = row.get("self").getAsInt(); count > 0; count--) {
                 method.incrementSelfSamples();
             }
             for (int count = row.get("total").getAsInt(); count > 0; count--) {
                 method.incrementTotalSamples();
             }
-            stats.put(method.methodKey, method);
         }
         return stats;
     }
@@ -359,211 +367,113 @@ public class JFRMethodRecorder {
         return node;
     }
 
-    private static CallTreeNode treeNode(JsonObject json, CallTreeNode parent, boolean putMode) {
-        String className = json.get("className").getAsString();
-        String methodName = json.get("method").getAsString();
-        String packageName = json.get("package").getAsString();
-        String key = className + '.' + methodName;
-        CallTreeNode node;
-        if (parent == null) {
-            node = CallTreeNode.createRoot();
-        } else if (putMode) {
-            node = new CallTreeNode(key, className, methodName, packageName);
-            parent.putRebuiltChild(node);
-        } else {
-            node = parent.getOrCreateChild(key, className, methodName, packageName);
-        }
+    private static CallTreeNode treeNode(JsonObject json, CallTreeNode node) {
         for (int count = json.get("total").getAsInt(); count > 0; count--) {
             node.addTotalSample();
         }
         for (int count = json.get("self").getAsInt(); count > 0; count--) {
             node.addSelfSample();
         }
-        JsonArray children = json.getAsJsonArray("children");
-        if (childrenPutMode(children)) {
-            for (JsonElement child : children) {
-                treeNode(child.getAsJsonObject(), node, true);
-            }
-        } else {
-            for (int index = children.size() - 1; index >= 0; index--) {
-                treeNode(children.get(index).getAsJsonObject(), node, false);
+        Map<String, JsonObject> childrenByKey = new HashMap<>();
+        for (JsonElement child : json.getAsJsonArray("children")) {
+            JsonObject childJson = child.getAsJsonObject();
+            childrenByKey.put(childJson.get("className").getAsString() + '.' + childJson.get("method").getAsString(), childJson);
+        }
+        Set<String> seen = new HashSet<>();
+        for (JsonElement key : json.getAsJsonArray("seq")) {
+            String childKey = key.getAsString();
+            JsonObject childJson = childrenByKey.get(childKey);
+            CallTreeNode childNode = node.getOrCreateChild(childKey, childJson.get("className").getAsString(),
+                    childJson.get("method").getAsString(), childJson.get("package").getAsString());
+            if (seen.add(childKey)) {
+                treeNode(childJson, childNode);
             }
         }
         return node;
     }
 
-    /**
-     * Whether rebuilding this child group by {@code put} in emitted order lands
-     * on the capacity the original {@code computeIfAbsent} map reached. The
-     * emitted order is bucket-ascending at that capacity, and the two insertion
-     * mechanisms end one resize apart ({@code put} grows at the threshold,
-     * {@code computeIfAbsent} one distinct key later), so the group is rebuilt
-     * by whichever mechanism's final capacity the emitted buckets prove.
-     */
-    private static boolean childrenPutMode(JsonArray children) {
-        if (children.size() <= 1) {
-            return false;
+    private static Map<String, CallTreeNode> methodNodes(JsonArray rows, JsonArray sequence) {
+        Map<String, JsonObject> rowsByKey = new HashMap<>();
+        for (JsonElement element : rows) {
+            JsonObject row = element.getAsJsonObject();
+            rowsByKey.put(row.get("key").getAsString(), row);
         }
-        List<String> keys = new ArrayList<>(children.size());
-        for (JsonElement child : children) {
-            JsonObject node = child.getAsJsonObject();
-            keys.add(node.get("className").getAsString() + '.' + node.get("method").getAsString());
-        }
-        int count = keys.size();
-        int putCap = 16;
-        while (count > putCap * 3 / 4) {
-            putCap *= 2;
-        }
-        int ciaCap = 16;
-        while (count - 1 > ciaCap * 3 / 4) {
-            ciaCap *= 2;
-        }
-        boolean putOk = bucketsAscending(keys, putCap);
-        boolean ciaOk = bucketsAscending(keys, ciaCap);
-        if (putOk != ciaOk) {
-            return putOk;
-        }
-        int inferred = 16;
-        for (int cap = 16; cap <= 8192; cap *= 2) {
-            if (bucketsAscending(keys, cap)) {
-                inferred = cap;
-            }
-        }
-        return inferred >= putCap;
-    }
-
-    private static boolean bucketsAscending(List<String> keys, int capacity) {
-        int previous = -1;
-        for (String key : keys) {
-            int bucket = spread(key) & (capacity - 1);
-            if (bucket < previous) {
-                return false;
-            }
-            previous = bucket;
-        }
-        return true;
-    }
-
-    private static int spread(String key) {
-        int hash = 0;
-        for (int index = 0; index < key.length(); index++) {
-            hash = 31 * hash + key.charAt(index);
-        }
-        return hash ^ (hash >>> 16);
-    }
-
-    private static Map<String, CallTreeNode> methodNodes(JsonArray rows) {
         Map<String, CallTreeNode> nodes = new HashMap<>();
+        for (JsonElement key : sequence) {
+            String nodeKey = key.getAsString();
+            JsonObject row = rowsByKey.get(nodeKey);
+            nodes.computeIfAbsent(nodeKey, ignored -> new CallTreeNode(nodeKey, row.get("className").getAsString(),
+                    row.get("methodName").getAsString(), row.get("packageName").getAsString()));
+        }
         for (JsonElement element : rows) {
             JsonObject row = element.getAsJsonObject();
             String key = row.get("key").getAsString();
-            CallTreeNode node = new CallTreeNode(key, row.get("className").getAsString(), row.get("methodName").getAsString(), row.get("packageName").getAsString());
+            CallTreeNode node = nodes.get(key);
             for (int count = row.get("self").getAsInt(); count > 0; count--) {
                 node.addSelfSample();
             }
             for (int count = row.get("total").getAsInt(); count > 0; count--) {
                 node.addTotalSample();
             }
-            rebuildPairs(node, row.getAsJsonArray("callers"), true);
-            rebuildPairs(node, row.getAsJsonArray("callees"), false);
-            nodes.put(key, node);
+            rebuildPairs(node, row.getAsJsonArray("callers"), row.getAsJsonArray("callersSeq"), true);
+            rebuildPairs(node, row.getAsJsonArray("callees"), row.getAsJsonArray("calleesSeq"), false);
         }
         return nodes;
     }
 
     /**
-     * Rebuilds one node's callers or callees from its emitted pairs. The pairs
-     * arrive count-sorted, ties in the original map's iteration order; the
-     * rebuilt map must iterate in an order whose stable count-sort is the
-     * emitted one. {@code put} appends and grows at the threshold, while
-     * {@code computeIfAbsent} prepends and grows one resize later, so the mode
-     * follows the capacity the emitted tie groups prove, exactly as for tree
-     * children: put forward at the put capacity, computeIfAbsent in reverse
-     * at the smaller one.
+     * Rebuilds one node's callers or callees. The port's call sequence for the
+     * node's map is replayed through {@code merge} ({@code addCaller}/
+     * {@code addCallee}) so the map grows, resizes and orders exactly as the
+     * analyzer's did; the emitted counts then overwrite the replay's, which
+     * {@code put} does in place without moving any entry.
      */
-    private static void rebuildPairs(CallTreeNode node, JsonArray pairs, boolean callers) {
-        if (pairsPutMode(pairs)) {
-            for (JsonElement pair : pairs) {
-                JsonArray entry = pair.getAsJsonArray();
-                if (callers) {
-                    node.putRebuiltCaller(entry.get(0).getAsString(), entry.get(1).getAsInt());
-                } else {
-                    node.putRebuiltCallee(entry.get(0).getAsString(), entry.get(1).getAsInt());
-                }
-            }
-        } else {
-            for (int index = pairs.size() - 1; index >= 0; index--) {
-                JsonArray entry = pairs.get(index).getAsJsonArray();
-                if (callers) {
-                    node.computeRebuiltCaller(entry.get(0).getAsString(), entry.get(1).getAsInt());
-                } else {
-                    node.computeRebuiltCallee(entry.get(0).getAsString(), entry.get(1).getAsInt());
-                }
+    private static void rebuildPairs(CallTreeNode node, JsonArray pairs, JsonArray sequence, boolean callers) {
+        for (JsonElement key : sequence) {
+            if (callers) {
+                node.addCaller(key.getAsString());
+            } else {
+                node.addCallee(key.getAsString());
             }
         }
-    }
-
-    private static boolean pairsPutMode(JsonArray pairs) {
-        if (pairs.size() <= 1) {
-            return true;
-        }
-        int count = pairs.size();
-        int putCap = 16;
-        while (count > putCap * 3 / 4) {
-            putCap *= 2;
-        }
-        int ciaCap = 16;
-        while (count - 1 > ciaCap * 3 / 4) {
-            ciaCap *= 2;
-        }
-        boolean putOk = tieBucketsAscending(pairs, putCap);
-        boolean ciaOk = tieBucketsAscending(pairs, ciaCap);
-        if (putOk != ciaOk) {
-            return putOk;
-        }
-        return true;
-    }
-
-    private static boolean tieBucketsAscending(JsonArray pairs, int capacity) {
-        int previous = -1;
-        int previousCount = 0;
-        boolean first = true;
         for (JsonElement pair : pairs) {
             JsonArray entry = pair.getAsJsonArray();
-            int count = entry.get(1).getAsInt();
-            if (first || count != previousCount) {
-                previous = -1;
-                previousCount = count;
-                first = false;
+            if (callers) {
+                node.putRebuiltCaller(entry.get(0).getAsString(), entry.get(1).getAsInt());
+            } else {
+                node.putRebuiltCallee(entry.get(0).getAsString(), entry.get(1).getAsInt());
             }
-            int bucket = spread(entry.get(0).getAsString()) & (capacity - 1);
-            if (bucket < previous) {
-                return false;
-            }
-            previous = bucket;
         }
-        return true;
     }
 
     private static MethodTimingResults.Allocations allocations(JsonObject json) {
-        Map<String, long[]> byClass = new HashMap<>();
-        for (JsonElement element : json.getAsJsonArray("byClass")) {
-            JsonArray row = element.getAsJsonArray();
-            byClass.put(row.get(0).getAsString(), new long[]{row.get(1).getAsLong(), row.get(2).getAsLong()});
-        }
-        Map<String, long[]> bySite = new HashMap<>();
-        for (JsonElement element : json.getAsJsonArray("bySite")) {
-            JsonArray row = element.getAsJsonArray();
-            bySite.put(row.get(0).getAsString(), new long[]{row.get(1).getAsLong(), row.get(2).getAsLong()});
-        }
+        Map<String, long[]> byClass = totalsMap(json.getAsJsonArray("byClass"), json.getAsJsonArray("byClassSeq"));
+        Map<String, long[]> bySite = totalsMap(json.getAsJsonArray("bySite"), json.getAsJsonArray("bySiteSeq"));
         return new MethodTimingResults.Allocations(json.get("totalBytes").getAsLong(), byClass, bySite);
     }
 
-    private static Map<String, long[]> lockTotals(JsonArray rows) {
-        Map<String, long[]> totals = new HashMap<>();
+    private static Map<String, long[]> totalsMap(JsonArray rows, JsonArray sequence) {
+        Map<String, long[]> values = new HashMap<>();
         for (JsonElement element : rows) {
             JsonArray row = element.getAsJsonArray();
-            totals.put(row.get(0).getAsString(), new long[]{row.get(1).getAsLong(), row.get(2).getAsLong(), row.get(3).getAsLong()});
+            values.put(row.get(0).getAsString(), new long[]{row.get(1).getAsLong(), row.get(2).getAsLong()});
+        }
+        Map<String, long[]> totals = new HashMap<>();
+        for (JsonElement key : sequence) {
+            totals.computeIfAbsent(key.getAsString(), values::get);
+        }
+        return totals;
+    }
+
+    private static Map<String, long[]> lockTotals(JsonObject json) {
+        Map<String, long[]> values = new HashMap<>();
+        for (JsonElement element : json.getAsJsonArray("waits")) {
+            JsonArray row = element.getAsJsonArray();
+            values.put(row.get(0).getAsString(), new long[]{row.get(1).getAsLong(), row.get(2).getAsLong(), row.get(3).getAsLong()});
+        }
+        Map<String, long[]> totals = new HashMap<>();
+        for (JsonElement key : json.getAsJsonArray("seq")) {
+            totals.computeIfAbsent(key.getAsString(), values::get);
         }
         return totals;
     }

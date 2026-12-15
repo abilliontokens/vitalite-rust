@@ -22,7 +22,7 @@ use jni::objects::{
 };
 use jni::sys::{jboolean, jdoubleArray, jint, jlong, jlongArray, jobjectArray, jstring};
 use jni::{Env, EnvUnowned, NativeMethod, jni_str};
-use stack_analyzer_rs::port::{Event, EventKind, FlameNode, Frame, Results, TreeNode};
+use stack_analyzer_rs::port::{Event, EventKind, FlameNode, Frame, HashSim, Results, TreeNode};
 use std::ffi::c_void;
 
 const CLASS_NAME: &str = "com/tonic/nativebridge/NativeProfiler";
@@ -692,6 +692,20 @@ fn json_joined<T>(items: &[T], render: impl Fn(&T) -> String) -> String {
     out
 }
 
+fn sim_sequence(sim: &HashSim) -> Vec<String> {
+    let mut seq = sim.keys.clone();
+    seq.extend(sim.trailing.iter().map(|&i| sim.keys[i].clone()));
+    seq
+}
+
+fn strings_json(items: &[String]) -> String {
+    json_joined(items, |item| {
+        let mut text = String::new();
+        push_escaped(&mut text, item);
+        text
+    })
+}
+
 fn flame_json(node: &FlameNode) -> String {
     json_object(&[
         ("method", JsonField::Str(&node.method)),
@@ -716,6 +730,7 @@ fn tree_json(node: &TreeNode) -> String {
             "children",
             JsonField::Raw(json_joined(&node.children, tree_json)),
         ),
+        ("seq", JsonField::Raw(strings_json(&sim_sequence(&node.sim)))),
     ])
 }
 
@@ -770,6 +785,8 @@ fn results_json(results: &Results) -> String {
             ("total", JsonField::Num(i64::from(node.total_samples))),
             ("callers", JsonField::Raw(pairs_json(&node.callers))),
             ("callees", JsonField::Raw(pairs_json(&node.callees))),
+            ("callersSeq", JsonField::Raw(strings_json(&sim_sequence(&node.callers_sim)))),
+            ("calleesSeq", JsonField::Raw(strings_json(&sim_sequence(&node.callees_sim)))),
         ]
     });
     let allocations = match &results.allocations {
@@ -778,25 +795,30 @@ fn results_json(results: &Results) -> String {
             ("totalBytes", JsonField::Num(allocations.total_bytes)),
             ("byClass", JsonField::Raw(rows_json(&allocations.by_class))),
             ("bySite", JsonField::Raw(rows_json(&allocations.by_site))),
+            ("byClassSeq", JsonField::Raw(strings_json(&results.alloc_class_seq))),
+            ("bySiteSeq", JsonField::Raw(strings_json(&results.alloc_site_seq))),
         ]),
     };
     let lock_waits = match &results.lock_waits {
         None => "null".to_string(),
-        Some(waits) => json_object(&[(
-            "waits",
-            JsonField::Raw(json_joined(&waits.waits, |row| {
-                let mut text = String::from("[");
-                push_escaped(&mut text, &row.0);
-                text.push(',');
-                text.push_str(&row.1.to_string());
-                text.push(',');
-                text.push_str(&row.2.to_string());
-                text.push(',');
-                text.push_str(&row.3.to_string());
-                text.push(']');
-                text
-            })),
-        )]),
+        Some(waits) => json_object(&[
+            (
+                "waits",
+                JsonField::Raw(json_joined(&waits.waits, |row| {
+                    let mut text = String::from("[");
+                    push_escaped(&mut text, &row.0);
+                    text.push(',');
+                    text.push_str(&row.1.to_string());
+                    text.push(',');
+                    text.push_str(&row.2.to_string());
+                    text.push(',');
+                    text.push_str(&row.3.to_string());
+                    text.push(']');
+                    text
+                })),
+            ),
+            ("seq", JsonField::Raw(strings_json(&results.lock_seq))),
+        ]),
     };
     json_object(&[
         (
@@ -825,6 +847,9 @@ fn results_json(results: &Results) -> String {
         ("methodNodes", JsonField::Raw(method_nodes)),
         ("allocations", JsonField::Raw(allocations)),
         ("lockWaits", JsonField::Raw(lock_waits)),
+        ("statsSeq", JsonField::Raw(strings_json(&results.stats_seq))),
+        ("nativeSeq", JsonField::Raw(strings_json(&results.native_seq))),
+        ("nodesSeq", JsonField::Raw(strings_json(&results.nodes_seq))),
     ])
 }
 

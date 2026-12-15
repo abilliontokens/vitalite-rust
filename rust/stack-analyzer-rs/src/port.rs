@@ -74,7 +74,7 @@ pub struct TreeNode {
     pub total: i32,
     pub self_samples: i32,
     pub children: Vec<TreeNode>,
-    sim: HashSim,
+    pub sim: HashSim,
 }
 
 impl TreeNode {
@@ -158,8 +158,8 @@ pub struct MethodNode {
     pub total_samples: i32,
     pub callers: Vec<(String, i32)>,
     pub callees: Vec<(String, i32)>,
-    callers_sim: HashSim,
-    callees_sim: HashSim,
+    pub callers_sim: HashSim,
+    pub callees_sim: HashSim,
     caller_counts: Vec<i32>,
     callee_counts: Vec<i32>,
 }
@@ -195,6 +195,12 @@ pub struct Results {
     pub method_nodes: Vec<MethodNode>,
     pub allocations: Option<Allocations>,
     pub lock_waits: Option<LockWaits>,
+    pub stats_seq: Vec<String>,
+    pub native_seq: Vec<String>,
+    pub nodes_seq: Vec<String>,
+    pub alloc_class_seq: Vec<String>,
+    pub alloc_site_seq: Vec<String>,
+    pub lock_seq: Vec<String>,
 }
 
 /// JDK 11 `HashMap` iteration-order simulator for the `computeIfAbsent`/`merge` paths
@@ -207,11 +213,12 @@ pub struct Results {
 /// HashMap: exact on 300 generated scenarios, diverging only inside forced tree bins;
 /// no recorded case reaches one).
 #[derive(Debug, Clone, Default)]
-struct HashSim {
+pub struct HashSim {
     cap: usize,
     thr: usize,
     buckets: Vec<Vec<usize>>,
-    keys: Vec<String>,
+    pub keys: Vec<String>,
+    pub trailing: Vec<usize>,
     index: HashMap<String, usize>,
 }
 
@@ -247,12 +254,17 @@ impl HashSim {
     }
 
     fn touch(&mut self, key: &str) -> usize {
-        if self.keys.len() > self.thr {
+        let over = self.keys.len() > self.thr;
+        if over {
             self.resize();
         }
         if let Some(&idx) = self.index.get(key) {
+            if over {
+                self.trailing.push(idx);
+            }
             return idx;
         }
+        self.trailing.clear();
         let h = Self::spread(key);
         let b = (h as usize) & (self.cap - 1);
         let idx = self.keys.len();
@@ -264,6 +276,12 @@ impl HashSim {
         }
         idx
     }
+}
+
+fn touch_sequence(sim: &HashSim) -> Vec<String> {
+    let mut seq = sim.keys.clone();
+    seq.extend(sim.trailing.iter().map(|&i| sim.keys[i].clone()));
+    seq
 }
 
 fn includes(filter_mode: i32, filter: &str, class_name: &str) -> bool {
@@ -582,6 +600,12 @@ pub fn analyze(
             by_site: by_site_out,
         }),
         lock_waits: locks_recorded.then_some(LockWaits { waits: waits_out }),
+        stats_seq: touch_sequence(&stats_sim),
+        native_seq: touch_sequence(&native_sim),
+        nodes_seq: touch_sequence(&nodes_sim),
+        alloc_class_seq: touch_sequence(&by_class_sim),
+        alloc_site_seq: touch_sequence(&by_site_sim),
+        lock_seq: touch_sequence(&waits_sim),
     }
 }
 
