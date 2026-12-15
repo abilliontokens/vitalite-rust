@@ -698,6 +698,131 @@ case("verifyScenario", msc(dataBase64=b64(b"manifest-bytes"), sig=BP256_SIG, pub
 case("verifyScenario", msc(dataBase64=b64(b"manifest-bytes"), sig=BP384_SIG, pub=BP384_PUB))
 case("verifyScenario", msc(dataBase64=b64(b"manifest-bytes"), sig=BP512_SIG, pub=BP512_PUB))
 case("verifyScenario", msc(dataBase64=b64(b"manifest-bytef"), sig=BP256_SIG, pub=BP256_PUB))
+# ---------------------------------------------------------------- round 2: URI validation (JDK java.net.URI)
+case("downloadScenario", dsc(url="http://h/\u00a0x"))
+case("downloadScenario", dsc(url="http://h/x?q=\u00a0"))
+case("downloadScenario", dsc(url="http://127.0.0.1:1/\u0080x"))
+case("downloadScenario", dsc(url="http://127.0.0.1:1/\u009fx"))
+case("downloadScenario", dsc(url="http://127.0.0.1:1/\u1680x"))
+case("downloadScenario", dsc(url="http://127.0.0.1:1/\u2007x"))
+case("downloadScenario", dsc(url="http://127.0.0.1:1/\u202fx"))
+case("downloadScenario", dsc(url="http://127.0.0.1:1/\u3000x"))
+case("downloadScenario", dsc(url="http://127.0.0.1:1/a[b]"))
+case("downloadScenario", dsc(url="http://127.0.0.1:1/a?x=[1]"))
+case("downloadScenario", dsc(url="http://[fe80::1%25eth0]:1/x"))
+case("downloadScenario", dsc(url="http://[::1]:1:2/x"))
+case("downloadScenario", dsc(url="http://[notipv6]/x"))
+case("downloadScenario", dsc(url="http://"))
+case("downloadScenario", dsc(url="http://127.0.0.1:4294967296/x"))
+case("downloadScenario", dsc(url="http://[::1]:4294967296/x"))
+case("manifestScenario", msc(official=False, url="http://h/\u00a0x"))
+
+# ---------------------------------------------------------------- round 2: file: query+fragment order
+case("manifestScenario", msc(official=False, url="file:///C:/no-such/x.bin?y#z"))
+case("downloadScenario", dsc(url="file:///C:/no-such/x.bin?y#z"))
+
+# ---------------------------------------------------------------- round 2: redirect Location validation
+def redir_route(loc):
+    return raw_route("/r", b"HTTP/1.1 302 Found\r\nLocation: " + loc + b"\r\nContent-Length: 0\r\n\r\n")
+
+case("manifestScenario", http_manifest([redir_route(b"/a b")], path="/r"))
+case("manifestScenario", http_manifest([redir_route(b"/a\tb")], path="/r"))
+case("manifestScenario", http_manifest([redir_route(b"/a\x01b")], path="/r"))
+case("manifestScenario", http_manifest([redir_route(b"/a?x y")], path="/r"))
+case("manifestScenario", http_manifest([
+    redir_route(b"/q\x01"),
+    route("/q", 200, body=VALID),
+], path="/r"))
+
+# ---------------------------------------------------------------- round 2: DER strictness (long-form lengths, redundant zero)
+def _der_parts(der):
+    def read_len(b, i):
+        first = b[i]
+        if first < 0x80:
+            return first, i + 1
+        n = first & 0x7F
+        val = 0
+        for k in range(n):
+            val = (val << 8) | b[i + 1 + k]
+        return val, i + 1 + n
+    assert der[0] == 0x30
+    slen, i = read_len(der, 1)
+    body = der[i:i + slen]
+    out = []
+    j = 0
+    while j < len(body):
+        assert body[j] == 2
+        ln, j2 = read_len(body, j + 1)
+        out.append(body[j2:j2 + ln])
+        j = j2 + ln
+    return out
+
+def _der_with_lenforms(r, s, seq_long=False, int_long=False):
+    def enc_len(n, force_long):
+        if n < 128 and not force_long:
+            return bytes([n])
+        if n < 256:
+            return b"\x81" + bytes([n])
+        return b"\x82" + n.to_bytes(2, "big")
+    def enc_int(v):
+        return b"\x02" + enc_len(len(v), int_long) + v
+    body = enc_int(r) + enc_int(s)
+    return b"\x30" + enc_len(len(body), seq_long) + body
+
+def _longform_case(key):
+    der = base64.b64decode(sign_b64(key, b"manifest-bytes"))
+    r, s = _der_parts(der)
+    for sl, il in ((True, False), (False, True)):
+        case("verifyScenario", msc(dataBase64=b64(b"manifest-bytes"),
+                                   sig=b64(_der_with_lenforms(r, s, sl, il)), pub=spki_b64(key)))
+
+for _k in (K256, K384, K521, KK256, K192, K224):
+    _longform_case(_k)
+
+def _bp_redundant_zero(sig_b64):
+    r, s = _der_parts(base64.b64decode(sig_b64))
+    return b64(_der_with_lenforms(b"\x00" + r, s))
+
+case("verifyScenario", msc(dataBase64=b64(b"manifest-bytes"), sig=_bp_redundant_zero(BP256_SIG), pub=BP256_PUB))
+case("verifyScenario", msc(dataBase64=b64(b"manifest-bytes"), sig=_bp_redundant_zero(BP384_SIG), pub=BP384_PUB))
+_bp_r, _bp_s = _der_parts(base64.b64decode(BP256_SIG))
+case("verifyScenario", msc(dataBase64=b64(b"manifest-bytes"),
+                            sig=b64(_der_with_lenforms(_bp_r, _bp_s, True, False)), pub=BP256_PUB))
+
+# ---------------------------------------------------------------- round 2: transport texts (101, head cuts, chunk extensions)
+case("manifestScenario", http_manifest([raw_route("/plugins.json", b"HTTP/1.1 101 Switching Protocols\r\nContent-Length: 0\r\n\r\n")]))
+case("downloadScenario", dsc(url="{BASE}/a.jar", bodyBase64=None,
+    server={"routes": [raw_route("/a.jar", b"HTTP/1.1 101 Switching Protocols\r\nContent-Length: 0\r\n\r\n")]}))
+case("downloadScenario", dsc(url="{BASE}/a.jar", bodyBase64=None,
+    server={"routes": [raw_route("/a.jar", b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5;ext=1\r\nhello\r\n0\r\n\r\n")]}))
+case("manifestScenario", http_manifest([raw_route("/plugins.json", b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5;ext=1\r\nhello\r\n0\r\n\r\n")]))
+for _cut in (b"", b"HT", b"HTTP/1.1 200 OK\r", b"HTTP/1.1 200 OK\r\n",
+             b"HTTP/1.1 200 OK\r\nContent-Len",
+             b"HTTP/1.1 200 OK\r\nContent-Length: 5",
+             b"HTTP/1.1 200 OK\r\nContent-Length: 5\r",
+             b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n",
+             b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r",
+             b"HTTP/1.1 200 OK\r\nX-A: b\r\n\r"):
+    case("manifestScenario", http_manifest([raw_route("/plugins.json", _cut)]))
+
+# ---------------------------------------------------------------- round 2: Gson EOF paths + malformed UTF-8 lengths
+for _body in (b'{"a":1', b'{"name":"x"', b'{"a":{"b":1', b'{"a":[1,2', b'{"plugins":["a"]',
+              b'{"a":{}', b'{"a":1e', b'{"a":[1]'):
+    case("manifestScenario", file_manifest(_body))
+for _bad in (bytes([0xE2, 0x82]), bytes([0xC3, 0x28]), bytes([0xE2, 0x28, 0xA1]),
+             bytes([0xF0, 0x28, 0x8C, 0xBC]), bytes([0xED, 0xA0, 0x80]),
+             bytes([0xE2, 0x28]), bytes([0x61, 0xF0, 0x9F, 0x91]), bytes([0xF5, 0x88, 0x98, 0xA0])):
+    case("stateScenario", msc(stateBase64=b64(_bad)))
+
+# ---------------------------------------------------------------- round 2: 204 handling (plain strip vs raw verbatim)
+case("manifestScenario", http_manifest([route("/plugins.json", 204, body="hello")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json", b"HTTP/1.1 204 No Content\r\nContent-Length: 5\r\n\r\nhello")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json", b"HTTP/1.1 204 No Content\r\nContent-Length: 0\r\n\r\nhello")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json", b"HTTP/1.1 204 No Content\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n")]))
+case("manifestScenario", http_manifest([raw_route("/plugins.json", b"HTTP/1.1 204 No Content\r\nContent-Length: abc\r\n\r\n")]))
+case("manifestScenario", http_manifest([route("/plugins.json", 304, body="hello")]))
+case("downloadScenario", dsc(url="{BASE}/a.jar", bodyBase64=None,
+    server={"routes": [route("/a.jar", 204, body="hello")]}))
 with open(OUT, "w", encoding="utf-8") as f:
     for c in cases:
         f.write(json.dumps(c, ensure_ascii=False) + "\n")

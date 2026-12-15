@@ -35,6 +35,13 @@ public final class SeamHttpServer {
     private static final ConcurrentHashMap<String, ServerSocket> RAW_SERVERS = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<String, List<String>> REQUESTS = new ConcurrentHashMap<>();
 
+    static {
+        // The plain HttpServer logs a timestamped WARNING whenever it forces
+        // contentLen = -1 (204/304/1xx responses); scenario stderr must stay deterministic.
+        java.util.logging.Logger.getLogger("com.sun.net.httpserver")
+                .setLevel(java.util.logging.Level.OFF);
+    }
+
     private SeamHttpServer() {
     }
 
@@ -167,6 +174,8 @@ public final class SeamHttpServer {
             return startRawServer(routes);
         }
 
+        java.util.logging.Logger.getLogger("com.sun.net.httpserver")
+                .setLevel(java.util.logging.Level.OFF);
         HttpServer http = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         String base = "http://127.0.0.1:" + http.getAddress().getPort();
         List<String> reqLog = new ArrayList<>();

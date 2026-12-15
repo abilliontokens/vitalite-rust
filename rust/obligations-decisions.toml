@@ -141,9 +141,9 @@ reason = "port of ProfilesSession.java, Profile.java, JagexAccount.java, JagexAc
 [[size]]
 adr = "ADR-017"
 unit = "api/src/main/java/com/tonic/seams/HubSeam.java"
-max = 8.0
+max = 9.2
 date = "2026-12-14"
-reason = "port of HubFetcher.java, HubSignature.java, HubState.java, HubRepo.java, HubVersions.java, HubManifest.java, HubPlugin.java (477 code lines) plus the JDK 11 HttpClient, URI, Paths and Base64 behavior they call, Gson 2.8.9's lenient reader and reflective binder, SunEC's ECDSA and DER rules, and the seam's scripted HTTP and raw servers; the bridged file is a 718-code-line seam. Library-surface amendment of ADR-017 (user decision 2026-12-14): the formula gives 2.1, the port measures 8.0x"
+reason = "port of HubFetcher.java, HubSignature.java, HubState.java, HubRepo.java, HubVersions.java, HubManifest.java, HubPlugin.java (477 code lines) plus the JDK 11 HttpClient, URI, Paths and Base64 behavior they call, Gson 2.8.9's lenient reader and reflective binder, SunEC's ECDSA and DER rules, and the seam's scripted HTTP and raw servers; the bridged file is a 718-code-line seam. Library-surface amendment of ADR-017 (user decision 2026-12-14): the formula gives 2.1, the port measured 8.0x at L1 before the verification round and 9.2x after it (the new lines mirror JDK URI character classes and authority parsing, SunEC DER strictness, and HttpClient header-parser and chunked-body error texts)"
 
 [[size]]
 adr = "ADR-017"

@@ -125,42 +125,70 @@ fn decode_java_utf8_lossy(bytes: &[u8]) -> JStr {
     String::from_utf8_lossy(bytes).encode_utf16().collect()
 }
 
-/// Strict UTF-8 decode; on failure the JDK `MalformedInputException` length as
-/// `Files.readString` reports it (1 for a sequence cut off by end of input, the
-/// remaining byte count otherwise, 1 for an invalid leading byte).
+/// Strict UTF-8 decode; on failure the JDK `MalformedInputException` length
+/// (`Input length = N`) as `StringCoding.decodeUTF8_0` (no-replace) computes it:
+/// 1 for a bad 2-byte continuation or a sequence cut off by end of input, 2 for a
+/// malformed second byte of a truncated 3-byte sequence, 3/4 for a malformed
+/// complete 3/4-byte sequence.
 fn decode_utf8_strict(bytes: &[u8]) -> Result<String, usize> {
+    fn cont(b: u8) -> bool {
+        b & 0xC0 == 0x80
+    }
+    fn malformed3_2(b1: u8, b2: u8) -> bool {
+        (b1 == 0xE0 && (b2 & 0xE0) == 0x80) || !cont(b2)
+    }
     let mut i = 0usize;
     while i < bytes.len() {
-        let b = bytes[i];
-        if b < 0x80 {
+        let b1 = bytes[i];
+        if b1 < 0x80 {
             i += 1;
             continue;
         }
-        let (need, min_cp, mut cp): (usize, u32, u32) = match b {
-            0xC2..=0xDF => (2, 0x80, u32::from(b & 0x1F)),
-            0xE0..=0xEF => (3, 0x800, u32::from(b & 0x0F)),
-            0xF0..=0xF4 => (4, 0x10000, u32::from(b & 0x07)),
-            _ => return Err(1),
-        };
-        let mut j = 1usize;
-        loop {
-            if i + j >= bytes.len() {
+        if (0xC2..=0xDF).contains(&b1) {
+            if i + 1 < bytes.len() {
+                if !cont(bytes[i + 1]) {
+                    return Err(1);
+                }
+                i += 2;
+            } else {
                 return Err(1);
             }
-            let cb = bytes[i + j];
-            if cb & 0xC0 != 0x80 {
-                return Err(bytes.len() - i);
+        } else if (0xE0..=0xEF).contains(&b1) {
+            if i + 2 < bytes.len() {
+                let (b2, b3) = (bytes[i + 1], bytes[i + 2]);
+                let malformed = (b1 == 0xE0 && (b2 & 0xE0) == 0x80) || !cont(b2) || !cont(b3);
+                if malformed {
+                    return Err(3);
+                }
+                let cp = (u32::from(b1 & 0x0F) << 12)
+                    | (u32::from(b2 & 0x3F) << 6)
+                    | u32::from(b3 & 0x3F);
+                if (0xD800..0xE000).contains(&cp) {
+                    return Err(3);
+                }
+                i += 3;
+            } else if i + 1 < bytes.len() && malformed3_2(b1, bytes[i + 1]) {
+                return Err(2);
+            } else {
+                return Err(1);
             }
-            cp = (cp << 6) | u32::from(cb & 0x3F);
-            j += 1;
-            if j == need {
-                break;
+        } else if (0xF0..=0xF7).contains(&b1) {
+            if i + 3 < bytes.len() {
+                let (b2, b3, b4) = (bytes[i + 1], bytes[i + 2], bytes[i + 3]);
+                let cp = (u32::from(b1 & 0x07) << 18)
+                    | (u32::from(b2 & 0x3F) << 12)
+                    | (u32::from(b3 & 0x3F) << 6)
+                    | u32::from(b4 & 0x3F);
+                if !cont(b2) || !cont(b3) || !cont(b4) || !(0x10000..=0x10FFFF).contains(&cp) {
+                    return Err(4);
+                }
+                i += 4;
+            } else {
+                return Err(1);
             }
+        } else {
+            return Err(1);
         }
-        if cp < min_cp || cp > 0x10FFFF || (0xD800..0xE000).contains(&cp) {
-            return Err(bytes.len() - i);
-        }
-        i += need;
     }
     match std::str::from_utf8(bytes) {
         Ok(s) => Ok(s.to_string()),
@@ -370,6 +398,8 @@ fn b64_encode(data: &[u8]) -> String {
 pub struct JavaError {
     pub class: String,
     pub message: Option<String>,
+    /// Head EOF before any response byte on a fresh connection (retry marker).
+    zero_eof: bool,
 }
 
 impl JavaError {
@@ -377,6 +407,7 @@ impl JavaError {
         JavaError {
             class: class.to_string(),
             message,
+            zero_eof: false,
         }
     }
     fn io(message: String) -> Self {
@@ -389,6 +420,7 @@ impl JavaError {
         JavaError {
             class: "java.lang.IllegalStateException".to_string(),
             message: Some(String::from_utf16_lossy(&message)),
+            zero_eof: false,
         }
     }
     fn message_units(&self) -> Option<JStr> {
@@ -415,15 +447,15 @@ fn io_reason(e: &io::Error) -> String {
 /// A `java.nio.file` failure text: `{path}: {reason}`, or just `{path}` for a missing file.
 fn fs_error(path: &Path, e: &io::Error) -> JavaError {
     let p = path.to_string_lossy().into_owned();
-    if e.kind() == io::ErrorKind::IsADirectory
-        || (path.is_dir() && e.kind() == io::ErrorKind::PermissionDenied)
-    {
-        JavaError::new("java.nio.file.AccessDeniedException", Some(p))
-    } else if p.starts_with("\\\\") {
+    if p.starts_with("\\\\") {
         JavaError::new(
             "java.nio.file.FileSystemException",
             Some(format!("{p}: {}\r\n", io_reason(e))),
         )
+    } else if e.kind() == io::ErrorKind::IsADirectory
+        || (e.kind() == io::ErrorKind::PermissionDenied && path.is_dir())
+    {
+        JavaError::new("java.nio.file.AccessDeniedException", Some(p))
     } else if e.kind() == io::ErrorKind::NotFound {
         JavaError::new("java.nio.file.NoSuchFileException", Some(p))
     } else if e.kind() == io::ErrorKind::PermissionDenied {
@@ -912,7 +944,7 @@ fn build_response_bytes(status: i64, headers: &[(String, String)], body: &[u8]) 
     for (k, v) in headers {
         head.push_str(&format!("{k}: {v}\r\n"));
     }
-    let no_body = body.is_empty() && (status == 204 || status == 304);
+    let no_body = status == 204 || status == 304 || (100..200).contains(&status);
     if !no_body {
         head.push_str(&format!("Content-length: {}\r\n", body.len()));
     }
@@ -972,7 +1004,7 @@ struct UrlParts {
     host: String,
     port: u16,
     port_overflow: Option<String>,
-    port_invalid: bool,
+    registry: bool,
     path: String,
     query: Option<String>,
     fragment: Option<String>,
@@ -997,16 +1029,666 @@ impl UrlParts {
     }
 }
 
-fn is_uri_illegal(u: u16) -> bool {
-    u <= 0x20
-        || u == 0x7F
-        || u == 0x85
-        || u == 0x2028
-        || u == 0x2029
-        || matches!(
-            u,
-            0x22 | 0x3C | 0x3E | 0x5C | 0x5E | 0x60 | 0x7B | 0x7C | 0x7D
-        )
+/// Non-ASCII chars `java.net.URI`'s scan rejects in escaped components (path,
+/// query, fragment, opaque part): `scanEscape` accepts a char only when
+/// `c > 128 && !Character.isSpaceChar(c) && !Character.isISOControl(c)` under
+/// JDK 11's Unicode 10.0 tables. Ranges generated by UriTableGen.java, a
+/// throwaway emitter run on JDK 11.0.32.1+1 probing `URI.create` for every
+/// char >= 0x80 in path and query positions (identical reject sets).
+const URI_NONASCII_REJECT: &[(u16, u16)] = &[
+    (0x0080, 0x00A0),
+    (0x1680, 0x1680),
+    (0x2000, 0x200A),
+    (0x2028, 0x2029),
+    (0x202F, 0x202F),
+    (0x205F, 0x205F),
+    (0x3000, 0x3000),
+];
+
+fn uri_nonascii_rejected(u: u16) -> bool {
+    URI_NONASCII_REJECT
+        .iter()
+        .any(|&(lo, hi)| u >= lo && u <= hi)
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum UriMask {
+    Path,
+    Uric,
+    UserInfo,
+    RegName,
+    Server,
+    ServerPercent,
+    ScopeId,
+    Digit,
+    Alpha,
+    Alnum,
+    Hex,
+}
+
+/// ASCII membership for JDK `URI` mask pairs (chars >= 128 never match).
+fn uri_mask_ascii(mask: UriMask, u: u16) -> bool {
+    if u >= 128 {
+        return false;
+    }
+    let c = u as u8;
+    let alnum = c.is_ascii_alphanumeric();
+    let mark = matches!(
+        c,
+        b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')'
+    );
+    match mask {
+        UriMask::Digit => c.is_ascii_digit(),
+        UriMask::Alpha => c.is_ascii_alphabetic(),
+        UriMask::Alnum => alnum,
+        UriMask::Hex => c.is_ascii_hexdigit(),
+        UriMask::Path => {
+            alnum
+                || mark
+                || matches!(
+                    c,
+                    b':' | b'@' | b'&' | b'=' | b'+' | b'$' | b',' | b';' | b'/'
+                )
+        }
+        UriMask::Uric => {
+            alnum
+                || mark
+                || matches!(
+                    c,
+                    b';' | b'/'
+                        | b'?'
+                        | b':'
+                        | b'@'
+                        | b'&'
+                        | b'='
+                        | b'+'
+                        | b'$'
+                        | b','
+                        | b'['
+                        | b']'
+                )
+        }
+        UriMask::UserInfo => {
+            alnum || mark || matches!(c, b';' | b':' | b'&' | b'=' | b'+' | b'$' | b',')
+        }
+        UriMask::RegName => {
+            alnum || mark || matches!(c, b'$' | b',' | b';' | b':' | b'@' | b'&' | b'=' | b'+')
+        }
+        UriMask::Server => {
+            alnum
+                || mark
+                || matches!(
+                    c,
+                    b';' | b':' | b'&' | b'=' | b'+' | b'$' | b',' | b'.' | b'@' | b'[' | b']'
+                )
+        }
+        UriMask::ServerPercent => {
+            alnum
+                || mark
+                || matches!(
+                    c,
+                    b';' | b':'
+                        | b'&'
+                        | b'='
+                        | b'+'
+                        | b'$'
+                        | b','
+                        | b'.'
+                        | b'@'
+                        | b'['
+                        | b']'
+                        | b'%'
+                )
+        }
+        UriMask::ScopeId => alnum || c == b'_' || c == b'.',
+    }
+}
+
+/// JDK `Parser.scan(start, end, lowMask, highMask)`: mask chars advance; when
+/// `escape` (the L_ESCAPED bit), `%` needs a hex pair and visible non-ASCII
+/// chars (above 128, not space/control per the generated table) advance too.
+fn uri_scan_mask(
+    units: &[u16],
+    start: usize,
+    end: usize,
+    mask: UriMask,
+    escape: bool,
+    url: &str,
+) -> Result<usize, JavaError> {
+    let mut i = start;
+    while i < end {
+        let u = units[i];
+        if u < 128 && uri_mask_ascii(mask, u) {
+            i += 1;
+            continue;
+        }
+        if escape {
+            if u == b'%' as u16 {
+                if i + 2 < end
+                    && uri_mask_ascii(UriMask::Hex, units[i + 1])
+                    && uri_mask_ascii(UriMask::Hex, units[i + 2])
+                {
+                    i += 3;
+                    continue;
+                }
+                return Err(JavaError::iae(format!(
+                    "Malformed escape pair at index {i}: {url}"
+                )));
+            }
+            if u > 128 && !uri_nonascii_rejected(u) {
+                i += 1;
+                continue;
+            }
+        }
+        break;
+    }
+    Ok(i)
+}
+
+fn uri_scan_plain(units: &[u16], start: usize, end: usize, mask: UriMask) -> usize {
+    let mut i = start;
+    while i < end && units[i] < 128 && uri_mask_ascii(mask, units[i]) {
+        i += 1;
+    }
+    i
+}
+
+fn uri_check_chars(
+    units: &[u16],
+    start: usize,
+    end: usize,
+    mask: UriMask,
+    escape: bool,
+    what: &str,
+    url: &str,
+) -> Result<(), JavaError> {
+    let p = uri_scan_mask(units, start, end, mask, escape, url)?;
+    if p < end {
+        Err(JavaError::iae(format!(
+            "Illegal character in {what} at index {p}: {url}"
+        )))
+    } else {
+        Ok(())
+    }
+}
+
+fn uri_units_string(units: &[u16]) -> String {
+    units
+        .iter()
+        .map(|&u| char::from_u32(u32::from(u)).unwrap_or('\u{FFFD}'))
+        .collect()
+}
+
+/// JDK `scanIPv4Address(start, n, strict)`; -1 when the interval does not
+/// start with an IPv4 address, `Malformed IPv4 address` otherwise.
+#[allow(clippy::never_loop)] // mirrors the JDK's for(;;) scan loop shape
+fn uri_scan_ipv4(
+    units: &[u16],
+    start: usize,
+    end: usize,
+    strict: bool,
+    url: &str,
+) -> Result<isize, JavaError> {
+    let m = {
+        let mut i = start;
+        while i < end
+            && units[i] < 128
+            && (uri_mask_ascii(UriMask::Digit, units[i]) || units[i] == b'.' as u16)
+        {
+            i += 1;
+        }
+        i
+    };
+    if m <= start || (strict && m != end) {
+        return Ok(-1);
+    }
+    fn scan_byte(units: &[u16], start: usize, end: usize) -> usize {
+        let q = uri_scan_plain(units, start, end, UriMask::Digit);
+        if q <= start {
+            return q;
+        }
+        let mut value: u64 = 0;
+        for &u in &units[start..q] {
+            value = value
+                .saturating_mul(10)
+                .saturating_add(u64::from(u - b'0' as u16));
+            if value > 255 {
+                return start;
+            }
+        }
+        q
+    }
+    fn scan_dot(units: &[u16], p: usize, m: usize) -> usize {
+        if p < m && units[p] == b'.' as u16 {
+            p + 1
+        } else {
+            p
+        }
+    }
+    let mut p = start;
+    let mut q: usize;
+    loop {
+        q = scan_byte(units, p, m);
+        if q <= p {
+            break;
+        }
+        p = q;
+        q = scan_dot(units, p, m);
+        if q <= p {
+            break;
+        }
+        p = q;
+        q = scan_byte(units, p, m);
+        if q <= p {
+            break;
+        }
+        p = q;
+        q = scan_dot(units, p, m);
+        if q <= p {
+            break;
+        }
+        p = q;
+        q = scan_byte(units, p, m);
+        if q <= p {
+            break;
+        }
+        p = q;
+        q = scan_dot(units, p, m);
+        if q <= p {
+            break;
+        }
+        p = q;
+        q = scan_byte(units, p, m);
+        if q <= p {
+            break;
+        }
+
+        if q < m {
+            break;
+        }
+        return Ok(q as isize);
+    }
+    Err(JavaError::iae(format!(
+        "Malformed IPv4 address at index {q}: {url}"
+    )))
+}
+
+fn uri_parse_ipv4(units: &[u16], start: usize, end: usize) -> isize {
+    let p = uri_scan_ipv4(units, start, end, false, "").unwrap_or(-1);
+    if p > start as isize && (p as usize) < end && units[p as usize] != b':' as u16 {
+        return -1;
+    }
+    p
+}
+
+fn uri_take_ipv4(
+    units: &[u16],
+    start: usize,
+    end: usize,
+    expected: &str,
+    url: &str,
+) -> Result<usize, JavaError> {
+    let p = uri_scan_ipv4(units, start, end, true, url)?;
+    if p <= start as isize {
+        return Err(JavaError::iae(format!(
+            "Expected {expected} at index {start}: {url}"
+        )));
+    }
+    Ok(p as usize)
+}
+
+/// JDK `parseHostname` (with `skipParseException`, partial consumption is
+/// returned instead of failing on the first illegal character).
+fn uri_parse_hostname(
+    units: &[u16],
+    start: usize,
+    end: usize,
+    skip: bool,
+    url: &str,
+) -> Result<usize, JavaError> {
+    fn scan_alnum_dash(units: &[u16], start: usize, end: usize) -> usize {
+        let mut i = start;
+        while i < end
+            && units[i] < 128
+            && (uri_mask_ascii(UriMask::Alnum, units[i]) || units[i] == b'-' as u16)
+        {
+            i += 1;
+        }
+        i
+    }
+    let mut p = start;
+    let mut l: isize = -1;
+    loop {
+        let q = uri_scan_plain(units, p, end, UriMask::Alnum);
+        if q <= p {
+            break;
+        }
+        l = p as isize;
+        p = q;
+        let q2 = scan_alnum_dash(units, p, end);
+        if q2 > p {
+            if units[q2 - 1] == b'-' as u16 {
+                return Err(JavaError::iae(format!(
+                    "Illegal character in hostname at index {}: {url}",
+                    q2 - 1
+                )));
+            }
+            p = q2;
+        }
+        let q3 = if p < end && units[p] == b'.' as u16 {
+            p + 1
+        } else {
+            p
+        };
+        if q3 <= p {
+            break;
+        }
+        p = q3;
+        if p >= end {
+            break;
+        }
+    }
+    if p < end && units[p] != b':' as u16 {
+        if skip {
+            return Ok(p);
+        }
+        return Err(JavaError::iae(format!(
+            "Illegal character in hostname at index {p}: {url}"
+        )));
+    }
+    if l < 0 {
+        return Err(JavaError::iae(format!(
+            "Expected hostname at index {start}: {url}"
+        )));
+    }
+    if l > start as isize && !uri_mask_ascii(UriMask::Alpha, units[l as usize]) {
+        return Err(JavaError::iae(format!(
+            "Illegal character in hostname at index {l}: {url}"
+        )));
+    }
+    Ok(p)
+}
+
+fn uri_scan_hex_seq(
+    units: &[u16],
+    start: usize,
+    end: usize,
+    count: &mut u32,
+    url: &str,
+) -> Result<isize, JavaError> {
+    let mut p = start;
+    let q = uri_scan_plain(units, p, end, UriMask::Hex);
+    if q <= p {
+        return Ok(-1);
+    }
+    if q < end && units[q] == b'.' as u16 {
+        return Ok(-1);
+    }
+    if q > p + 4 {
+        return Err(JavaError::iae(format!(
+            "IPv6 hexadecimal digit sequence too long at index {p}: {url}"
+        )));
+    }
+    *count += 2;
+    p = q;
+    while p < end {
+        if units[p] != b':' as u16 {
+            break;
+        }
+        if p + 1 < end && units[p + 1] == b':' as u16 {
+            break;
+        }
+        p += 1;
+        let q = uri_scan_plain(units, p, end, UriMask::Hex);
+        if q <= p {
+            return Err(JavaError::iae(format!(
+                "Expected digits for an IPv6 address at index {p}: {url}"
+            )));
+        }
+        if q < end && units[q] == b'.' as u16 {
+            p -= 1;
+            break;
+        }
+        if q > p + 4 {
+            return Err(JavaError::iae(format!(
+                "IPv6 hexadecimal digit sequence too long at index {p}: {url}"
+            )));
+        }
+        *count += 2;
+        p = q;
+    }
+    Ok(p as isize)
+}
+
+fn uri_scan_hex_post(
+    units: &[u16],
+    start: usize,
+    end: usize,
+    count: &mut u32,
+    url: &str,
+) -> Result<usize, JavaError> {
+    if start == end {
+        return Ok(start);
+    }
+    let q = uri_scan_hex_seq(units, start, end, count, url)?;
+    if q > start as isize {
+        let mut p = q as usize;
+        if p < end && units[p] == b':' as u16 {
+            p += 1;
+            p = uri_take_ipv4(units, p, end, "hex digits or IPv4 address", url)?;
+            *count += 4;
+        }
+        Ok(p)
+    } else {
+        let p = uri_take_ipv4(units, start, end, "hex digits or IPv4 address", url)?;
+        *count += 4;
+        Ok(p)
+    }
+}
+
+/// JDK `parseIPv6Reference`.
+fn uri_parse_ipv6(units: &[u16], start: usize, end: usize, url: &str) -> Result<usize, JavaError> {
+    let mut count: u32 = 0;
+    let mut compressed = false;
+    let mut p = start;
+    let at_colons = |i: usize| -> bool {
+        i + 1 < end && units[i] == b':' as u16 && units[i + 1] == b':' as u16
+    };
+    let q = uri_scan_hex_seq(units, p, end, &mut count, url)?;
+    if q > start as isize {
+        p = q as usize;
+        if at_colons(p) {
+            compressed = true;
+            p = uri_scan_hex_post(units, p + 2, end, &mut count, url)?;
+        } else if p < end && units[p] == b':' as u16 {
+            p = uri_take_ipv4(units, p + 1, end, "IPv4 address", url)?;
+            count += 4;
+        }
+    } else if at_colons(p) {
+        compressed = true;
+        p = uri_scan_hex_post(units, p + 2, end, &mut count, url)?;
+    }
+    if p < end {
+        return Err(JavaError::iae(format!(
+            "Malformed IPv6 address at index {start}: {url}"
+        )));
+    }
+    if count > 16 {
+        return Err(JavaError::iae(format!(
+            "IPv6 address too long at index {start}: {url}"
+        )));
+    }
+    if !compressed && count < 16 {
+        return Err(JavaError::iae(format!(
+            "IPv6 address too short at index {start}: {url}"
+        )));
+    }
+    if compressed && count == 16 {
+        return Err(JavaError::iae(format!(
+            "Malformed IPv6 address at index {start}: {url}"
+        )));
+    }
+    Ok(p)
+}
+
+struct AuthInfo {
+    host: Option<String>,
+    bracketed: bool,
+    port: i32,
+}
+
+/// JDK `parseServer`: `[<userinfo>@]<host>[:<port>]` over the authority range.
+fn uri_parse_server(
+    units: &[u16],
+    start: usize,
+    end: usize,
+    skip: bool,
+    url: &str,
+) -> Result<(AuthInfo, usize), JavaError> {
+    let mut p = start;
+    if let Some(at) = (p..end).find(|&k| units[k] == b'@' as u16) {
+        uri_check_chars(units, p, at, UriMask::UserInfo, true, "user info", url)?;
+        p = at + 1;
+    }
+    let (host, bracketed): (Option<String>, bool);
+    if p < end && units[p] == b'[' as u16 {
+        let hs = p + 1;
+        let close = (hs..end).find(|&k| units[k] == b']' as u16);
+        match close {
+            Some(q) if q > hs => {
+                match (hs..q).find(|&k| units[k] == b'%' as u16) {
+                    Some(r) => {
+                        uri_parse_ipv6(units, hs, r, url)?;
+                        if r + 1 == q {
+                            return Err(JavaError::iae(format!("scope id expected: {url}")));
+                        }
+                        uri_check_chars(units, r + 1, q, UriMask::ScopeId, false, "scope id", url)?;
+                    }
+                    None => {
+                        uri_parse_ipv6(units, hs, q, url)?;
+                    }
+                }
+                host = Some(uri_units_string(&units[hs..q]));
+                bracketed = true;
+                p = q + 1;
+            }
+            _ => {
+                let bad = close.unwrap_or(end);
+                return Err(JavaError::iae(format!(
+                    "Expected closing bracket for IPv6 address at index {bad}: {url}"
+                )));
+            }
+        }
+    } else {
+        let hstart = p;
+        let mut q = uri_parse_ipv4(units, p, end);
+        if q <= p as isize {
+            q = uri_parse_hostname(units, p, end, skip, url)? as isize;
+        }
+        p = q as usize;
+        host = Some(uri_units_string(&units[hstart..p]));
+        bracketed = false;
+    }
+    let mut port: i32 = -1;
+    if p < end && units[p] == b':' as u16 {
+        let ps = p + 1;
+        if end > ps {
+            uri_check_chars(units, ps, end, UriMask::Digit, false, "port number", url)?;
+            let mut value: u64 = 0;
+            for &u in &units[ps..end] {
+                value = value
+                    .saturating_mul(10)
+                    .saturating_add(u64::from(u - b'0' as u16));
+            }
+            if value > 2_147_483_647 {
+                return Err(JavaError::iae(format!(
+                    "Malformed port number at index {ps}: {url}"
+                )));
+            }
+            port = value as i32;
+        }
+        p = end;
+    } else if p < end && skip {
+        return Ok((
+            AuthInfo {
+                host,
+                bracketed,
+                port,
+            },
+            p,
+        ));
+    }
+    if p < end {
+        return Err(JavaError::iae(format!(
+            "Expected port number at index {p}: {url}"
+        )));
+    }
+    Ok((
+        AuthInfo {
+            host,
+            bracketed,
+            port,
+        },
+        p,
+    ))
+}
+
+/// JDK `parseAuthority` with `requireServerAuthority = false`: a server parse
+/// failure falls back to a registry-based authority when the range scans clean
+/// as one (host then stays undefined).
+fn uri_parse_authority(
+    units: &[u16],
+    start: usize,
+    end: usize,
+    url: &str,
+) -> Result<AuthInfo, JavaError> {
+    let registry = AuthInfo {
+        host: None,
+        bracketed: false,
+        port: -1,
+    };
+    let has_bracket = units[start..end].contains(&(b']' as u16));
+    let server_mask = if has_bracket {
+        UriMask::ServerPercent
+    } else {
+        UriMask::Server
+    };
+    let server_chars = uri_scan_mask(units, start, end, server_mask, true, url)? == end;
+    let reg_chars = uri_scan_mask(units, start, end, UriMask::RegName, true, url)? == end;
+    if reg_chars && !server_chars {
+        return Ok(registry);
+    }
+    if server_chars {
+        return match uri_parse_server(units, start, end, reg_chars, url) {
+            Ok((info, q)) => {
+                if q < end {
+                    if reg_chars {
+                        Ok(registry)
+                    } else {
+                        Err(JavaError::iae(format!(
+                            "Expected end of authority at index {q}: {url}"
+                        )))
+                    }
+                } else {
+                    Ok(info)
+                }
+            }
+            Err(e) => {
+                if reg_chars {
+                    Ok(registry)
+                } else {
+                    Err(e)
+                }
+            }
+        };
+    }
+    if reg_chars {
+        Ok(registry)
+    } else {
+        Err(JavaError::iae(format!(
+            "Illegal character in authority at index {start}: {url}"
+        )))
+    }
 }
 
 fn is_scheme_char(c: u16) -> bool {
@@ -1066,7 +1748,11 @@ fn parse_url(url: &str) -> Result<UrlParts, JavaError> {
         }
         authority_end = pos;
     }
-    let mut j = authority_end.min(units.len());
+    let mut j = if authority_end == usize::MAX {
+        rest_start
+    } else {
+        authority_end
+    };
     while j < units.len() {
         if units[j] == b'?' as u16 {
             query_start = j;
@@ -1093,12 +1779,44 @@ fn parse_url(url: &str) -> Result<UrlParts, JavaError> {
     } else {
         rest_start + 2
     };
+    // JDK parseAuthority runs before the path/query component checks.
+    if authority_end != usize::MAX && auth_start == authority_end && authority_end == units.len() {
+        return Err(JavaError::iae(format!(
+            "Expected authority at index {auth_start}: {url}"
+        )));
+    }
+    let auth_info = if auth_start != usize::MAX && auth_start < authority_end {
+        uri_parse_authority(&units, auth_start, authority_end, url)?
+    } else {
+        AuthInfo {
+            host: None,
+            bracketed: false,
+            port: -1,
+        }
+    };
+    let opaque = !scheme.is_empty()
+        && authority_end == usize::MAX
+        && (rest_start >= units.len() || units[rest_start] != b'/' as u16);
+    if opaque && (rest_start >= units.len() || units[rest_start] == b'#' as u16) {
+        return Err(JavaError::iae(format!(
+            "Expected scheme-specific part at index {rest_start}: {url}"
+        )));
+    }
     let hexval = |u: u16| -> bool {
         (b'0' as u16..=b'9' as u16).contains(&u)
             || (b'a' as u16..=b'f' as u16).contains(&u)
             || (b'A' as u16..=b'F' as u16).contains(&u)
     };
     for (idx, &u) in units.iter().enumerate() {
+        if idx < rest_start {
+            continue;
+        }
+        if idx == frag_start || idx == query_start {
+            continue;
+        }
+        if auth_start != usize::MAX && idx >= auth_start && idx < authority_end {
+            continue;
+        }
         if u == b'%' as u16 {
             let ok = idx + 2 < units.len() && hexval(units[idx + 1]) && hexval(units[idx + 2]);
             if !ok {
@@ -1108,20 +1826,23 @@ fn parse_url(url: &str) -> Result<UrlParts, JavaError> {
             }
             continue;
         }
-        if is_uri_illegal(u) {
-            let (component, reported_idx) = if idx < rest_start {
-                ("scheme name", idx)
-            } else if auth_start != usize::MAX && idx >= auth_start && idx < authority_end {
-                ("authority", idx - 1)
-            } else if idx >= frag_start {
-                ("fragment", idx)
-            } else if idx >= query_start {
-                ("query", idx)
-            } else {
-                ("path", idx)
-            };
+        let (mask, what) = if idx >= frag_start {
+            (UriMask::Uric, "fragment")
+        } else if idx >= query_start {
+            (UriMask::Uric, "query")
+        } else if opaque {
+            (UriMask::Uric, "opaque part")
+        } else {
+            (UriMask::Path, "path")
+        };
+        let illegal = if u < 128 {
+            !uri_mask_ascii(mask, u)
+        } else {
+            uri_nonascii_rejected(u)
+        };
+        if illegal {
             return Err(JavaError::iae(format!(
-                "Illegal character in {component} at index {reported_idx}: {url}"
+                "Illegal character in {what} at index {idx}: {url}"
             )));
         }
     }
@@ -1153,82 +1874,27 @@ fn parse_url(url: &str) -> Result<UrlParts, JavaError> {
     } else if let Some(hash) = tail.find('#') {
         fragment = Some(tail[hash + 1..].to_string());
     }
-    let hostport = authority.rsplit('@').next().unwrap_or("");
-    let (host, bracketed, port, port_overflow, port_invalid) = parse_host_port(hostport, &scheme);
+    let default_port: u16 = if scheme == "https" { 443 } else { 80 };
+    let (port, port_overflow) = match auth_info.port {
+        -1 => (default_port, None),
+        v if v > 65535 => (default_port, Some(v.to_string())),
+        v => (v as u16, None),
+    };
+    let registry = auth_info.host.is_none();
+    let host = auth_info.host.clone().unwrap_or_default();
     Ok(UrlParts {
         scheme,
         authority,
         has_authority,
-        bracketed,
+        bracketed: auth_info.bracketed,
         host,
         port,
         port_overflow,
-        port_invalid,
+        registry,
         path,
         query,
         fragment,
     })
-}
-
-fn parse_host_port(hostport: &str, scheme: &str) -> (String, bool, u16, Option<String>, bool) {
-    let default_port: u16 = if scheme == "https" { 443 } else { 80 };
-    let classify = |port_text: Option<&str>| -> (u16, Option<String>, bool) {
-        match port_text {
-            None => (default_port, None, false),
-            Some("") => (default_port, None, false),
-            Some(digits) if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) => {
-                let value: u64 = digits.parse().unwrap_or(u64::MAX);
-                if value > 65535 {
-                    let shown = digits.trim_start_matches('0');
-                    (
-                        default_port,
-                        Some(if shown.is_empty() {
-                            "0".to_string()
-                        } else {
-                            shown.to_string()
-                        }),
-                        false,
-                    )
-                } else {
-                    (value as u16, None, false)
-                }
-            }
-            Some(_) => (default_port, None, true),
-        }
-    };
-    if let Some(rest) = hostport.strip_prefix('[') {
-        if let Some(end) = rest.find(']') {
-            let host = rest[..end].to_string();
-            let port_text = rest[end + 1..].strip_prefix(':');
-            let (port, overflow, invalid) = classify(port_text);
-            return (host, true, port, overflow, invalid);
-        }
-        return (hostport.to_string(), true, default_port, None, true);
-    }
-    match hostport.rfind(':') {
-        Some(at) => {
-            let (port, overflow, invalid) = classify(Some(&hostport[at + 1..]));
-            (hostport[..at].to_string(), false, port, overflow, invalid)
-        }
-        None => (hostport.to_string(), false, default_port, None, false),
-    }
-}
-
-fn host_is_valid(parts: &UrlParts) -> bool {
-    if parts.port_invalid || parts.host.is_empty() {
-        return false;
-    }
-    if parts.bracketed {
-        return parts.host.contains(':')
-            && parts
-                .host
-                .chars()
-                .all(|c| c.is_ascii_hexdigit() || matches!(c, ':' | '.' | '%'));
-    }
-    parts
-        .host
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
 }
 
 /// The `HttpRequest` builder checks: defined scheme, http/https only, server authority with a host.
@@ -1236,7 +1902,7 @@ fn check_scheme_and_host(parts: &UrlParts, url: &str) -> Result<(), JavaError> {
     match parts.scheme.as_str() {
         "" => Err(JavaError::iae("URI with undefined scheme".to_string())),
         "http" | "https" => {
-            if !parts.has_authority || !host_is_valid(parts) {
+            if !parts.has_authority || parts.registry || parts.host.is_empty() {
                 Err(JavaError::iae(format!("unsupported URI {url}")))
             } else {
                 Ok(())
@@ -1527,12 +2193,181 @@ fn head_end(buffer: &[u8]) -> Option<(usize, usize)> {
     best
 }
 
+/// `Http1HeaderParser.currentStateMessage()` for a head cut off by EOF: the JDK
+/// parser state and the partially accumulated line (`sb`) at end of input.
+/// Header bytes become chars by sign-extending the byte, as `(char) byte` does.
+fn jdk_head_eof_message(bytes: &[u8]) -> String {
+    #[derive(Clone, Copy, PartialEq)]
+    enum St {
+        Initial,
+        StatusLine,
+        StatusFoundCr,
+        StatusEnd,
+        StatusEndCr,
+        Header,
+        HeaderFoundCr,
+        HeaderFoundCrLf,
+        HeaderFoundCrLfCr,
+        Finished,
+    }
+    fn state_name(s: St) -> &'static str {
+        match s {
+            St::Initial => "INITIAL",
+            St::StatusLine => "STATUS_LINE",
+            St::StatusFoundCr => "STATUS_LINE_FOUND_CR",
+            St::StatusEnd => "STATUS_LINE_END",
+            St::StatusEndCr => "STATUS_LINE_END_CR",
+            St::Header => "HEADER",
+            St::HeaderFoundCr => "HEADER_FOUND_CR",
+            St::HeaderFoundCrLf => "HEADER_FOUND_CR_LF",
+            St::HeaderFoundCrLfCr => "HEADER_FOUND_CR_LF_CR",
+            St::Finished => "FINISHED",
+        }
+    }
+    let unit = |i: usize| -> u16 { bytes[i] as i8 as u16 };
+    let mut state = St::Initial;
+    let mut sb: Vec<u16> = Vec::new();
+    let mut i = 0usize;
+    'outer: while i < bytes.len() {
+        match state {
+            St::Initial => {
+                state = St::StatusLine;
+            }
+            St::StatusLine => {
+                let c = unit(i);
+                i += 1;
+                if c == b'\r' as u16 {
+                    state = St::StatusFoundCr;
+                } else if c == b'\n' as u16 {
+                    sb.clear();
+                    state = St::StatusEnd;
+                } else {
+                    sb.push(c);
+                }
+            }
+            St::StatusFoundCr => {
+                let c = unit(i);
+                i += 1;
+                if c == b'\n' as u16 {
+                    sb.clear();
+                    state = St::StatusEnd;
+                } else {
+                    break 'outer;
+                }
+            }
+            St::StatusEnd => {
+                let c = unit(i);
+                i += 1;
+                if c == b'\r' as u16 {
+                    state = St::StatusEndCr;
+                } else if c == b'\n' as u16 {
+                    state = St::Finished;
+                    break 'outer;
+                } else {
+                    sb.push(c);
+                    state = St::Header;
+                }
+            }
+            St::StatusEndCr => {
+                let c = unit(i);
+
+                if c == b'\n' as u16 {
+                    state = St::Finished;
+                }
+                break 'outer;
+            }
+            St::Header => {
+                let c = unit(i);
+                i += 1;
+                if c == b'\r' as u16 {
+                    state = St::HeaderFoundCr;
+                } else if c == b'\n' as u16 {
+                    state = St::HeaderFoundCrLf;
+                } else {
+                    sb.push(if c == b'\t' as u16 { b' ' as u16 } else { c });
+                }
+            }
+            St::HeaderFoundCr => {
+                let c = unit(i);
+                i += 1;
+                if c == b'\n' as u16 {
+                    state = St::HeaderFoundCrLf;
+                } else if c == b' ' as u16 || c == b'\t' as u16 {
+                    sb.push(b' ' as u16);
+                    state = St::Header;
+                } else {
+                    sb.clear();
+                    sb.push(c);
+                    state = St::Header;
+                }
+            }
+            St::HeaderFoundCrLf => {
+                let c = unit(i);
+                i += 1;
+                if c == b'\r' as u16 {
+                    sb.clear();
+                    state = St::HeaderFoundCrLfCr;
+                } else if c == b'\n' as u16 {
+                    sb.clear();
+                    state = St::Finished;
+                    break 'outer;
+                } else if c == b' ' as u16 || c == b'\t' as u16 {
+                    sb.push(b' ' as u16);
+                    state = St::Header;
+                } else {
+                    sb.clear();
+                    sb.push(c);
+                    state = St::Header;
+                }
+            }
+            St::HeaderFoundCrLfCr => {
+                let c = unit(i);
+
+                if c == b'\n' as u16 {
+                    state = St::Finished;
+                }
+                break 'outer;
+            }
+            St::Finished => break 'outer,
+        }
+    }
+    if state == St::Initial {
+        return "HTTP/1.1 header parser received no bytes".to_string();
+    }
+    let sb_string: String = sb
+        .iter()
+        .map(|&u| char::from_u32(u32::from(u)).unwrap_or('\u{FFFD}'))
+        .collect();
+    match state {
+        St::StatusLine | St::StatusFoundCr | St::StatusEnd | St::StatusEndCr => format!(
+            "parsing HTTP/1.1 status line, receiving [{sb_string}], parser state [{}]",
+            state_name(state)
+        ),
+        St::Header | St::HeaderFoundCr | St::HeaderFoundCrLf | St::HeaderFoundCrLfCr => {
+            let disp = match sb_string.find(':') {
+                Some(at) => format!("{}...", &sb_string[..at + 1]),
+                None => sb_string.clone(),
+            };
+            format!(
+                "parsing HTTP/1.1 header, receiving [{disp}], parser state [{}]",
+                state_name(state)
+            )
+        }
+        St::Finished => format!(
+            "HTTP/1.1 parser receiving [{sb_string}], parser state [{}]",
+            state_name(state)
+        ),
+        St::Initial => "HTTP/1.1 header parser received no bytes".to_string(),
+    }
+}
+
 /// Reads a response head; returns (head_bytes, leftover_body_bytes). The deadline, when set,
 /// bounds the wait for the complete head (the JDK request timeout); expiry is HttpTimeoutException.
 fn read_head_from(
     stream: &mut Conn,
     initial: &[u8],
     deadline: Option<std::time::Instant>,
+    first_head: bool,
 ) -> Result<(Vec<u8>, Vec<u8>), JavaError> {
     let mut buffer: Vec<u8> = initial.to_vec();
     let mut chunk = [0u8; 8192];
@@ -1557,7 +2392,11 @@ fn read_head_from(
         };
         stream.set_read_timeout(timeout);
         match stream.read(&mut chunk) {
-            Ok(0) => return Err(JavaError::io("EOF reached while reading".to_string())),
+            Ok(0) => {
+                let mut err = JavaError::io(jdk_head_eof_message(&buffer));
+                err.zero_eof = first_head && buffer.is_empty();
+                return Err(err);
+            }
             Ok(n) => buffer.extend_from_slice(&chunk[..n]),
             Err(e) => {
                 if deadline.is_some()
@@ -1571,7 +2410,9 @@ fn read_head_from(
                 if deadline.is_some_and(|dl| std::time::Instant::now() >= dl) {
                     return Err(timeout_error());
                 }
-                return Err(read_io_error(stream.is_tls(), &e));
+                let mut err = JavaError::io(jdk_head_eof_message(&buffer));
+                err.zero_eof = first_head && buffer.is_empty();
+                return Err(err);
             }
         }
     }
@@ -1603,10 +2444,14 @@ fn read_response_head(
     deadline: Option<std::time::Instant>,
 ) -> Result<HeadParts, JavaError> {
     let mut leftover = initial.to_vec();
+    let mut first_head = true;
     loop {
-        let (head, rest) = read_head_from(stream, &leftover, deadline)?;
-        // Header bytes decode as ISO-8859-1 in the JDK (byte == code point).
-        let head_text: String = head.iter().map(|&b| b as char).collect();
+        let (head, rest) = read_head_from(stream, &leftover, deadline, first_head)?;
+        // Header bytes become chars by sign-extending the byte, as `(char) byte` does.
+        let head_text: String = head
+            .iter()
+            .map(|&b| char::from_u32(u32::from(b as i8 as u16)).unwrap_or('\u{FFFD}'))
+            .collect();
         let mut lines = head_text.split('\n');
         let status_line = lines.next().unwrap_or("").trim_end_matches('\r');
         if !status_line.starts_with("HTTP/") || status_line.chars().count() < 12 {
@@ -1627,29 +2472,43 @@ fn read_response_head(
         };
         let status = status_i as u16;
         let mut headers: Vec<(String, String)> = Vec::new();
-        for line in lines {
+        for raw_line in lines {
+            let line_owned;
+            let line: &str = if raw_line.contains('\t') {
+                line_owned = raw_line.replace('\t', " ");
+                &line_owned
+            } else {
+                raw_line
+            };
             let line = line.trim_end_matches('\r');
             if line.is_empty() {
                 break;
             }
             if let Some(at) = line.find(':') {
                 headers.push((
-                    line[..at].trim().to_ascii_lowercase(),
-                    line[at + 1..]
-                        .trim_matches(|c| c == ' ' || c == '\t')
-                        .to_string(),
+                    line[..at]
+                        .trim_matches(|c: char| c <= ' ')
+                        .to_ascii_lowercase(),
+                    line[at + 1..].trim_matches(|c: char| c <= ' ').to_string(),
                 ));
             }
         }
         if (100..200).contains(&status) && status != 101 {
             leftover = rest;
+            first_head = false;
             continue;
+        }
+        if status == 101 {
+            return Err(JavaError::io("EOF reached while reading".to_string()));
         }
         let content_length = match headers.iter().find(|(k, _)| k == "content-length") {
             Some((_, v)) => Some(parse_content_length(v)?),
             None => None,
         };
-        if status == 204 && content_length.is_some_and(|cl| cl > 0) {
+        if status == 204
+            && (content_length.is_some_and(|cl| cl != 0)
+                || header_value(&headers, "transfer-encoding").is_some())
+        {
             return Err(JavaError::io(
                 "unexpected content length header with 204 response".to_string(),
             ));
@@ -1855,14 +2714,7 @@ fn read_body_bytes(
     }
     if is_chunked(&head.headers) {
         return match read_chunked_body(stream, &head.leftover, sink) {
-            Err(e)
-                if streaming
-                    && e.message
-                        .as_deref()
-                        .is_some_and(|m| m.starts_with("chunked transfer encoding, state:")) =>
-            {
-                Err(JavaError::io("closed".to_string()))
-            }
+            Err(_) if streaming => Err(JavaError::io("closed".to_string())),
             other => other,
         };
     }
@@ -1893,22 +2745,14 @@ struct RawResponse {
     head: HeadParts,
 }
 
-fn encode_target_component(s: &str, redirected: bool) -> String {
+fn encode_target_component(s: &str, _redirected: bool) -> String {
     let mut out = String::with_capacity(s.len());
     for ch in s.chars() {
-        let cp = ch as u32;
-        if cp < 0x80 {
+        if (ch as u32) < 0x80 {
             out.push(ch);
-        } else if !redirected {
+        } else {
             let mut buf = [0u8; 4];
             for b in ch.encode_utf8(&mut buf).as_bytes() {
-                let _ = write!(out, "%{b:02X}");
-            }
-        } else {
-            let mapped = 0xFF00 | (cp | 0x40);
-            let mapped_char = char::from_u32(mapped).unwrap_or('\u{FFFD}');
-            let mut buf = [0u8; 4];
-            for b in mapped_char.encode_utf8(&mut buf).as_bytes() {
                 let _ = write!(out, "%{b:02X}");
             }
         }
@@ -1970,8 +2814,31 @@ fn send_request(url: &str, timeout_secs: i64, redirected: bool) -> Result<RawRes
     let timeout = check_timeout(timeout_secs)?;
     check_scheme_and_host(&parts, url)?;
     let deadline = std::time::Instant::now() + timeout;
-    let mut conn = connect_and_wrap(&parts, timeout)?;
-    let target = request_target(&parts, redirected);
+    // The JDK retries once when the connection dies before any response byte:
+    // resend the whole request on a fresh connection.
+    let mut attempt = 0u32;
+    loop {
+        match send_head_attempt(&parts, timeout, deadline, redirected) {
+            Ok(resp) => return Ok(resp),
+            Err(e) => {
+                if attempt == 0 && e.zero_eof {
+                    attempt += 1;
+                    continue;
+                }
+                return Err(e);
+            }
+        }
+    }
+}
+
+fn send_head_attempt(
+    parts: &UrlParts,
+    timeout: Duration,
+    deadline: std::time::Instant,
+    redirected: bool,
+) -> Result<RawResponse, JavaError> {
+    let mut conn = connect_and_wrap(parts, timeout)?;
+    let target = request_target(parts, redirected);
     let host_header = parts.host_header();
     let request = format!(
         "GET {target} HTTP/1.1\r\nHost: {host_header}\r\nUser-Agent: VitaLite-Hub\r\nCache-Control: no-cache\r\nConnection: close\r\n\r\n"
@@ -2034,6 +2901,7 @@ fn http_get(url: &str, timeout_secs: i64) -> Result<(u16, Vec<u8>), JavaError> {
                     "java.io.IOException: Invalid redirection".to_string(),
                 ));
             };
+            let _ = parse_url(&location)?;
             let next = resolve_redirect(&current, &location)?;
             let cur_scheme = scheme_of(&current);
             let next_scheme = scheme_of(&next);
@@ -2102,11 +2970,11 @@ fn file_url_path(url: &str) -> Result<PathBuf, JavaError> {
     if !rest.starts_with('/') {
         return Err(JavaError::iae("URI is not hierarchical".to_string()));
     }
-    if parts.query.is_some() {
-        return Err(JavaError::iae("URI has a query component".to_string()));
-    }
     if parts.fragment.is_some() {
         return Err(JavaError::iae("URI has a fragment component".to_string()));
+    }
+    if parts.query.is_some() {
+        return Err(JavaError::iae("URI has a query component".to_string()));
     }
     if parts.has_authority {
         if parts.authority.contains('@') {
@@ -2271,6 +3139,7 @@ fn http_download(url: &str, timeout_secs: i64, file: &Path) -> Result<u16, JavaE
                     "java.io.IOException: Invalid redirection".to_string(),
                 ));
             };
+            let _ = parse_url(&location)?;
             let next = resolve_redirect(&current, &location)?;
             let cur_scheme = scheme_of(&current);
             let next_scheme = scheme_of(&next);
@@ -2488,7 +3357,7 @@ impl Reader {
                 self.path_indices[top] += 1;
             }
             if top < self.path_names.len() {
-                self.path_names[top] = None;
+                self.path_names[top] = Some(ju("null"));
             }
         }
     }
@@ -4576,6 +5445,38 @@ fn read_tlv(data: &[u8], tag: u8) -> Option<(&[u8], &[u8])> {
     ))
 }
 
+/// Signature DER reader: canonical lengths only (SunEC rejects long-form
+/// lengths that a short form could express, and indefinite form).
+fn read_tlv_strict(data: &[u8], tag: u8) -> Option<(&[u8], &[u8])> {
+    if data.len() < 2 || data[0] != tag {
+        return None;
+    }
+    let first = data[1];
+    let (len, header_len) = if first < 0x80 {
+        (usize::from(first), 2usize)
+    } else {
+        let count = usize::from(first & 0x7F);
+        if count == 0 || count > 4 || data.len() < 2 + count || data[2] == 0 {
+            return None;
+        }
+        let mut value = 0usize;
+        for &b in &data[2..2 + count] {
+            value = (value << 8) | usize::from(b);
+        }
+        if value < 0x80 {
+            return None;
+        }
+        (value, 2 + count)
+    };
+    if data.len() < header_len + len {
+        return None;
+    }
+    Some((
+        &data[header_len..header_len + len],
+        &data[header_len + len..],
+    ))
+}
+
 fn parse_spki(der: &[u8]) -> Option<(Curve, Vec<u8>)> {
     let (outer, rest) = read_tlv(der, 0x30)?;
     if !rest.is_empty() {
@@ -4617,20 +5518,18 @@ fn parse_spki(der: &[u8]) -> Option<(Curve, Vec<u8>)> {
 }
 
 /// DER `SEQUENCE { INTEGER r, INTEGER s }` to fixed-width big-endian scalars.
-/// INTEGER contents are unsigned magnitudes; `strict` rejects a leading zero
-/// that is not needed (next byte below 0x80), as SunEC's decoder does.
-fn parse_der_rs(der: &[u8], field_len: usize, strict: bool) -> Option<(Vec<u8>, Vec<u8>)> {
-    fn conv(b: &[u8], field_len: usize, strict: bool) -> Option<Vec<u8>> {
+/// Canonical DER only, as SunEC's decoder requires: minimal (shortest-form)
+/// lengths, and a leading zero byte on an INTEGER only when the next byte is
+/// at least 0x80. INTEGER contents are unsigned magnitudes (a bare high-bit
+/// first byte is accepted), on every curve including brainpool.
+fn parse_der_rs(der: &[u8], field_len: usize) -> Option<(Vec<u8>, Vec<u8>)> {
+    fn conv(b: &[u8], field_len: usize) -> Option<Vec<u8>> {
         if b.is_empty() {
             return None;
         }
         let mut v = b;
         if v.len() > 1 && v[0] == 0 {
-            if strict {
-                if v[1] < 0x80 {
-                    return None;
-                }
-            } else if v[1] == 0 {
+            if v[1] < 0x80 {
                 return None;
             }
             v = &v[1..];
@@ -4642,19 +5541,16 @@ fn parse_der_rs(der: &[u8], field_len: usize, strict: bool) -> Option<(Vec<u8>, 
         out.extend_from_slice(v);
         Some(out)
     }
-    let (outer, rest) = read_tlv(der, 0x30)?;
+    let (outer, rest) = read_tlv_strict(der, 0x30)?;
     if !rest.is_empty() {
         return None;
     }
-    let (r_bytes, rest1) = read_tlv(outer, 0x02)?;
-    let (s_bytes, rest2) = read_tlv(rest1, 0x02)?;
+    let (r_bytes, rest1) = read_tlv_strict(outer, 0x02)?;
+    let (s_bytes, rest2) = read_tlv_strict(rest1, 0x02)?;
     if !rest2.is_empty() {
         return None;
     }
-    Some((
-        conv(r_bytes, field_len, strict)?,
-        conv(s_bytes, field_len, strict)?,
-    ))
+    Some((conv(r_bytes, field_len)?, conv(s_bytes, field_len)?))
 }
 
 #[allow(deprecated)]
@@ -4810,7 +5706,7 @@ fn ecdsa_verify(curve: &Curve, point: &[u8], data: &[u8], sig_der: &[u8]) -> boo
     let fixed: Vec<u8> = if matches!(curve, Curve::Brainpool(_)) {
         Vec::new()
     } else {
-        let Some((r, s)) = parse_der_rs(sig_der, field_len, true) else {
+        let Some((r, s)) = parse_der_rs(sig_der, field_len) else {
             return false;
         };
         let Some(f) = normalize_rs(&r, &s, &order) else {
@@ -5011,7 +5907,7 @@ fn brainpool_verify(index: usize, point: &[u8], data: &[u8], sig_der: &[u8]) -> 
     if lhs != rhs {
         return false;
     }
-    let Some((r_bytes, s_bytes)) = parse_der_rs(sig_der, field_len, false) else {
+    let Some((r_bytes, s_bytes)) = parse_der_rs(sig_der, field_len) else {
         return false;
     };
     let r = BigUint::from_bytes_be(&r_bytes);
