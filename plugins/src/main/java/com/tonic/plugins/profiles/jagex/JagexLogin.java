@@ -1,5 +1,7 @@
 package com.tonic.plugins.profiles.jagex;
 
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeJagex;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -47,11 +49,13 @@ public class JagexLogin {
 
     private final int port;
     private final String state = randomToken(STATE_BYTES);
+    private final String nonce = randomToken(NONCE_BYTES);
     private final String authorizeUrl = AUTHORIZE_ENDPOINT + "?response_type=id_token+code&client_id=" + CLIENT_ID
-            + "&nonce=" + percentEncode(randomToken(NONCE_BYTES)) + "&state=" + percentEncode(state)
+            + "&nonce=" + percentEncode(nonce) + "&state=" + percentEncode(state)
             + "&prompt=login&scope=openid+offline";
     private volatile ServerSocket server;
     private volatile boolean cancelled;
+    private volatile long nativeHandle;
 
     public JagexLogin() {
         this(LOOPBACK_PORT);
@@ -70,6 +74,9 @@ public class JagexLogin {
      * @return the URL the browser signs in at, with this sign-in's random nonce and state
      */
     public String getAuthorizeUrl() {
+        if (NativeBridge.use("jagex-auth")) {
+            return NativeJagex.buildAuthorizeUrl(state, nonce);
+        }
         return authorizeUrl;
     }
 
@@ -85,6 +92,30 @@ public class JagexLogin {
      */
     public String await(Consumer<String> openBrowser, Duration timeout) throws IOException, JagexLoginException {
         long deadline = System.nanoTime() + timeout.toNanos();
+        if (NativeBridge.use("jagex-auth")) {
+            long handle;
+            try {
+                handle = NativeJagex.loginNew(port, state);
+            } catch (BindException e) {
+                throw new JagexLoginException(JagexLoginException.Kind.PORT_IN_USE);
+            }
+            nativeHandle = handle;
+            try {
+                if (cancelled) {
+                    throw new JagexLoginException(JagexLoginException.Kind.CANCELLED);
+                }
+                openBrowser.accept(getAuthorizeUrl());
+                long remainingMs = (deadline - System.nanoTime()) / 1_000_000L;
+                String[] result = NativeJagex.loginPoll(handle, remainingMs);
+                if (result[0].isEmpty()) {
+                    return result[1];
+                }
+                throw new JagexLoginException(JagexLoginException.Kind.valueOf(result[0]));
+            } finally {
+                nativeHandle = 0;
+                NativeJagex.loginClose(handle);
+            }
+        }
         ServerSocket socket;
         try {
             socket = new ServerSocket();
@@ -131,6 +162,11 @@ public class JagexLogin {
      * Ends a running await from another thread, or the next one before it opens the browser.
      */
     public void cancel() {
+        long handle = nativeHandle;
+        if (handle != 0) {
+            NativeJagex.loginCancel(handle);
+            return;
+        }
         cancelled = true;
         ServerSocket socket = server;
         if (socket != null) {

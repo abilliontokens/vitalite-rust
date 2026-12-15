@@ -1,6 +1,7 @@
 mod cache_client;
 mod collision_map;
 mod identity;
+mod jagex;
 mod mouse_packet;
 mod object_map;
 mod packet_map;
@@ -71,6 +72,7 @@ pub fn register_all(env: &mut jni::Env<'_>) -> Result<(), RegistrationError> {
     trajectory::register(env)?;
     identity::register(env)?;
     profiles::register(env)?;
+    jagex::register(env)?;
     Ok(())
 }
 /// Entry point when loaded via `System.load` (`-Dvitalite.native.lib=...`).

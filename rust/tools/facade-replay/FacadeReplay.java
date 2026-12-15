@@ -208,6 +208,10 @@ public final class FacadeReplay {
                             ? obj.get("error_type").getAsString() : "";
                     String errMsg = obj.has("error") && !obj.get("error").isJsonNull()
                             ? obj.get("error").getAsString() : null;
+                    // The recorder renders a null Throwable message as the string "null".
+                    if ("null".equals(errMsg)) {
+                        errMsg = null;
+                    }
                     list.add(new CaseRecord(lineNo, fn, decodedArgs, true, errType, errMsg, null));
                 } else {
                     Object okVal = decodeValue(obj.get("ok"), spec.returnType);

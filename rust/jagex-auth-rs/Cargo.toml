@@ -15,6 +15,11 @@ serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 jni = "0.21"
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 getrandom = "0.3"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+webpki-roots = "0.26"
+
+[dev-dependencies]
+rcgen = "0.13"
 
 [profile.release]
 lto = true

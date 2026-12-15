@@ -260,6 +260,10 @@ case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location":
 case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "{BASE}/target#frag"}, body=""), route("/target", body='{"sessionId":"x"}')]), "t")
 case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "#f"}, body="")]), "t")
 case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "?x=1"}, body="")]), "t")
+# JDK 11 redirect resolution: dot segments, empty segments and fragments in the Location.
+# No follow-up route: the recorded requests pin the path and query actually requested.
+for loc in ("/a/./b", "/../a", "..", ".", "a/..", "../../..", "..//x", "a//b", "a/../..", "../x?q=1", "x?y#z"):
+    case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": loc}, body="")]), "t")
 # F17/F18: illegal Location components; non-latin1 wire characters become '?'.
 case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "/x?a b"}, body="")]), "t")
 case("sessionScenario", script([route(SESSIONS, status=302, headers={"Location": "ht tp://x"}, body="")]), "t")

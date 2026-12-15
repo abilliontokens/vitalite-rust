@@ -91,7 +91,7 @@ Approved seam units:
 - `api/src/main/java/com/tonic/seams/SeaPlannerSeam.java` (max `15.4`: `SeaPlanner.java`, `SeaGrid.java`, `SeaRoute.java`, `BoatHull.java`, `HullRule.java`, `BoatProfile.java`, `BoatKinematics.java`, `BoatPose.java`, `Compass.java`, `SeaArea.java`, `FetidWaters.java`, `WaterFamily.java`, `Rapids.java`, `RapidsBoost.java`).
 - `base-api/src/main/java/com/tonic/seams/TrajectorySeam.java` (max `9.9`: `TrajectoryGenerator.java`, `DynamicTimeWarping.java`, `NoiseGenerator.java`, `TrajectoryMetadata.java`, `TrajectoryAnalyzer.java`, `AdaptiveMovementProfile.java`, `TrajectoryDatabase.java`, `Trajectory.java`).
 - `base-api/src/main/java/com/tonic/seams/DeviceIdSeam.java` (max `8.7`: `DeviceID.java`).
-- `plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java` (max `5.5`, library-surface amendment: `JagexLogin.java`, `JagexAuthClient.java`, `JagexLoginException.java`, `JagexAuthException.java`, `JagCharacter.java`, plus the JDK 11 `HttpClient`, `URI` and `Base64` and the Gson 2.8.9 reader and accessors they call, and the seam's scripted server and loopback sign-in).
+- `plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java` (max `6.3`, library-surface amendment: `JagexLogin.java`, `JagexAuthClient.java`, `JagexLoginException.java`, `JagexAuthException.java`, `JagCharacter.java`, plus the JDK 11 `HttpClient`, `URI` and `Base64` and the Gson 2.8.9 reader and accessors they call, and the seam's scripted server and loopback sign-in).
 - `plugins/src/main/java/com/tonic/seams/ProfilesSeam.java` (max `6.1`: `ProfilesSession.java`, `Profile.java`, `JagexAccount.java`, `JagexAccountCharacter.java`, `ProfileRef.java`, `OS.java`, `GsonUtil.java`).
 
 ## ADR-018 — Seam contract

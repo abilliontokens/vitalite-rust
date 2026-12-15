@@ -6,8 +6,11 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 import com.tonic.plugins.profiles.jagex.model.JagCharacter;
+import com.tonic.nativebridge.NativeBridge;
+import com.tonic.nativebridge.NativeJagex;
 
 import java.io.IOException;
+import java.lang.ref.Cleaner;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
 import java.net.URI;
@@ -50,6 +53,8 @@ public class JagexAuthClient {
     private final URI sessions;
     private final URI accounts;
     private final HttpClient http;
+    private static final Cleaner CLEANER = Cleaner.create();
+    private final long nativeHandle;
 
     public JagexAuthClient() {
         this(LIVE_BASE_URL);
@@ -70,6 +75,18 @@ public class JagexAuthClient {
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .cookieHandler(new CookieManager(null, CookiePolicy.ACCEPT_ALL))
                 .build();
+        if (NativeBridge.use("jagex-auth")) {
+            // The JVM's HTTP proxy selection: what JDK 11's HttpClient would consult per
+            // send. The app's SOCKS proxy is not passed: this HttpClient never uses it.
+            nativeHandle = NativeJagex.authClientNew(baseUrl,
+                    System.getProperty("http.proxyHost"), proxyPort(System.getProperty("http.proxyPort")),
+                    System.getProperty("https.proxyHost"), proxyPort(System.getProperty("https.proxyPort")),
+                    System.getProperty("http.nonProxyHosts"), System.getProperty("https.nonProxyHosts"));
+            long handle = nativeHandle;
+            CLEANER.register(this, () -> NativeJagex.authClientClose(handle));
+        } else {
+            nativeHandle = 0;
+        }
     }
 
     /**
@@ -81,6 +98,13 @@ public class JagexAuthClient {
      * @throws IOException when the thread is interrupted
      */
     public String createSession(String idToken) throws IOException, JagexAuthException {
+        if (nativeHandle != 0) {
+            String[] result = NativeJagex.createSession(nativeHandle, idToken);
+            if (result[0].isEmpty()) {
+                return result[1];
+            }
+            throw authError(result);
+        }
         JsonObject body = new JsonObject();
         body.addProperty("idToken", idToken);
         HttpResponse<String> response = send(HttpRequest.newBuilder(sessions)
@@ -99,10 +123,40 @@ public class JagexAuthClient {
      * @throws IOException when the thread is interrupted
      */
     public List<JagCharacter> listCharacters(String sessionId) throws IOException, JagexAuthException {
+        if (nativeHandle != 0) {
+            String[] result = NativeJagex.listCharacters(nativeHandle, sessionId);
+            if (!result[0].isEmpty()) {
+                throw authError(result);
+            }
+            List<JagCharacter> characters = new ArrayList<>();
+            for (int i = 1; i < result.length; i += 2) {
+                characters.add(new JagCharacter(result[i], result[i + 1]));
+            }
+            return characters;
+        }
         HttpResponse<String> response = send(HttpRequest.newBuilder(accounts)
                 .header("Authorization", "Bearer " + sessionId)
                 .GET());
         return parseCharacters(response.body());
+    }
+
+    private static JagexAuthException authError(String[] result) {
+        switch (result[0]) {
+            case "REJECTED":
+                return JagexAuthException.rejected(Integer.parseInt(result[1]));
+            case "CLOUDFLARE":
+                return JagexAuthException.cloudflare(Integer.parseInt(result[1]));
+            default:
+                return JagexAuthException.unreachable(result[2]);
+        }
+    }
+
+    private static int proxyPort(String text) {
+        try {
+            return Integer.parseInt(text);
+        } catch (RuntimeException e) {
+            return 80;
+        }
     }
 
     private HttpResponse<String> send(HttpRequest.Builder request) throws IOException, JagexAuthException {

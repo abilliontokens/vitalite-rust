@@ -22,9 +22,9 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::{self, Read, Write};
 use std::net::{Ipv4Addr, Shutdown, SocketAddr, TcpListener, TcpStream};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -85,9 +85,9 @@ const DONE_PAGE: &str = "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnectio
 /// A `Throwable` the original lets escape: its class and message, which the seam reports as
 /// `"<class>: <message>"` (or just the class when the message is null).
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct JavaError {
-    class: &'static str,
-    message: Option<String>,
+pub struct JavaError {
+    pub class: &'static str,
+    pub message: Option<String>,
 }
 
 impl JavaError {
@@ -1312,14 +1312,37 @@ fn cookie_path_matches(cookie_path: &str, request_path: &str) -> bool {
                 || request_path.as_bytes().get(cookie_path.len()) == Some(&b'/')))
 }
 
-struct AuthClient {
+/// One HTTP proxy endpoint from the JVM's `http.proxyHost`/`https.proxyPort` selection
+/// (the app's own SOCKS proxy never reaches `java.net.http.HttpClient` on JDK 11, which
+/// silently connects directly for a SOCKS selection; probed).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HttpProxy {
+    pub host: String,
+    pub port: u16,
+}
+
+/// The proxies an exchange may use, by scheme, with the `nonProxyHosts` pattern text
+/// (`None` keeps the JDK default `localhost|127.*|[::1]`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ProxyConfig {
+    pub http: Option<HttpProxy>,
+    pub https: Option<HttpProxy>,
+    pub non_proxy_http: Option<String>,
+    pub non_proxy_https: Option<String>,
+}
+
+/// Production entry: one auth client against `base_url`, with its own cookie jar (the
+/// `CookieManager(ACCEPT_ALL)` of `JagexAuthClient`, shared across its calls) and the
+/// proxies the façade read from the JVM's proxy properties.
+pub struct AuthClient {
     sessions: String,
     accounts: String,
-    jar: CookieJar,
+    jar: Mutex<CookieJar>,
+    proxies: ProxyConfig,
 }
 
 impl AuthClient {
-    fn new(base_url: &str) -> Self {
+    pub fn new(base_url: &str, proxies: ProxyConfig) -> Self {
         let base = if base_url.ends_with('/') {
             base_url.to_string()
         } else {
@@ -1343,11 +1366,19 @@ impl AuthClient {
         Self {
             sessions: with_port(format!("{base}{SESSIONS_PATH}")),
             accounts: with_port(format!("{base}{ACCOUNTS_PATH}")),
-            jar: CookieJar::default(),
+            jar: Mutex::new(CookieJar::default()),
+            proxies,
         }
     }
 
-    fn create_session(&mut self, id_token: Option<&str>) -> Result<String, AuthError> {
+    fn jar_lock(&self) -> MutexGuard<'_, CookieJar> {
+        match self.jar.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        }
+    }
+
+    pub fn create_session(&self, id_token: Option<&str>) -> Result<String, AuthError> {
         let mut body = String::from("{\"idToken\":");
         // Gson's JsonObject.addProperty keeps a null value as JsonNull: the body is
         // {"idToken":null}.
@@ -1365,8 +1396,8 @@ impl AuthClient {
         string_field(&response, "sessionId", "session reply")
     }
 
-    fn list_characters(
-        &mut self,
+    pub fn list_characters(
+        &self,
         session_id: Option<&str>,
     ) -> Result<Vec<(Option<String>, String)>, AuthError> {
         // `"Bearer " + null` is "Bearer null".
@@ -1384,7 +1415,7 @@ impl AuthClient {
     }
 
     fn send(
-        &mut self,
+        &self,
         url: &str,
         method: &str,
         extra: Option<(&str, &str)>,
@@ -1429,20 +1460,21 @@ impl AuthClient {
                 }
             }
             let request_path = url_path(&target);
-            if let Some(cookies) = self.jar.header(&request_path) {
+            if let Some(cookies) = self.jar_lock().header(&request_path) {
                 headers.retain(|(existing, _)| !existing.eq_ignore_ascii_case("Cookie"));
                 headers.push(("Cookie".to_string(), cookies));
             }
-            let response = match exchange(&target, &verb, &headers, payload.as_deref(), TIMEOUT) {
-                Ok(response) => response,
-                // A refused first connect reports the seam's empty shape (its refuse shortcut
-                // makes no request); the same failure after a redirect is the JDK's message.
-                Err(AuthError::Connect(_)) if redirects == 0 => return Err(AuthError::Silent),
-                Err(error) => return Err(error),
-            };
+            let response = exchange(
+                &target,
+                &verb,
+                &headers,
+                payload.as_deref(),
+                TIMEOUT,
+                &self.proxies,
+            )?;
             for (k, v) in &response.headers {
                 if k.eq_ignore_ascii_case("set-cookie") {
-                    self.jar.store(v, &request_path);
+                    self.jar_lock().store(v, &request_path);
                 }
             }
             let body_text = body_text(&response.headers, &response.body);
@@ -1492,9 +1524,11 @@ impl AuthClient {
     }
 }
 
-/// `URI.resolve` for the Location header: an absolute URI wins, `//host/path` keeps the scheme,
-/// `/path` keeps the scheme and authority, anything else replaces the last path segment. A
-/// same-scheme http redirect without a port gets none, as JDK 11's HttpClient builds it.
+/// `URI.resolve` for the Location header as JDK 11's HttpClient builds it (probed): an
+/// absolute Location, a `//` authority or an absolute path is used verbatim, a
+/// fragment-only one keeps the base URI, an empty or query-only one goes to the base
+/// path's directory, and any other relative one is `java.net.URI.normalize`d over the
+/// merged path. A same-scheme http redirect without a port gets `:80` inserted.
 fn resolve_location_for(base: &str, location: &str, status: i64) -> Result<String, AuthError> {
     let resolved = resolve_location(base, location)?;
     if matches!(status, 301 | 302 | 303 | 307 | 308)
@@ -1517,45 +1551,49 @@ fn resolve_location_for(base: &str, location: &str, status: i64) -> Result<Strin
 fn resolve_location(base: &str, location: &str) -> Result<String, AuthError> {
     illegal_location(location)?;
     if has_scheme(location) {
-        return Ok(finish_uri(location));
+        return Ok(drop_fragment(location));
     }
     let (scheme, rest) = match base.split_once("://") {
         Some((s, r)) => (s, r),
         None => return Ok(location.to_string()),
     };
     if let Some(without_slashes) = location.strip_prefix("//") {
-        return Ok(finish_uri(&format!("{scheme}://{without_slashes}")));
+        return Ok(drop_fragment(&format!("{scheme}://{without_slashes}")));
     }
     let (authority, base_path) = match rest.split_once('/') {
         Some((a, p)) => (a, format!("/{p}")),
         None => (rest, "/".to_string()),
     };
-    let merged = if location.starts_with('/') {
-        format!("{scheme}://{authority}{location}")
-    } else if location.starts_with('#') {
-        // A fragment-only reference keeps the base path and query (the fragment is dropped
-        // by `finish_uri`); a query-only or empty one merges against the directory, as the
-        // JDK's redirect resolution does (recorded).
-        let (path, query) = match base_path.split_once('?') {
-            Some((p, q)) => (p, Some(q.split('#').next().unwrap_or(q))),
-            None => (base_path.as_str(), None),
-        };
-        let mut out = format!("{scheme}://{authority}{path}");
-        if let Some(q) = query {
-            out.push('?');
-            out.push_str(q);
-        }
-        out.push_str(location);
-        out
-    } else {
-        let bare = base_path.split('?').next().unwrap_or(&base_path);
-        let dir = match bare.rfind('/') {
-            Some(at) => &bare[..=at],
-            None => "/",
-        };
-        format!("{scheme}://{authority}{dir}{location}")
+    if location.starts_with('/') {
+        return Ok(drop_fragment(&format!("{scheme}://{authority}{location}")));
+    }
+    if location.starts_with('#') {
+        // A fragment-only reference keeps the base URI (path and query) itself.
+        return Ok(format!("{scheme}://{authority}{base_path}"));
+    }
+    let bare = base_path.split('?').next().unwrap_or(&base_path);
+    let dir = match bare.rfind('/') {
+        Some(at) => &bare[..=at],
+        None => "/",
     };
-    Ok(finish_uri(&merged))
+    if location.is_empty() || location.starts_with('?') {
+        return Ok(format!(
+            "{scheme}://{authority}{dir}{}",
+            drop_fragment(location)
+        ));
+    }
+    let no_fragment = drop_fragment(location);
+    let (loc_path, loc_query) = match no_fragment.split_once('?') {
+        Some((p, q)) => (p, Some(q)),
+        None => (no_fragment.as_str(), None),
+    };
+    let normalized = java_normalize_path(&format!("{dir}{loc_path}"));
+    let mut out = format!("{scheme}://{authority}{normalized}");
+    if let Some(query) = loc_query {
+        out.push('?');
+        out.push_str(query);
+    }
+    Ok(out)
 }
 
 /// `URI.create(location)` fails on the first character a URI reference may not hold (a space,
@@ -1627,72 +1665,51 @@ fn illegal_location(text: &str) -> Result<(), AuthError> {
     ))
 }
 
-/// Dot segments resolved and the fragment dropped (a request target never carries one).
-fn finish_uri(uri: &str) -> String {
-    let uri = normalize_uri_path(uri);
+/// The fragment dropped (a request target never carries one); everything else verbatim.
+fn drop_fragment(uri: &str) -> String {
     match uri.find('#') {
         Some(at) => uri[..at].to_string(),
-        None => uri,
+        None => uri.to_string(),
     }
 }
 
-fn normalize_uri_path(uri: &str) -> String {
-    let Some(scheme_end) = uri.find("://") else {
-        return uri.to_string();
-    };
-    let auth_start = scheme_end + 3;
-    let Some(rel) = uri[auth_start..].find('/') else {
-        return uri.to_string();
-    };
-    let path_start = auth_start + rel;
-    let path_end = uri[path_start..]
-        .find(['?', '#'])
-        .map_or(uri.len(), |at| path_start + at);
-    format!(
-        "{}{}{}",
-        &uri[..path_start],
-        remove_dot_segments(&uri[path_start..path_end]),
-        &uri[path_end..]
-    )
-}
-
-/// RFC 3986 section 5.2.4.
-fn remove_dot_segments(path: &str) -> String {
-    let mut input = path.to_string();
-    let mut output = String::new();
-    while !input.is_empty() {
-        if input.starts_with("../") {
-            input.drain(..3);
-        } else if input.starts_with("./") {
-            input.drain(..2);
-        } else if input == "/." {
-            input = "/".to_string();
-        } else if input.starts_with("/./") {
-            input.replace_range(..3, "/");
-        } else if input == "/.." {
-            input = "/".to_string();
-            pop_last_segment(&mut output);
-        } else if input.starts_with("/../") {
-            input.replace_range(..4, "/");
-            pop_last_segment(&mut output);
-        } else if input == "." || input == ".." {
-            input.clear();
-        } else {
-            let start = usize::from(input.starts_with('/'));
-            let end = input[start..]
-                .find('/')
-                .map_or(input.len(), |at| start + at);
-            output.push_str(&input[..end]);
-            input.drain(..end);
+/// `java.net.URI.normalize` over an absolute path, as JDK 11 probed: split on `/`;
+/// interior empty segments and `.` are dropped; `..` removes itself and the nearest kept
+/// normal segment before it, or is kept when there is none (a kept `..` is not a normal
+/// segment); the result ends with `/` when the input ended with `/` or its last segment
+/// was a dropped `.` or `..`; an empty result is `/`.
+fn java_normalize_path(path: &str) -> String {
+    let mut kept: Vec<&str> = Vec::new();
+    let mut last_dropped = false;
+    for (index, segment) in path.split('/').enumerate() {
+        if index == 0 {
+            continue;
+        }
+        match segment {
+            "" => last_dropped = false,
+            "." => last_dropped = true,
+            ".." => match kept.iter().rposition(|kept| *kept != "..") {
+                Some(at) => {
+                    kept.remove(at);
+                    last_dropped = true;
+                }
+                None => {
+                    kept.push("..");
+                    last_dropped = false;
+                }
+            },
+            normal => {
+                kept.push(normal);
+                last_dropped = false;
+            }
         }
     }
-    output
-}
-
-fn pop_last_segment(output: &mut String) {
-    if let Some(at) = output.rfind('/') {
-        output.truncate(at);
+    let mut out = String::from("/");
+    out.push_str(&kept.join("/"));
+    if (path.ends_with('/') || last_dropped) && !out.ends_with('/') {
+        out.push('/');
     }
+    out
 }
 
 fn has_scheme(text: &str) -> bool {
@@ -1771,43 +1788,44 @@ fn exchange(
     headers: &[(String, String)],
     body: Option<&[u8]>,
     timeout: Duration,
+    proxies: &ProxyConfig,
 ) -> Result<HttpResponse, AuthError> {
     let (scheme, rest) = url
         .split_once("://")
         .ok_or_else(|| unreachable_io("unsupported URL"))?;
-    if !scheme.eq_ignore_ascii_case("http") {
+    let https = scheme.eq_ignore_ascii_case("https");
+    if !https && !scheme.eq_ignore_ascii_case("http") {
         return Err(unreachable_io("unsupported scheme (only http is served)"));
     }
     let (authority, path) = match rest.find('/') {
         Some(at) => (&rest[..at], &rest[at..]),
         None => (rest, "/"),
     };
-    let (host, port) = split_authority(authority);
     // JDK 11's HttpClient fails an http URI without a port ("invalid URI scheme http") before
-    // it resolves anything; the original's catch turns that into an empty exception.
-    if !has_port(authority) {
+    // it resolves anything; the original's catch turns that into an empty exception. An
+    // https URI without a port takes the scheme's default 443 (probed against JDK 11).
+    let explicit_port = has_port(authority);
+    if !https && !explicit_port {
         return Err(AuthError::Thrown(JavaError::bare("")));
     }
-    let address = resolve(&host, port)
-        .ok_or_else(|| AuthError::Connect("java.net.ConnectException".to_string()))?;
-    let mut stream = match TcpStream::connect_timeout(&address, timeout) {
-        Ok(stream) => stream,
-        // The JDK's connect failure texts, as the original's `unreachable(getMessage())`
-        // reports them; the seam's refuse shortcut never sends a request at all.
-        Err(e) => {
-            let text = match e.kind() {
-                io::ErrorKind::TimedOut => "connect timed out",
-                _ => "Connection refused: no further information",
-            };
-            return Err(AuthError::Connect(text.to_string()));
-        }
+    let default_port = if https { 443 } else { 80 };
+    let (host, port) = split_authority(authority, default_port);
+    let proxy = proxy_for(proxies, https, &host);
+    let absolute_form = proxy.is_some() && !https;
+    let mut stream = connect_stream(&host, port, proxy, https, timeout)?;
+    let host_header = if explicit_port {
+        format!("{host}:{port}")
+    } else {
+        host.clone()
     };
-    let _ = stream.set_read_timeout(Some(timeout));
-    let _ = stream.set_write_timeout(Some(timeout));
-    let host_header = format!("{host}:{port}");
+    let target = if absolute_form {
+        url.to_string()
+    } else {
+        path.to_string()
+    };
     // JDK 11's HttpClient: a POST leads with Content-Length, a GET ends with it (0), and Host
     // follows Content-Length or leads.
-    let mut request = format!("{method} {path} HTTP/1.1\r\n");
+    let mut request = format!("{method} {target} HTTP/1.1\r\n");
     if let Some(body) = body {
         request.push_str(&format!("Content-Length: {}\r\n", body.len()));
     }
@@ -1831,6 +1849,170 @@ fn exchange(
     read_response(&mut stream)
 }
 
+/// One exchange connection: a plain socket, or TLS over one (directly, or through an
+/// HTTP proxy's CONNECT tunnel). The recorded wire bytes are the same either way.
+enum Conn {
+    Plain(TcpStream),
+    Tls(Box<rustls::StreamOwned<rustls::ClientConnection, TcpStream>>),
+}
+
+impl Read for Conn {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        match self {
+            Conn::Plain(stream) => stream.read(buf),
+            Conn::Tls(stream) => stream.read(buf),
+        }
+    }
+}
+
+impl Write for Conn {
+    fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+        match self {
+            Conn::Plain(stream) => stream.write(buf),
+            Conn::Tls(stream) => stream.write(buf),
+        }
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        match self {
+            Conn::Plain(stream) => stream.flush(),
+            Conn::Tls(stream) => stream.flush(),
+        }
+    }
+}
+
+/// Test-only extra roots (a local rustls server's self-signed certificate): present only
+/// in this crate's test builds, never in a production build.
+#[cfg(test)]
+static TEST_ROOTS: std::sync::OnceLock<Vec<rustls::pki_types::CertificateDer<'static>>> =
+    std::sync::OnceLock::new();
+
+/// The production TLS roots (webpki's bundle, JDK-style), with the `ring` provider the
+/// hub crate pins; a test build additionally trusts `TEST_ROOTS`.
+fn tls_config() -> Result<Arc<rustls::ClientConfig>, AuthError> {
+    let mut roots = rustls::RootCertStore::empty();
+    roots
+        .roots
+        .extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
+    #[cfg(test)]
+    if let Some(certs) = TEST_ROOTS.get() {
+        let _ = roots.add_parsable_certificates(certs.iter().cloned());
+    }
+    // The `ring` provider hub-rs pins (no post-quantum groups, as JDK 11 has none either).
+    #[allow(deprecated)]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let builder = rustls::ClientConfig::builder_with_provider(provider);
+    let builder = match builder.with_safe_default_protocol_versions() {
+        Ok(builder) => builder,
+        Err(e) => return Err(unreachable_io(&e.to_string())),
+    };
+    Ok(Arc::new(
+        builder.with_root_certificates(roots).with_no_client_auth(),
+    ))
+}
+
+/// Connects to the origin (through `proxy` when one applies: absolute-form for http,
+/// a CONNECT tunnel for https), then wraps TLS when the scheme is https.
+fn connect_stream(
+    host: &str,
+    port: u16,
+    proxy: Option<&HttpProxy>,
+    https: bool,
+    timeout: Duration,
+) -> Result<Conn, AuthError> {
+    let (connect_host, connect_port) = match proxy {
+        Some(proxy) => (proxy.host.clone(), proxy.port),
+        None => (host.to_string(), port),
+    };
+    let address = resolve(&connect_host, connect_port)
+        .ok_or_else(|| AuthError::Connect("java.net.ConnectException".to_string()))?;
+    let mut tcp = match TcpStream::connect_timeout(&address, timeout) {
+        Ok(stream) => stream,
+        // The JDK's connect failure texts, as the original's `unreachable(getMessage())`
+        // reports them; the seam's refuse shortcut never sends a request at all.
+        Err(e) => {
+            let text = match e.kind() {
+                io::ErrorKind::TimedOut => "connect timed out",
+                _ => "Connection refused: no further information",
+            };
+            return Err(AuthError::Connect(text.to_string()));
+        }
+    };
+    let _ = tcp.set_read_timeout(Some(timeout));
+    let _ = tcp.set_write_timeout(Some(timeout));
+    if proxy.is_some() && https {
+        let authority = format!("{host}:{port}");
+        let request = format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n\r\n");
+        tcp.write_all(&latin1_bytes(&request))
+            .map_err(|e| unreachable_io(&io_text(&e)))?;
+        tcp.flush().map_err(|e| unreachable_io(&io_text(&e)))?;
+        let (status, _headers, _rest) = read_head(&mut tcp)?;
+        if status != 200 {
+            return Err(unreachable_io(&format!(
+                "HTTP proxy CONNECT failed: HTTP/1.1 {status}"
+            )));
+        }
+    }
+    if https {
+        let server_name = match rustls::pki_types::ServerName::try_from(host.to_string()) {
+            Ok(name) => name,
+            Err(e) => return Err(unreachable_io(&e.to_string())),
+        };
+        let connection = match rustls::ClientConnection::new(tls_config()?, server_name) {
+            Ok(connection) => connection,
+            Err(e) => return Err(unreachable_io(&e.to_string())),
+        };
+        Ok(Conn::Tls(Box::new(rustls::StreamOwned::new(
+            connection, tcp,
+        ))))
+    } else {
+        Ok(Conn::Plain(tcp))
+    }
+}
+
+/// The proxy for one host under `proxies`, or `None` when the scheme has none or the
+/// host matches `nonProxyHosts` (the JDK default when the patterns are absent).
+fn proxy_for<'a>(proxies: &'a ProxyConfig, https: bool, host: &str) -> Option<&'a HttpProxy> {
+    let proxy = if https { &proxies.https } else { &proxies.http };
+    let patterns = if https {
+        &proxies.non_proxy_https
+    } else {
+        &proxies.non_proxy_http
+    };
+    let patterns = patterns.as_deref().unwrap_or("localhost|127.*|[::1]");
+    match proxy {
+        Some(proxy) if !non_proxy_matches(host, patterns) => Some(proxy),
+        _ => None,
+    }
+}
+
+/// `nonProxyHosts` matching: `|`-separated, case-insensitive, `*` wildcards anywhere
+/// (`127.*`, `*.example.com`, `*`), brackets around IPv6 literals ignored.
+fn non_proxy_matches(host: &str, patterns: &str) -> bool {
+    let host = host
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_ascii_lowercase();
+    patterns.split('|').any(|pattern| {
+        let pattern = pattern
+            .trim()
+            .trim_start_matches('[')
+            .trim_end_matches(']')
+            .to_ascii_lowercase();
+        if pattern.is_empty() {
+            return false;
+        }
+        match pattern.split_once('*') {
+            Some((prefix, suffix)) => {
+                host.len() >= prefix.len() + suffix.len()
+                    && host.starts_with(prefix)
+                    && host.ends_with(suffix)
+            }
+            None => host == pattern,
+        }
+    })
+}
+
 /// Whether the authority names a port (an `http` URI must, for JDK 11's HttpClient). Userinfo
 /// is not part of the host:port pair.
 fn has_port(authority: &str) -> bool {
@@ -1841,7 +2023,7 @@ fn has_port(authority: &str) -> bool {
     }
 }
 
-fn split_authority(authority: &str) -> (String, u16) {
+fn split_authority(authority: &str, default_port: u16) -> (String, u16) {
     let hostport = authority.rsplit('@').next().unwrap_or(authority);
     if let Some((host, port)) = hostport.rsplit_once(':')
         && let Ok(port) = port.parse()
@@ -1853,7 +2035,7 @@ fn split_authority(authority: &str) -> (String, u16) {
             port,
         );
     }
-    (hostport.to_string(), 80)
+    (hostport.to_string(), default_port)
 }
 
 fn resolve(host: &str, port: u16) -> Option<SocketAddr> {
@@ -1869,60 +2051,18 @@ fn resolve(host: &str, port: u16) -> Option<SocketAddr> {
     first
 }
 
-fn read_response(stream: &mut TcpStream) -> Result<HttpResponse, AuthError> {
-    let mut buffer = Vec::new();
-    let mut chunk = [0u8; 8192];
-    let head_end = loop {
-        if let Some(at) = find(&buffer, b"\r\n\r\n") {
-            break at;
-        }
-        let n = stream
-            .read(&mut chunk)
-            .map_err(|e| unreachable_io(&io_text(&e)))?;
-        if n == 0 {
-            return Err(unreachable_io(if buffer.is_empty() {
-                "HTTP/1.1 header parser received no bytes"
-            } else {
-                "Unexpected end of file from server"
-            }));
-        }
-        buffer.extend_from_slice(&chunk[..n]);
-    };
-    let head = latin1_text(&buffer[..head_end]);
-    let mut lines = head.split("\r\n");
-    let status_line = lines.next().unwrap_or("");
-    // JDK 11's HttpClient reads the code as the text between index 9 and the next space, so a
-    // reason-less line ("HTTP/1.1 -7 ") leaves a trailing space that fails the parse.
-    // JDK 11's HttpClient takes the code from exactly characters 9..12 of the status line
-    // (`Integer.parseInt(line.substring(9, 12))`), so a short line is an
-    // IndexOutOfBoundsException and a longer code keeps its trailing space, which fails the
-    // parse with the token Java shows.
-    let status: i64 = {
-        let units: Vec<char> = status_line.chars().collect();
-        if units.len() < 12 {
-            return Err(AuthError::Thrown(JavaError::new(
-                "java.lang.StringIndexOutOfBoundsException",
-                "String index out of range: 12".to_string(),
-            )));
-        }
-        let token: String = units[9..12].iter().collect();
-        match token.parse::<i32>() {
-            Ok(code) => i64::from(code),
-            Err(_) => {
-                return Err(AuthError::Thrown(JavaError::new(
-                    "java.lang.IllegalArgumentException",
-                    format!("For input string: \"{token}\""),
-                )));
-            }
-        }
-    };
-    let mut headers = Vec::new();
-    for line in lines {
-        if let Some((k, v)) = line.split_once(':') {
-            headers.push((k.trim().to_string(), v.trim().to_string()));
-        }
+fn read_response<S: Read>(stream: &mut S) -> Result<HttpResponse, AuthError> {
+    let (status, headers, mut body) = read_head(stream)?;
+    // 204 and 304 carry no body whatever the headers say (and a keep-alive server sends
+    // no Content-Length for them): the JDK returns at once with an empty body.
+    if matches!(status, 204 | 304) {
+        return Ok(HttpResponse {
+            status,
+            headers,
+            body: Vec::new(),
+        });
     }
-    let mut body = buffer[head_end + 4..].to_vec();
+    let mut chunk = [0u8; 8192];
     let length: Option<usize> = headers
         .iter()
         .find(|(k, _)| k.eq_ignore_ascii_case("content-length"))
@@ -1977,6 +2117,66 @@ fn read_response(stream: &mut TcpStream) -> Result<HttpResponse, AuthError> {
     })
 }
 
+/// One response head: the status code, the headers, and any bytes already read past it.
+type ResponseHead = (i64, Vec<(String, String)>, Vec<u8>);
+
+fn read_head<S: Read>(stream: &mut S) -> Result<ResponseHead, AuthError> {
+    let mut buffer = Vec::new();
+    let mut chunk = [0u8; 8192];
+    let head_end = loop {
+        if let Some(at) = find(&buffer, b"\r\n\r\n") {
+            break at;
+        }
+        let n = stream
+            .read(&mut chunk)
+            .map_err(|e| unreachable_io(&io_text(&e)))?;
+        if n == 0 {
+            return Err(unreachable_io(if buffer.is_empty() {
+                "HTTP/1.1 header parser received no bytes"
+            } else {
+                "Unexpected end of file from server"
+            }));
+        }
+        buffer.extend_from_slice(&chunk[..n]);
+    };
+    let head = latin1_text(&buffer[..head_end]);
+    let mut lines = head.split("\r\n");
+    let status_line = lines.next().unwrap_or("");
+    // JDK 11's HttpClient reads the code as the text between index 9 and the next space, so a
+    // reason-less line ("HTTP/1.1 -7 ") leaves a trailing space that fails the parse.
+    // JDK 11's HttpClient takes the code from exactly characters 9..12 of the status line
+    // (`Integer.parseInt(line.substring(9, 12))`), so a short line is an
+    // IndexOutOfBoundsException and a longer code keeps its trailing space, which fails the
+    // parse with the token Java shows.
+    let status: i64 = {
+        let units: Vec<char> = status_line.chars().collect();
+        if units.len() < 12 {
+            return Err(AuthError::Thrown(JavaError::new(
+                "java.lang.StringIndexOutOfBoundsException",
+                "String index out of range: 12".to_string(),
+            )));
+        }
+        let token: String = units[9..12].iter().collect();
+        match token.parse::<i32>() {
+            Ok(code) => i64::from(code),
+            Err(_) => {
+                return Err(AuthError::Thrown(JavaError::new(
+                    "java.lang.IllegalArgumentException",
+                    format!("For input string: \"{token}\""),
+                )));
+            }
+        }
+    };
+    let mut headers = Vec::new();
+    for line in lines {
+        if let Some((k, v)) = line.split_once(':') {
+            headers.push((k.trim().to_string(), v.trim().to_string()));
+        }
+    }
+    let rest = buffer[head_end + 4..].to_vec();
+    Ok((status, headers, rest))
+}
+
 /// Decodes a chunked body once every chunk and the trailer are present.
 fn dechunk(raw: &[u8]) -> Option<Vec<u8>> {
     let mut out = Vec::new();
@@ -2014,7 +2214,7 @@ fn unreachable_io(detail: &str) -> AuthError {
 }
 
 /// `JagexAuthClient.isChallenge`.
-fn is_challenge(status: i64, cf_mitigated: Option<&str>, body: &str) -> bool {
+pub fn is_challenge(status: i64, cf_mitigated: Option<&str>, body: &str) -> bool {
     if let Some(value) = cf_mitigated
         && java_trim(value).to_string().to_lowercase().as_str() == "challenge"
         && equals_ignore_case(java_trim(value), "challenge")
@@ -2111,15 +2311,14 @@ fn gson_to_string(text: &str) -> String {
     out
 }
 
-/// `JagexAuthException`'s three shapes as the seam reports them.
-enum AuthError {
-    /// A failure the original's catch turns into an exception with an empty class and
-    /// message: the scenario reports an empty kind and detail.
-    Silent,
+/// `JagexAuthException`'s three shapes as the seam reports them, plus the exceptions the
+/// original lets escape (`Thrown`).
+#[derive(Debug)]
+pub enum AuthError {
     Rejected(i64),
     Unreachable(String),
     /// A connect that never happened (refused or timed out): the JDK's message, reported
-    /// unreachable except on the first hop, where the seam's refuse shape applies.
+    /// unreachable. The seam's refuse shortcut never reaches the client.
     Connect(String),
     Cloudflare(i64),
     Thrown(JavaError),
@@ -2145,7 +2344,6 @@ impl AuthError {
     /// The kind, the `"<status> "` prefix of the detail, and the message.
     fn parts(&self) -> (&'static str, String, String) {
         match self {
-            AuthError::Silent => ("", String::new(), String::new()),
             AuthError::Rejected(status) => (
                 "REJECTED",
                 format!("{status} "),
@@ -2195,7 +2393,7 @@ fn reason(status: i64) -> &'static str {
 // ───────────────────────────────── the sign-in ─────────────────────────────────
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum LoginKind {
+pub enum LoginKind {
     AuthorizationDenied,
     NoIdToken,
     StateMismatch,
@@ -2205,7 +2403,7 @@ enum LoginKind {
 }
 
 impl LoginKind {
-    fn name(&self) -> &'static str {
+    pub fn name(&self) -> &'static str {
         match self {
             LoginKind::AuthorizationDenied => "AUTHORIZATION_DENIED",
             LoginKind::NoIdToken => "NO_ID_TOKEN",
@@ -2216,7 +2414,7 @@ impl LoginKind {
         }
     }
 
-    fn message(&self) -> &'static str {
+    pub fn message(&self) -> &'static str {
         match self {
             LoginKind::AuthorizationDenied => "Sign-in was denied or cancelled in the browser.",
             LoginKind::NoIdToken => "The browser callback didn't include a login token.",
@@ -2232,7 +2430,7 @@ impl LoginKind {
     }
 }
 
-fn random_token(length: usize) -> String {
+pub fn random_token(length: usize) -> String {
     let mut raw = vec![0u8; length];
     fill_random(&mut raw);
     base64url_no_pad(&raw)
@@ -2299,7 +2497,7 @@ fn percent_encode(text: &str) -> String {
     out
 }
 
-fn authorize_url(state: &str, nonce: &str) -> String {
+pub fn authorize_url(state: &str, nonce: &str) -> String {
     format!(
         "{AUTHORIZE_ENDPOINT}?response_type=id_token+code&client_id={CLIENT_ID}\
          &nonce={}&state={}&prompt=login&scope=openid+offline",
@@ -2324,8 +2522,10 @@ fn normalize_tokens(url: &str) -> String {
 }
 
 /// One sign-in: the listener that `bind` bound, the cancel flag, and the expected state token.
-struct LoginAttempt {
-    listener: Option<TcpListener>,
+/// Shared across threads by the binding: `poll` blocks one thread while `cancel` sets the
+/// flag from another, so nothing here needs a lock.
+pub struct LoginAttempt {
+    listener: TcpListener,
     cancelled: std::sync::Arc<AtomicBool>,
     state: String,
 }
@@ -2334,7 +2534,7 @@ impl LoginAttempt {
     /// `JagexLogin.await`'s bind: the loopback address and the port, reuse on. A port outside
     /// `0..=65535` or taken is an `IllegalArgumentException` or a `BindException`. The state
     /// token and cancel flag are the caller's: the seam's browser thread starts before the bind.
-    fn bind(
+    pub fn bind(
         port: i64,
         state: String,
         cancelled: std::sync::Arc<AtomicBool>,
@@ -2350,23 +2550,20 @@ impl LoginAttempt {
             JavaError::new("java.net.BindException", "Address already in use: NET_Bind")
         })?;
         Ok(Self {
-            listener: Some(listener),
+            listener,
             cancelled,
             state,
         })
     }
 
-    fn cancel(&mut self) {
+    pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
-        // Closing the listening socket, as `JagexLogin.cancel` does: later connects are
-        // refused instead of landing in a backlog nobody serves.
-        self.listener = None;
     }
 
     /// `JagexLogin.await` after the bind: up to twelve connections until one of them carries the
     /// callback, under one deadline. The listener polls the cancel flag so a cancel from another
     /// thread ends the accept, as closing the `ServerSocket` does.
-    fn poll(&mut self, timeout_ms: i64) -> Result<String, LoginOutcome> {
+    pub fn poll(&self, timeout_ms: i64) -> Result<String, LoginOutcome> {
         let deadline = Instant::now() + duration_of_millis(timeout_ms)?;
         if self.cancelled.load(Ordering::SeqCst) {
             return Err(LoginOutcome::Kind(LoginKind::Cancelled));
@@ -2404,9 +2601,7 @@ impl LoginAttempt {
             if self.cancelled.load(Ordering::SeqCst) {
                 return Accepted::Cancelled;
             }
-            let Some(listener) = &self.listener else {
-                return Accepted::Cancelled;
-            };
+            let listener = &self.listener;
             let _ = listener.set_nonblocking(true);
             match listener.accept() {
                 Ok((stream, _)) => {
@@ -2450,7 +2645,7 @@ enum Accepted {
     Cancelled,
 }
 
-enum LoginOutcome {
+pub enum LoginOutcome {
     Kind(LoginKind),
     Thrown(JavaError),
 }
@@ -2625,11 +2820,15 @@ pub fn session_scenario(script_json: String, id_token: Option<String>) -> Result
             return Ok(scenario_json("", kind, &format!("{prefix}{message}"), &[]));
         }
     };
+    if refuse {
+        // The seam's refuse shortcut makes no request at all.
+        return Ok(scenario_json("", "", "", &[]));
+    }
     let Ok(server) = start_server(refuse, routes) else {
         return Ok(scenario_json("", "", "", &[]));
     };
     let base = format!("http://127.0.0.1:{}", server.port);
-    let mut client = AuthClient::new(&base);
+    let client = AuthClient::new(&base, ProxyConfig::default());
     let outcome = client.create_session(id_token.as_deref());
     let requests = server.stop();
     Ok(match outcome {
@@ -2654,11 +2853,15 @@ pub fn characters_scenario(
             return Ok(scenario_json("", kind, &format!("{prefix}{message}"), &[]));
         }
     };
+    if refuse {
+        // The seam's refuse shortcut makes no request at all.
+        return Ok(scenario_json("", "", "", &[]));
+    }
     let Ok(server) = start_server(refuse, routes) else {
         return Ok(scenario_json("", "", "", &[]));
     };
     let base = format!("http://127.0.0.1:{}", server.port);
-    let mut client = AuthClient::new(&base);
+    let client = AuthClient::new(&base, ProxyConfig::default());
     // The seed's cookies (its clearance) are all this scenario wants from it, unless it
     // throws: then that exception is the scenario's.
     let outcome = match client.create_session(Some("seed")) {
@@ -2768,7 +2971,7 @@ pub fn login_scenario(port: i64, timeout_ms: i64, requests_json: String) -> Resu
             Some((error.class, error.message.as_deref())),
         ));
     }
-    let mut attempt = match LoginAttempt::bind(port, state, std::sync::Arc::clone(&cancelled)) {
+    let attempt = match LoginAttempt::bind(port, state, std::sync::Arc::clone(&cancelled)) {
         Ok(attempt) => attempt,
         Err(error) if error.class == "java.net.BindException" => {
             cancelled.store(true, Ordering::SeqCst);
@@ -2806,6 +3009,9 @@ pub fn login_scenario(port: i64, timeout_ms: i64, requests_json: String) -> Resu
     // script holds open is only noticed by the bind, so it wins whenever the bind fails.
     let outcome = attempt.poll(timeout_ms);
     attempt.cancel();
+    // Closing the listener, as the seam's `login.cancel()` does after `await` returns,
+    // before the browser thread is joined: later connects are refused, not served.
+    drop(attempt);
     let served = drain_served(&served_rx);
     Ok(match outcome {
         Ok(token) => login_json(&normalize_tokens(&authorize), &token, "", &served, None),
@@ -3019,6 +3225,64 @@ mod tests {
         assert_eq!(java_trim("\u{a0}x"), "\u{a0}x");
     }
 
+    /// JDK 11's HttpClient redirect resolution, probed against the JDK (request paths for
+    /// base `http://h/a/b/c`, directory `/a/b/`; and base `http://h/a`, directory `/`).
+    #[test]
+    fn redirect_resolution_matches_jdk() {
+        let cases: &[(&str, &str, &str)] = &[
+            // Verbatim branches: scheme, //authority and absolute path keep their dots.
+            ("http://h/a/b/c", "/a/./b", "http://h/a/./b"),
+            ("http://h/a/b/c", "/../a", "http://h/../a"),
+            ("http://h/a/b/c", "http://h/./a", "http://h/./a"),
+            ("http://h/a/b/c", "//h/a/./b", "http://h/a/./b"),
+            // Fragment-only keeps the base URI (path and query).
+            ("http://h/a/b/c", "#f", "http://h/a/b/c"),
+            ("http://h/a/b/c?q=1", "#f", "http://h/a/b/c?q=1"),
+            // Empty and query-only go to the base path's directory.
+            ("http://h/a/b/c", "", "http://h/a/b/"),
+            ("http://h/a/b/c", "?x=1", "http://h/a/b/?x=1"),
+            ("http://h/a", "", "http://h/"),
+            ("http://h/a", "?x=1", "http://h/?x=1"),
+            // Relative: java.net.URI.normalize over dir + Location path.
+            ("http://h/a/b/c", "..", "http://h/a/"),
+            ("http://h/a/b/c", ".", "http://h/a/b/"),
+            ("http://h/a/b/c", "../", "http://h/a/"),
+            ("http://h/a/b/c", "a/..", "http://h/a/b/"),
+            ("http://h/a/b/c", "a/../", "http://h/a/b/"),
+            ("http://h/a/b/c", "../../..", "http://h/.."),
+            ("http://h/a/b/c", ".././../x", "http://h/x"),
+            ("http://h/a/b/c", "a/.", "http://h/a/b/a/"),
+            ("http://h/a/b/c", "a/./", "http://h/a/b/a/"),
+            ("http://h/a/b/c", "../x?q", "http://h/a/x?q"),
+            ("http://h/a/b/c", "x?y#z", "http://h/a/b/x?y"),
+            ("http://h/a/b/c", "a//b", "http://h/a/b/a/b"),
+            ("http://h/a/b/c", "..//x", "http://h/a/x"),
+            ("http://h/a/b/c", "a/../..", "http://h/a/"),
+            ("http://h/a/b/c", "a/../../b", "http://h/a/b"),
+            ("http://h/a/b/c", "%2E%2E/x", "http://h/a/b/%2E%2E/x"),
+            ("http://h/a/b/c", "x/../y", "http://h/a/b/y"),
+            ("http://h/a", "..", "http://h/.."),
+            ("http://h/a", ".", "http://h/"),
+            ("http://h/a", "../", "http://h/../"),
+            ("http://h/a", "a/..", "http://h/"),
+            ("http://h/a", "../../..", "http://h/../../.."),
+            ("http://h/a", ".././../x", "http://h/../../x"),
+            ("http://h/a", "a/.", "http://h/a/"),
+            ("http://h/a", "../x?q", "http://h/../x?q"),
+            ("http://h/a", "x?y#z", "http://h/x?y"),
+            ("http://h/a", "a//b", "http://h/a/b"),
+            ("http://h/a", "a/../..", "http://h/.."),
+            ("http://h/a", "a/../../b", "http://h/../b"),
+        ];
+        for (base, location, expected) in cases {
+            assert_eq!(
+                resolve_location(base, location).unwrap(),
+                *expected,
+                "base {base} location {location:?}"
+            );
+        }
+    }
+
     /// The JDK basic decoder's ending matrix, probed against JDK 11: each message verbatim.
     #[test]
     fn base64_endings_match_jdk() {
@@ -3083,5 +3347,206 @@ mod tests {
         assert_eq!(lazily_long("-9223372036854775808"), Some(i64::MIN));
         assert_eq!(lazily_long("0x10"), None);
         assert_eq!(lazily_long("-Infinity"), None);
+    }
+
+    // ── transport tests: TLS to a local rustls server, and the HTTP proxy ──
+
+    fn test_identity() -> (
+        rustls::pki_types::CertificateDer<'static>,
+        rustls::pki_types::PrivateKeyDer<'static>,
+    ) {
+        static IDENTITY: std::sync::OnceLock<(
+            rustls::pki_types::CertificateDer<'static>,
+            rustls::pki_types::PrivateKeyDer<'static>,
+        )> = std::sync::OnceLock::new();
+        let stored = IDENTITY.get_or_init(|| {
+            let cert = rcgen::generate_simple_self_signed(vec!["127.0.0.1".to_string()]).unwrap();
+            let der = cert.cert.der().clone();
+            let key =
+                rustls::pki_types::PrivateKeyDer::try_from(cert.key_pair.serialize_der()).unwrap();
+            (der, key)
+        });
+        (stored.0.clone(), stored.1.clone_key())
+    }
+
+    fn serve_loop<F>(handle: F) -> u16
+    where
+        F: Fn(TcpStream) + Send + Sync + 'static,
+    {
+        let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let handle = Arc::new(handle);
+        thread::spawn(move || {
+            for connection in listener.incoming() {
+                match connection {
+                    Ok(stream) => handle(stream),
+                    Err(_) => break,
+                }
+            }
+        });
+        port
+    }
+
+    fn read_head_bytes<S: Read>(stream: &mut S) -> Vec<u8> {
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 4096];
+        while find(&buf, b"\r\n\r\n").is_none() {
+            match stream.read(&mut chunk) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => buf.extend_from_slice(&chunk[..n]),
+            }
+        }
+        buf
+    }
+
+    fn copy_relay<R: Read, W: Write>(from: &mut R, to: &mut W) {
+        let mut buf = [0u8; 8192];
+        loop {
+            match from.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    if to.write_all(&buf[..n]).is_err() {
+                        break;
+                    }
+                }
+            }
+        }
+        let _ = to.flush();
+    }
+
+    #[allow(deprecated)]
+    fn tls_server_port(
+        cert: rustls::pki_types::CertificateDer<'static>,
+        key: rustls::pki_types::PrivateKeyDer<'static>,
+    ) -> u16 {
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let config = rustls::ServerConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert], key)
+            .unwrap();
+        let config = Arc::new(config);
+        serve_loop(move |stream| {
+            let Ok(connection) = rustls::ServerConnection::new(Arc::clone(&config)) else {
+                return;
+            };
+            let mut tls = rustls::StreamOwned::new(connection, stream);
+            let _ = read_head_bytes(&mut tls);
+            let _ = tls.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+            let _ = tls.flush();
+        })
+    }
+
+    #[test]
+    fn tls_direct_and_via_connect_proxy() {
+        let (cert, key) = test_identity();
+        let tls_port = tls_server_port(cert.clone(), key);
+        let url = format!("https://127.0.0.1:{tls_port}/secure");
+        // The self-signed certificate is untrusted until the test roots are installed
+        // (no other test installs them, so this order is deterministic).
+        assert!(exchange(&url, "GET", &[], None, TIMEOUT, &ProxyConfig::default()).is_err());
+        let _ = TEST_ROOTS.set(vec![cert]);
+        let response = exchange(&url, "GET", &[], None, TIMEOUT, &ProxyConfig::default()).unwrap();
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, b"ok");
+        let (tx, rx) = mpsc::channel::<String>();
+        let proxy_port = serve_loop(move |mut client| {
+            let head = read_head_bytes(&mut client);
+            let _ = tx.send(String::from_utf8_lossy(&head).into_owned());
+            let Ok(mut upstream) = TcpStream::connect((Ipv4Addr::LOCALHOST, tls_port)) else {
+                return;
+            };
+            let _ = client.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n");
+            let _ = client.flush();
+            let Ok(mut up_read) = upstream.try_clone() else {
+                return;
+            };
+            let Ok(mut client_write) = client.try_clone() else {
+                return;
+            };
+            let relay = thread::spawn(move || copy_relay(&mut up_read, &mut client_write));
+            copy_relay(&mut client, &mut upstream);
+            let _ = relay.join();
+        });
+        let proxies = ProxyConfig {
+            https: Some(HttpProxy {
+                host: "127.0.0.1".to_string(),
+                port: proxy_port,
+            }),
+            non_proxy_http: Some(String::new()),
+            non_proxy_https: Some(String::new()),
+            ..ProxyConfig::default()
+        };
+        let via = exchange(&url, "GET", &[], None, TIMEOUT, &proxies).unwrap();
+        assert_eq!(via.status, 200);
+        assert_eq!(via.body, b"ok");
+        let seen = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(
+            seen.starts_with(&format!("CONNECT 127.0.0.1:{tls_port} HTTP/1.1")),
+            "{seen:?}"
+        );
+    }
+
+    #[test]
+    fn http_proxy_absolute_form_and_bypass() {
+        let target_port = serve_loop(|mut stream| {
+            let _ = read_head_bytes(&mut stream);
+            let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+            let _ = stream.flush();
+        });
+        let (tx, rx) = mpsc::channel::<String>();
+        let proxy_port = serve_loop(move |mut client| {
+            let head = read_head_bytes(&mut client);
+            let _ = tx.send(String::from_utf8_lossy(&head).into_owned());
+            let Ok(mut upstream) = TcpStream::connect((Ipv4Addr::LOCALHOST, target_port)) else {
+                return;
+            };
+            let _ = upstream.write_all(&head);
+            copy_relay(&mut upstream, &mut client);
+        });
+        let url = format!("http://127.0.0.1:{target_port}/x");
+        let http_proxy = HttpProxy {
+            host: "127.0.0.1".to_string(),
+            port: proxy_port,
+        };
+        let proxies = ProxyConfig {
+            http: Some(http_proxy.clone()),
+            non_proxy_http: Some(String::new()),
+            non_proxy_https: Some(String::new()),
+            ..ProxyConfig::default()
+        };
+        let response = exchange(&url, "GET", &[], None, TIMEOUT, &proxies).unwrap();
+        assert_eq!(response.status, 200);
+        let seen = rx.recv_timeout(Duration::from_secs(5)).unwrap();
+        assert!(
+            seen.starts_with(&format!("GET http://127.0.0.1:{target_port}/x HTTP/1.1")),
+            "{seen:?}"
+        );
+        // With the JDK's default nonProxyHosts, 127.* bypasses the proxy entirely.
+        let bypass = ProxyConfig {
+            http: Some(http_proxy),
+            ..ProxyConfig::default()
+        };
+        let direct = exchange(&url, "GET", &[], None, TIMEOUT, &bypass).unwrap();
+        assert_eq!(direct.status, 200);
+        assert!(rx.try_recv().is_err());
+    }
+
+    /// One live request to a neutral public HTTPS host with the production roots.
+    /// Ignored by default (needs network): `cargo test -- --ignored neutral_https`.
+    #[test]
+    #[ignore = "needs network"]
+    fn neutral_https_live() {
+        let response = exchange(
+            "https://example.com/",
+            "GET",
+            &[],
+            None,
+            TIMEOUT,
+            &ProxyConfig::default(),
+        )
+        .unwrap();
+        assert_eq!(response.status, 200);
     }
 }
