@@ -44,9 +44,13 @@ public abstract class NativeReplayTest {
                 "skipped: the recording holds answers given on Windows only (" + why + ")");
     }
 
-    /** {@code leftOut} where this is not Windows; nothing to leave out there. */
-    protected static Predicate<FacadeReplay.Case> offWindows(Predicate<FacadeReplay.Case> leftOut) {
-        return isWindows() ? null : leftOut;
+    /**
+     * Off Windows, for a recorded answer in the JDK's Windows wording of a native error: there a
+     * refused connection ends in {@code : no further information}. The same JDK on another system
+     * words it differently.
+     */
+    protected static boolean jdkWordingOfWindows(FacadeReplay.Case recorded) {
+        return !isWindows() && recorded.expected != null && recorded.expected.contains(": no further information");
     }
 
     private static boolean isWindows() {

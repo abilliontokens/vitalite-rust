@@ -243,7 +243,7 @@ Running it: `cargo test --manifest-path rust/<unit-id>-rs/Cargo.toml`, no JDK ne
 
 Each of the 17 units whose live code has a `NativeBridge.use` switch — in production code, or in the seam for `collision-map` and `profiler-json` — has one test in its module's test source set: `<module>/src/test/java/com/tonic/seams/<Unit>ReplayTest.java`. It replays the unit's `cases.jsonl` through the seam and the switch with the natives bound, so the façade, the typed JNI binding and the port have to agree — the bridge step 1's replay does not cross. The comparison is `FacadeReplay`'s: that harness now sits in `com.tonic.seams` and answers through `replayNative` where its `main` exits, so its hand-run `control`, `java`, `native`, `bench` and `shadow` modes run as before. `NativeReplayTest` skips with a message unless the test JVM was given `-Dvitalite.native.lib=<library>`; a library that is named but does not bind fails the test. Gradle's result files record the skip without the message.
 
-Running it: `gradlew.bat -Dvitalite.native.lib=rust\host\target\release\vitalite_jni.dll :base-api:test :api:test :plugins:test`. Without the property the 17 are skipped and the build stays green.
+Running it: `gradlew.bat -Dvitalite.native.lib=rust\host\target\release\vitalite_jni.dll :base-api:test :api:test :plugins:test`. Without the property the 17 are skipped and the build stays green. `hub`'s test runs on Windows only and `jagex-auth`'s leaves out what only Windows gives (below); a failure message counts what was left out.
 
 | Check (2026-12-16) | Result |
 |---|---|
@@ -252,6 +252,9 @@ Running it: `gradlew.bat -Dvitalite.native.lib=rust\host\target\release\vitalite
 | Launcher modes, `rust/gc-pause-stats-rs` | `control`, `java` and `native` each 419/419 matched |
 | Planted port (debug `vitalite_jni.dll` from a checkout whose `gc-pause-stats` port returns one count too many) | `GcPauseStatsReplayTest` fails: 417 of 419 mismatch, first line `expected [3, 517, ...], got [4, 517, ...]` |
 | `rust-anything gate`, `jagex-auth-rs` after the changes below | `Gate passed.`, 1775/1775; `PORT_MAP.md` regenerated, 36 of 36 ports gated |
+| CI `java-tests`, first run (49787017827) | all four legs red, for three reasons: macOS on `sed -i` (BSD `sed` takes the next argument as a suffix), Linux on `cache-client` (3 of 584), Windows on `hub` (10 of 2,680) |
+| CI `java-tests` on `linux-x64`, recording JDK (49795832253) | 15 of 17 pass; `hub` differs in 152 of 2,680 and `jagex-auth` in 88 of 1,775, both recordings of answers that only Windows gives |
+| CI `java-tests` on `linux-x64`, Windows-only answers handled (49804313411) | 16 pass and `hub` is skipped with its message; `jagex-auth` differs in 1 of the 1,668 it compared (107 left out): the one answer in the JDK's Windows wording |
 
 **`jagex-auth` seam and sign-in fixes.** The first run with the natives failed 1 of 1,775 at line 1229: 13 requests served where 12 were recorded. That is the window open item 4 predicted, and step 2 needed it closed because the test replays the seam itself. Three changes, none of which changes the recording:
 
@@ -261,16 +264,76 @@ Running it: `gradlew.bat -Dvitalite.native.lib=rust\host\target\release\vitalite
 
 Measured with old and new seam side by side under a 12-way CPU load: the 13-request script mismatched 30 of 150 runs before and 0 of 150 after; a fixed back-to-back sequence of ten scripts mismatched 10 times in 140 scripts before and none in 1,300 after. Re-recorded at `RUST_ANYTHING_CASE_TIMEOUT=30`, `cases.jsonl` is byte-identical to the committed recording (1,775 cases) and the gate passes on it unchanged.
 
+**In CI, on other systems.** The `java-tests` job (ADR-020) runs these tests with the JNI library the `build` job made: `linux-x64` on every push, all four platforms on `workflow_dispatch`, on Temurin 11.0.32.1+1, the JDK the recordings were made on. Its first runs found four things.
+
+- **macOS had run no test at all.** `sed -i 's/\r$//' gradlew` fails on BSD `sed`, which takes the next argument as a suffix; the job uses `sed -i.bak`.
+- **`cache-client`, 3 of 584 on Linux.** Three of `rust-anything`'s generated variants of the "server slower than the deadline" seeds (`rust/tools/inputs/cache-client.py`) read only part of the handshake, slept past the client's deadline and then wrote to the closed client. Windows answers such a write with a reset that takes the bytes not yet read with it; Linux does not. So `received` was 4 bytes in the recording and 25 on Linux, for the same client. The seeds no longer write after such a sleep. Re-recorded, six cases changed (the seeds and their variants, whose `received` is now the 25 bytes the client sent) of 584, and the gate passes 584/584.
+- **`hub`, 152 of 2,680 on Linux.** Its requests and state files run on Java, so its recording is the JDK's on Windows: path separators (`{TMP}\remote\plugins.json`), `Connection refused` without Windows' `: no further information`, and `IllegalArgumentException` where Windows raised `InvalidPathException` for a path with an authority. `HubReplayTest` is Windows-only.
+- **`jagex-auth`, 88 of 1,775 on Linux.** Windows lets any user bind the low ports its recorded sign-ins use (1, 2, 7, 42, 100, 255); elsewhere only root may bind below 1024, so those sign-ins answered `PORT_IN_USE` where the recording waited out the timeout. One more answer holds the JDK's Windows wording of a refused connection (`Connection refused: no further information`), on the Java path. `JagexAuthReplayTest` now leaves out every sign-in whose port this process cannot bind and, off Windows, every answer in that wording; its failure message says how many, and nothing left out is ever counted as matched. The real sign-in listens on port 80, so on Linux and macOS it needs that privilege, as the Java original did.
+
+**The recording JDK is not the embedded JDK.** Every recording was made on Temurin 11.0.32.1+1, the build JDK. The shipped client runs Temurin 11.0.19+7 (ADR-014), and the JDK's HttpClient and signed-jar verification changed in between. Measured on this machine with the same natives and only the JDK changed:
+
+| Unit | Recorded cases | Differ on 11.0.19+7 | Differ on 11.0.33+10 | What differs |
+|---|---|---|---|---|
+| `hub` | 2,680 | 8 | 8 | 11.0.19+7: `HTTP 100` and `103` answered as errors, one EOF text. 11.0.33: chunk extensions accepted, an LF-ended chunk header |
+| `jagex-auth` | 1,775 | 23 | not measured | `sessionScenario` around `300`, `302` and `305` responses |
+| `versioning` | 2,922 | 6 | not measured | 11.0.19+7 follows `300` and `305` redirects; 11.0.32.1 fails the request |
+| `bootstrap-updater` | 1,648 | 2 | not measured | a `300` on the bootstrap JSON |
+| `artifact-loader` | 695 | 5 | not measured | 11.0.19+7 accepts a tampered signed jar that 11.0.32.1 rejects; digest-alias cases |
+| the other 12 units with a façade | — | 0 | not measured | |
+
+`hub` and `jagex-auth` run these paths on Java in production, so for them it changes tests only. `versioning`, `bootstrap-updater` and `artifact-loader` run as Rust in production and match 11.0.32.1: on the edge cases above they differ from what the original did on the shipped JDK. Which JDK is the oracle is an open item below.
+
+## What stays Java and why
+
+**By design** (ADR-001, 010, 011, 021, 022):
+
+- Mixins, the RuneLite and gamepack class loaders (`RLClassLoader`, `ProxyClassBuilder`, `ProxyClassProvider`) and every `Plugin` subclass: JVM bytecode is what the port runs, not what it replaces.
+- Swing, including the `SelfUpdate` dialogs: Rust decides, Java shows (ADR-011).
+- The dev-only ASM injector (`com.tonic.injector`, `PatchGenerator`, `BytecodePatcher.createDiff`): nothing in Rust computes StackMapTable frames (ADR-010).
+- `ConfigManager`, `ConfigFactory`, `ConfigProxyHandler`, `RandomDat`: each read is one key lookup, cheaper than a crossing (ADR-022).
+- `SharedMapFile`'s resource lookup and key: they read jar-entry metadata from the class loader (ADR-021).
+- Pathfinding's per-tick side: `WalkerPath`, `IPathfinder`, `IStep`, `Step`, `LiveLayer`, `InstanceMap`, transport and teleport execution, `WalkDistances.from` and `to`, `Reachability`, `ReachRule`, `SceneCollision`, `LiveCollision`, `StrategicPathing`'s wrappers and `execute` and `stepAlong`, `LocalCollisionMap`'s predicates, `MovementFlag`, `SparseBitSet`, `VcolCodec`, `VarInt`, `WorldPointUtil`, `Distance`: ring scans, array reads and lookups a crossing cannot beat, or public API.
+- Sailing's per-tick side: `Heading`, `Compass`, `BoatKinematics`, `BoatPose.advanced`, `SeaPilot`'s retry ladder, `SeaHazards`, `CloudStrikes`, `FetidPools`, `FetidWaters`, `SeaRapids.inView`, `SailDrive`, `BoatHull.of`, `ClientSeaWorld`, `SeaRoute` construction, `Ports`.
+- The per-event side of packets, mouse and trajectories: `ClickManager`, `ClickStrategy`, `ClickPacket`, `MouseMovementBuffer`, `MouseRecorderAPI`, `MovementVisualization`, `TrajectoryService`'s timers, `TrajectoryPacketCapture`, `TrajectoryMetadata`, `NoiseGenerator`, `TrajectoryAnalyzer`, `AdaptiveMovementProfile`, the mixins, `TextUtil`, `PacketBuffer`, `ByteBufferPool`.
+- Accounts and hub: `JagexAccounts`' merge logic, `ProfilesSession.login`, `HubService`, `HubLoader`, `HubIcons`; `HubState` stays the UI's mirror.
+- The profiler's JVM side: everything that touches `jdk.jfr`, the MXBeans, `Unsafe`, `HttpServer` and Swing, `FrameProfiler`'s per-frame path, `snapshot()`, `sections` and `stacks`, `Directives`, `JitTab.summarizeDirectives` and `JitTab.summary`, `ResourceMetricsCollector`.
+- Startup's JVM-side helpers: `JvmParams`, `OS`, `HardwareAccelerationMode`, `Static`, the `LogFileManager` trio, `AutoLogin`, `WorldSetter`, `CatFacts`, `Install`, `ProxyManager`, `SocksProxyUtil`; and `CacheClient`'s cache file, static fields and log lines (ADR-013).
+
+**By ADR-007** (ported and gated; Java is kept where the native route was slower as production calls it):
+
+| Unit | On the Java path | Native |
+|---|---|---|
+| `collision-map` | every call site | nothing |
+| `packet-map` | `analyze`, `prettify`, `createBuffer` | nothing |
+| `mouse-packet` | `encodeFrames`, `decodeMouse`, `testMouse` | nothing |
+| `trajectory` | `findSimilar`, `dtwWarp`, `dtwBlend` | the database |
+| `device-id` | all of it | nothing |
+| `profiles-store` | all of it | nothing |
+| `jagex-auth` | `createSession`, `listCharacters` | the sign-in's `loginPoll` |
+| `hub` | `fetch`, `download`, `verify`, `versions`, `repo` | the state mirror |
+| `stack-analyzer` | all of it | nothing |
+| `heap-diff` | all of it | nothing |
+| `profiler-json` | all of it | nothing |
+| `dcmd-parsers` | `codeCache`, `vmFlags` | `codeList` |
+| `distance`, `world-point-util`, `compass`, `varint`, `text-util` (Phase 7) | all of it: a `MethodHandle` call costs about as much as the helper | nothing |
+
+`Heading.getOptimalHeading` and `Compass.bearing` stay Java as well: `f64::atan2` is not bit-equal to `Math.atan2`.
+
+**Until cut-over** (ADR-025: they wait for the live tests): every wired unit's Java original behind `NativeBridge.use("<unit-id>")` and `-Dvitalite.unit.<id>=java`; `Main.legacy` with `LauncherCom` and `VITALITE_STARTUP=java`; and the seams, which `rust-anything` still records and gates.
+
 ## Open items for the user
 
 1. **The destructive cut-over steps wait on the live tests** (the three lists at the end): until they pass, no Java original is deleted and no `java` fallback is removed. The two decisions that were open here are taken on the user's *you decide* (ADR-025): the ADR-008 known-diff is not written — the one difference in 10,000 can only surface through `findSimilar`, `dtwWarp` and `dtwBlend`, which ADR-007 keeps on the Java path, and it is proposed again only if one of them is switched back on — and the Phase 7 helpers stay latent.
 2. **Idle-bench noise**: several exports were near the 2% line (Phase 6 `hub.state` and `profiler-json` split across runs); the mixed ones got extra runs before their verdicts.
 3. **Checkpoint 5/6 CI**: run 49506972134 at `18ab3fc9` is green on all four platforms (see the verification sections above).
 4. **Resolved by step 2**: the Java `jagex-auth` seam no longer keeps the windows the port closes (see "Phase 8 step 2" below).
+5. **Which JDK is the oracle for the recordings?** They were made on Temurin 11.0.32.1+1 and the shipped client runs Temurin 11.0.19+7; 44 recorded cases in five units differ between the two ("The recording JDK is not the embedded JDK" above). The choices: keep 11.0.32.1+1, so the ports keep the newer JDK's stricter answers (a tampered signed jar is rejected, `300` and `305` are not followed) and CI already replays on it; re-record those five units on 11.0.19+7 and make their ports match it, which for `artifact-loader` means accepting what 11.0.32.1 rejects; or move the embedded JDK to 11.0.32.1+1 (ADR-014: four new checksums), so the shipped client runs the JDK the recordings describe. Until it is taken the ports follow the first.
+6. **The Jagex sign-in needs a privileged port off Windows.** It listens on port 80 (`JagexLogin.LOOPBACK_PORT`), which only root may bind on Linux and macOS; there the sign-in ends in `PORT_IN_USE`. The Java original behaves the same; the port did not change it.
 
 ## Next Phase
 
-**Phase 8 — Cut-over**, continuing. Steps 1 (the `cargo test` replays) and 2 (the JUnit façade replays) are done. Next are steps 3–6, once the user's live tests below pass: deleting the Java originals of the ported units (a unit on the Java path by ADR-007 keeps its original, its switch and its gate), the startup cleanup, Gradle tests with natives in CI, the release dry run, and the final counts in `rust/DECISIONS.md`.
+**Phase 8 — Cut-over**, continuing. Steps 1 (the `cargo test` replays) and 2 (the JUnit façade replays) are done, and the Gradle replay tests run in CI (ADR-020). Next, once the user's live tests below pass, are steps 3–6: deleting the Java originals of the ported units (a unit on the Java path by ADR-007 keeps its original, its switch and its gate), the startup cleanup, the release dry run, and the final counts in `rust/DECISIONS.md`.
 
 ## What the user must test live (Checkpoint 1)
 

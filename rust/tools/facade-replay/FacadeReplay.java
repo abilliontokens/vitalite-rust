@@ -190,11 +190,14 @@ public final class FacadeReplay {
         public final int line;
         public final String fn;
         public final Object[] args;
+        /** The recorded answer as text: its {@code ok} when that is a string, else its error message. */
+        public final String expected;
 
-        Case(int line, String fn, Object[] args) {
+        Case(int line, String fn, Object[] args, String expected) {
             this.line = line;
             this.fn = fn;
             this.args = args;
+            this.expected = expected;
         }
     }
 
@@ -410,7 +413,8 @@ public final class FacadeReplay {
         List<String> failures = new ArrayList<>();
 
         for (CaseRecord c : cases) {
-            if (leftOut != null && leftOut.test(new Case(c.line, c.fn, c.args))) {
+            if (leftOut != null && leftOut.test(new Case(c.line, c.fn, c.args,
+                    c.expectedOk instanceof String ? (String) c.expectedOk : c.expectedErrorMsg))) {
                 leftOutCount++;
                 continue;
             }
