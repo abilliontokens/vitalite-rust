@@ -1,6 +1,6 @@
 name: Gradle replay tests
 description: >-
-  Runs the JUnit replay tests with the natives bound to the JNI library the build job made, on
+  Runs the JUnit replay tests with the natives bound to the JNI library the platform's CI leg built and uploaded, on
   Temurin 11.0.32.1+1: the JDK the recordings were made on (the JDK's HttpClient and socket error
   texts change between JDK 11 updates, and the recordings hold this one's).
 inputs:

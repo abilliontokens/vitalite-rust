@@ -35,8 +35,14 @@ jobs:
           path: build/libs/VitaLite.jar
           if-no-files-found: error
 
-  build:
+  # One leg per platform, and no leg waits for another: when GitHub has no hosted runner for
+  # one of them (its macOS-arm64 pool, at times), that platform's results are late alone.
+  # Every leg runs the host unit tests, the release build, `help` and `badint`. The `client`
+  # smoke and the Gradle replay tests then run on linux-x64 on every push, and on all four
+  # platforms with `badport` on workflow_dispatch (ADR-020).
+  platform:
     needs: jar
+    name: ${{ matrix.platform }}
     strategy:
       fail-fast: false
       matrix:
@@ -46,22 +52,33 @@ jobs:
             exe: vitalite.exe
             jni_lib: vitalite_jni.dll
             python: python
+            adopt: windows/x64
+            use_xvfb: "false"
           - os: ubuntu-22.04
             platform: linux-x64
             exe: vitalite
             jni_lib: libvitalite_jni.so
             python: python3
+            adopt: linux/x64
+            use_xvfb: "true"
           - os: macos-15-intel
             platform: macos-x64
             exe: vitalite
             jni_lib: libvitalite_jni.dylib
             python: python3
+            adopt: mac/x64
+            use_xvfb: "false"
           - os: macos-15
             platform: macos-arm64
             exe: vitalite
             jni_lib: libvitalite_jni.dylib
             python: python3
+            adopt: mac/aarch64
+            use_xvfb: "false"
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -101,146 +118,27 @@ jobs:
           name: vitalite-jni-${{ matrix.platform }}
           path: rust/host/target/release/${{ matrix.jni_lib }}
           if-no-files-found: error
-
-  smoke-linux:
-    needs: [jar, build]
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/cache@v6
-        with:
-          path: ~/.runelite/vitalite/jdk
-          key: temurin-11.0.19+7-linux-x64
-      - uses: actions/download-artifact@v8
-        with:
-          name: vitalite-jar
-          path: smoke-run
-      - uses: actions/download-artifact@v8
-        with:
-          name: vitalite-linux-x64
-          path: smoke-run
-      - name: Install xvfb and X11 runtime libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y xvfb libxrender1 libxtst6 libxi6 libfreetype6 fontconfig libasound2
-      - name: Smoke client (Linux xvfb)
-        run: |
-          chmod +x smoke-run/vitalite
-          xvfb-run -a python3 rust/tools/smoke.py client --exe smoke-run/vitalite --jar smoke-run/VitaLite.jar
-
-  smoke-all:
-    if: github.event_name == 'workflow_dispatch'
-    needs: [jar, build]
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            platform: windows-x64
-            exe: vitalite.exe
-            python: python
-            use_xvfb: false
-          - os: ubuntu-22.04
-            platform: linux-x64
-            exe: vitalite
-            python: python3
-            use_xvfb: true
-          - os: macos-15-intel
-            platform: macos-x64
-            exe: vitalite
-            python: python3
-            use_xvfb: false
-          - os: macos-15
-            platform: macos-arm64
-            exe: vitalite
-            python: python3
-            use_xvfb: false
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/cache@v6
-        with:
-          path: ~/.runelite/vitalite/jdk
-          key: temurin-11.0.19+7-${{ matrix.platform }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: vitalite-jar
-          path: smoke-run
-      - uses: actions/download-artifact@v8
-        with:
-          name: vitalite-${{ matrix.platform }}
-          path: smoke-run
       - name: Install xvfb and X11 runtime libraries (Linux)
-        if: matrix.use_xvfb
+        if: matrix.use_xvfb == 'true'
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb libxrender1 libxtst6 libxi6 libfreetype6 fontconfig libasound2
-      - name: Smoke client and badport (Linux xvfb)
-        if: matrix.use_xvfb
-        run: |
-          chmod +x smoke-run/${{ matrix.exe }}
-          xvfb-run -a ${{ matrix.python }} rust/tools/smoke.py client --exe smoke-run/${{ matrix.exe }} --jar smoke-run/VitaLite.jar
-          xvfb-run -a ${{ matrix.python }} rust/tools/smoke.py badport --exe smoke-run/${{ matrix.exe }} --jar smoke-run/VitaLite.jar
-      - name: Smoke client and badport (Windows/macOS)
-        if: "!matrix.use_xvfb"
+      - name: Smoke client
+        if: matrix.platform == 'linux-x64' || github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
-          chmod +x smoke-run/${{ matrix.exe }} || true
-          ${{ matrix.python }} rust/tools/smoke.py client --exe smoke-run/${{ matrix.exe }} --jar smoke-run/VitaLite.jar
-          ${{ matrix.python }} rust/tools/smoke.py badport --exe smoke-run/${{ matrix.exe }} --jar smoke-run/VitaLite.jar
-
-  java-tests:
-    name: java-tests (linux-x64)
-    needs: [jar, build]
-    runs-on: ubuntu-22.04
-    timeout-minutes: 60
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
+          runner=""
+          if [ "${{ matrix.use_xvfb }}" = "true" ]; then runner="xvfb-run -a"; fi
+          $runner ${{ matrix.python }} rust/tools/smoke.py client --exe rust/host/target/release/${{ matrix.exe }} --jar dist-jar/VitaLite.jar
+      - name: Smoke badport
+        if: github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          runner=""
+          if [ "${{ matrix.use_xvfb }}" = "true" ]; then runner="xvfb-run -a"; fi
+          $runner ${{ matrix.python }} rust/tools/smoke.py badport --exe rust/host/target/release/${{ matrix.exe }} --jar dist-jar/VitaLite.jar
       - uses: ./.github/actions/java-tests
-        with:
-          platform: linux-x64
-          jni_lib: libvitalite_jni.so
-          adopt: linux/x64
-          use_xvfb: "true"
-
-  # All four platforms on workflow_dispatch (ADR-020); a push runs linux-x64 above.
-  java-tests-all:
-    if: github.event_name == 'workflow_dispatch'
-    name: java-tests (${{ matrix.platform }})
-    needs: [jar, build]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: windows-x64
-            os: windows-latest
-            jni_lib: vitalite_jni.dll
-            adopt: windows/x64
-            use_xvfb: "false"
-          - platform: linux-x64
-            os: ubuntu-22.04
-            jni_lib: libvitalite_jni.so
-            adopt: linux/x64
-            use_xvfb: "true"
-          - platform: macos-x64
-            os: macos-15-intel
-            jni_lib: libvitalite_jni.dylib
-            adopt: mac/x64
-            use_xvfb: "false"
-          - platform: macos-arm64
-            os: macos-15
-            jni_lib: libvitalite_jni.dylib
-            adopt: mac/aarch64
-            use_xvfb: "false"
-    env:
-      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ./.github/actions/java-tests
+        if: matrix.platform == 'linux-x64' || github.event_name == 'workflow_dispatch'
         with:
           platform: ${{ matrix.platform }}
           jni_lib: ${{ matrix.jni_lib }}
