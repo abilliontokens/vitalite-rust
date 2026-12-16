@@ -188,3 +188,67 @@ jobs:
           chmod +x smoke-run/${{ matrix.exe }} || true
           ${{ matrix.python }} rust/tools/smoke.py client --exe smoke-run/${{ matrix.exe }} --jar smoke-run/VitaLite.jar
           ${{ matrix.python }} rust/tools/smoke.py badport --exe smoke-run/${{ matrix.exe }} --jar smoke-run/VitaLite.jar
+
+  java-tests:
+    name: java-tests (${{ matrix.platform }})
+    needs: [jar, build]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      # Linux on every push; all four platforms on workflow_dispatch (ADR-020)
+      matrix:
+        platform: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["windows-x64", "linux-x64", "macos-x64", "macos-arm64"]' || '["linux-x64"]') }}
+        include:
+          - platform: windows-x64
+            os: windows-latest
+            jni_lib: vitalite_jni.dll
+            use_xvfb: false
+          - platform: linux-x64
+            os: ubuntu-22.04
+            jni_lib: libvitalite_jni.so
+            use_xvfb: true
+          - platform: macos-x64
+            os: macos-15-intel
+            jni_lib: libvitalite_jni.dylib
+            use_xvfb: false
+          - platform: macos-arm64
+            os: macos-15
+            jni_lib: libvitalite_jni.dylib
+            use_xvfb: false
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "11"
+      - name: Install xvfb and X11 runtime libraries (Linux)
+        if: matrix.use_xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libxrender1 libxtst6 libxi6 libfreetype6 fontconfig libasound2
+      - uses: actions/download-artifact@v8
+        with:
+          name: vitalite-jni-${{ matrix.platform }}
+          path: native
+      - name: Gradle tests with the natives bound
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          sed -i 's/\r$//' gradlew
+          chmod +x gradlew
+          runner=""
+          if [ "${{ matrix.use_xvfb }}" = "true" ]; then runner="xvfb-run -a"; fi
+          $runner ./gradlew :base-api:syncRuneliteApi :base-api:test :api:test :plugins:test \
+            "-Dvitalite.native.lib=$GITHUB_WORKSPACE/native/${{ matrix.jni_lib }}" --no-daemon
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: java-test-results-${{ matrix.platform }}
+          path: |
+            base-api/build/test-results/test/
+            api/build/test-results/test/
+            plugins/build/test-results/test/
+          if-no-files-found: ignore
