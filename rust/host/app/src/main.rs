@@ -11,6 +11,18 @@ use std::path::PathBuf;
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
+unsafe extern "C" {
+    /// `mimalloc.h`: `void mi_collect(bool force)`.
+    fn mi_collect(force: bool);
+}
+
+/// Returns free allocator segments to the OS. Called once the startup class buffers are gone, so
+/// their peak does not stay in the process's private bytes.
+pub(crate) fn purge_allocator() {
+    // SAFETY: `mi_collect` takes no pointers and may be called from any thread.
+    unsafe { mi_collect(true) }
+}
+
 fn resolve_jar_path() -> Result<PathBuf, String> {
     if let Ok(env_jar) = std::env::var("VITALITE_JAR")
         && !env_jar.is_empty()
@@ -84,7 +96,6 @@ fn main() {
                 let dialog_opts = jvm::build_jvm_options(
                     &jar_path,
                     &split.app_args,
-                    true,
                     &split.jvm_opts,
                     false,
                     false,
@@ -123,7 +134,6 @@ fn main() {
     let jvm_options = jvm::build_jvm_options(
         &jar_path,
         &hosted_args,
-        split.direct,
         &split.jvm_opts,
         startup_java,
         log_tee_rust,

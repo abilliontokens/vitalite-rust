@@ -109,6 +109,7 @@ public class Main {
         }
         CLASSLOADER.launch(args);
         Install.install();
+        HeapTrim.schedule();
         Logger.norm("VitaLite started. - Did you know... " + CatFacts.get(-1));
     }
 

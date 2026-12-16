@@ -16,11 +16,10 @@ public class JVMLauncher {
         command.add(javaBin);
         command.add("-XX:+DisableAttachMechanism");
         command.add("-Drunelite.launcher.blacklistedDlls=RTSSHooks.dll,RTSSHooks64.dll,NahimicOSD.dll,NahimicMSIOSD.dll,Nahimic2OSD.dll,Nahimic2DevProps.dll,k_fps32.dll,k_fps64.dll,SS2DevProps.dll,SS2OSD.dll,GTIII-OSD64-GL.dll,GTIII-OSD64-VK.dll,GTIII-OSD64.dll");
-        //command.add("-Xmx300m");
-        //command.add("-Xss2m");
         command.add("-XX:CompileThreshold=1500");
-        command.add("-XX:+UseSerialGC");
         command.add("-XX:+UseStringDeduplication");
+        command.add("-XX:MinHeapFreeRatio=20");
+        command.add("-XX:MaxHeapFreeRatio=40");
 
         if (classpath != null && !classpath.isEmpty()) {
             command.add("-cp");

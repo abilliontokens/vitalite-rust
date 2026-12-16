@@ -17,8 +17,11 @@ const DEFAULT_CHILD_JVM_FLAGS: &[&str] = &[
     "-XX:+DisableAttachMechanism",
     "-Drunelite.launcher.blacklistedDlls=RTSSHooks.dll,RTSSHooks64.dll,NahimicOSD.dll,NahimicMSIOSD.dll,Nahimic2OSD.dll,Nahimic2DevProps.dll,k_fps32.dll,k_fps64.dll,SS2DevProps.dll,SS2OSD.dll,GTIII-OSD64-GL.dll,GTIII-OSD64-VK.dll,GTIII-OSD64.dll",
     "-XX:CompileThreshold=1500",
-    "-XX:+UseSerialGC",
     "-XX:+UseStringDeduplication",
+    // G1 hands heap back to the OS on a full collection down to these free ratios (ADR-026); the
+    // one `HeapTrim` collection after startup relies on it. No heap size is set here.
+    "-XX:MinHeapFreeRatio=20",
+    "-XX:MaxHeapFreeRatio=40",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,7 +89,6 @@ fn parse_jvm_size(raw: &str) -> Option<usize> {
 pub fn build_jvm_options(
     jar_path: &Path,
     app_args: &[String],
-    direct: bool,
     jvm_opts: &[String],
     startup_java: bool,
     log_tee_rust: bool,
@@ -112,10 +114,8 @@ pub fn build_jvm_options(
         opts.push("-Dvitalite.startup=java".to_string());
     }
 
-    if !direct {
-        for &flag in DEFAULT_CHILD_JVM_FLAGS {
-            opts.push(flag.to_string());
-        }
+    for &flag in DEFAULT_CHILD_JVM_FLAGS {
+        opts.push(flag.to_string());
     }
 
     for opt in jvm_opts {
@@ -688,6 +688,7 @@ fn invoke_hosted_java(vm_ptr: *mut RawJavaVM, mode: HostRunMode) -> i32 {
                 drop(cert_counts);
                 drop(cert_der_slices);
                 drop(certs);
+                crate::purge_allocator();
 
                 let j_blacklist = make_string_array(env, &signer_blacklist)?;
                 let j_port: JObject<'_> = match &launcher_port {
@@ -810,12 +811,11 @@ mod tests {
     }
 
     #[test]
-    fn jvm_options_order_and_direct_flag() {
+    fn jvm_options_order_and_defaults() {
         let jar = Path::new("/tmp/VitaLite.jar");
         let opts = build_jvm_options(
             jar,
             &["-world".to_string(), "301".to_string()],
-            false,
             &["-Xmx1g".to_string()],
             false,
             false,
@@ -834,14 +834,24 @@ mod tests {
         let direct_opts = build_jvm_options(
             jar,
             &["-safeLaunch".to_string()],
-            true,
             &["-Xmx2g".to_string()],
             true,
             true,
         );
         assert!(direct_opts.contains(&"-Dvitalite.log.tee=rust".to_string()));
         assert!(direct_opts.contains(&"-Dvitalite.startup=java".to_string()));
-        assert!(!direct_opts.contains(&"-XX:+DisableAttachMechanism".to_string()));
         assert_eq!(direct_opts.last().map(String::as_str), Some("-Xmx2g"));
+
+        // The defaults reach the VM on the direct (`-safeLaunch`) path too, ahead of user options.
+        for list in [&opts, &direct_opts] {
+            let first = list
+                .iter()
+                .position(|o| o == DEFAULT_CHILD_JVM_FLAGS[0])
+                .expect("default flags present");
+            for (i, &flag) in DEFAULT_CHILD_JVM_FLAGS.iter().enumerate() {
+                assert_eq!(list[first + i], flag);
+            }
+            assert_eq!(first + DEFAULT_CHILD_JVM_FLAGS.len(), list.len() - 1);
+        }
     }
 }

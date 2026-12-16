@@ -13,8 +13,8 @@ use std::cell::RefCell;
 use std::ops::{Deref, DerefMut};
 use std::thread::LocalKey;
 
-const MAX_POOLED_BUFFERS: usize = 8;
-const MAX_RETAINED_BYTES: usize = 16 * 1024 * 1024;
+const MAX_POOLED_BUFFERS: usize = 2;
+const MAX_RETAINED_BYTES: usize = 1024 * 1024;
 
 thread_local! {
     static SCRATCH_BOOL: RefCell<Vec<Vec<bool>>> = const { RefCell::new(Vec::new()) };

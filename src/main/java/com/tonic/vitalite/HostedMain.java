@@ -130,6 +130,7 @@ public final class HostedMain {
     public static void start(String[] passthruArgs) throws Exception {
         Main.CLASSLOADER.launch(passthruArgs);
         Install.install();
+        HeapTrim.schedule();
         Logger.norm("VitaLite started. - Did you know... " + CatFacts.get(-1));
     }
 
