@@ -1,9 +1,9 @@
 {
   "unit": "base-api/src/main/java/com/tonic/seams/CacheClientSeam.java",
   "files": 1,
-  "fingerprint": "b510ecd653dff153",
+  "fingerprint": "3e13f1e37b3fce6a",
   "file_sha256": {
-    "base-api/src/main/java/com/tonic/seams/CacheClientSeam.java": "783a5b8282ac355016bf35299f0072f617e8e521ee20c2853a63e8ecc85479e7"
+    "base-api/src/main/java/com/tonic/seams/CacheClientSeam.java": "e885423a575bc1d1327a5bb8d59238b87afa3251e81b8fab2b253600b8e228d4"
   },
   "closure": 2,
   "loosened": {
