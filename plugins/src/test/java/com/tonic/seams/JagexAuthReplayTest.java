@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
+import java.net.Socket;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -18,11 +19,12 @@ final class JagexAuthReplayTest extends NativeReplayTest {
     private static final Map<Integer, Boolean> BINDS = new HashMap<>();
 
     /**
-     * Whether a second listener binds {@code 127.0.0.1:port} while one already listens there, as
-     * the scenario's and the sign-in's do: both set SO_REUSEADDR off Windows, which macOS lets
-     * bind beside its twin while Linux refuses it.
+     * Whether the sign-in's listener binds on this system while the scenario's holds the port as
+     * it holds it when the sign-in binds, with the scripted browser's connection waiting in its
+     * backlog. Both are `TcpListener::bind` on `127.0.0.1`, which sets SO_REUSEADDR off Windows;
+     * macOS lets the second bind beside the first there, while Windows and Linux refuse it.
      */
-    private static final boolean A_SECOND_LISTENER_BINDS = aSecondListenerBinds();
+    private static final boolean SIGN_IN_BINDS_BESIDE_THE_HELD_PORT = signInBindsBesideTheHeldPort();
 
     @Test
     void recordingReplaysThroughTheNatives() throws Exception {
@@ -47,7 +49,7 @@ final class JagexAuthReplayTest extends NativeReplayTest {
 
     /** The scenario holds the port and the recording answered PORT_IN_USE, as this system does not. */
     private static boolean portHeldWhereTheSignInBindsAnyway(FacadeReplay.Case recorded) {
-        return A_SECOND_LISTENER_BINDS
+        return SIGN_IN_BINDS_BESIDE_THE_HELD_PORT
                 && "loginScenario".equals(recorded.fn) && recorded.args.length > 2
                 && recorded.expected != null
                 && recorded.expected.contains("\"errorKind\":\"PORT_IN_USE\"")
@@ -77,13 +79,14 @@ final class JagexAuthReplayTest extends NativeReplayTest {
         }
     }
 
-    /** Binds the loopback address twice with listeners made as the scenario's and the sign-in's are. */
-    private static boolean aSecondListenerBinds() {
+    /** The scenario's listener with a connection in its backlog, then the sign-in's beside it. */
+    private static boolean signInBindsBesideTheHeldPort() {
         try (ServerSocket held = newListener()) {
             held.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0));
-            try (ServerSocket signIn = newListener()) {
-                signIn.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"),
-                        held.getLocalPort()));
+            int port = held.getLocalPort();
+            try (Socket browser = new Socket(InetAddress.getByName("127.0.0.1"), port);
+                 ServerSocket signIn = newListener()) {
+                signIn.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), port));
                 return true;
             } catch (IOException e) {
                 return false;

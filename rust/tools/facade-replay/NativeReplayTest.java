@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * The L2 proof of a unit with a native facade, as a test (ADR-019): the unit's recorded cases
  * through its seam with the natives bound, which needs the facade, the typed binding and the port
- * to agree. Skipped, with a message, unless the test JVM was given
+ * to agree. Skipped, with its reason printed, unless the test JVM was given
  * {@code -Dvitalite.native.lib=<library>}.
  */
 public abstract class NativeReplayTest {
@@ -26,9 +26,10 @@ public abstract class NativeReplayTest {
      */
     protected static void replay(String crate, Predicate<FacadeReplay.Case> leftOut) throws Exception {
         String library = System.getProperty("vitalite.native.lib");
-        Assumptions.assumeTrue(library != null && !library.isEmpty(),
-                "skipped: -Dvitalite.native.lib=<vitalite_jni library> replays " + crate
-                        + " through the natives");
+        if (library == null || library.isEmpty()) {
+            skip("-Dvitalite.native.lib=<vitalite_jni library> replays " + crate
+                    + " through the natives");
+        }
         Path rust = Paths.get(Objects.requireNonNull(System.getProperty("vitalite.rust.dir"),
                 "vitalite.rust.dir, which the Gradle test task sets to the repository's rust folder"));
         FacadeReplay.ReplayResult result = FacadeReplay.replayNative(rust.resolve(crate), leftOut);
@@ -40,8 +41,18 @@ public abstract class NativeReplayTest {
 
     /** Skips where a recording holds answers that only the JDK on Windows gives. */
     protected static void assumeWindows(String why) {
-        Assumptions.assumeTrue(isWindows(),
-                "skipped: the recording holds answers given on Windows only (" + why + ")");
+        if (!isWindows()) {
+            skip("the recording holds answers given on Windows only (" + why + ")");
+        }
+    }
+
+    /**
+     * Skips the test. The reason is printed as well as given to JUnit, because Gradle's result
+     * files and reports keep the skip but not JUnit's message for it.
+     */
+    private static void skip(String why) {
+        System.out.println("skipped: " + why);
+        Assumptions.assumeTrue(false, "skipped: " + why);
     }
 
     /**
