@@ -843,15 +843,15 @@ mod tests {
         assert_eq!(direct_opts.last().map(String::as_str), Some("-Xmx2g"));
 
         // The defaults reach the VM on the direct (`-safeLaunch`) path too, ahead of user options.
-        for list in [&opts, &direct_opts] {
+        for (list, user) in [(&opts, "-Xmx1g"), (&direct_opts, "-Xmx2g")] {
             let first = list
                 .iter()
                 .position(|o| o == DEFAULT_CHILD_JVM_FLAGS[0])
                 .expect("default flags present");
-            for (i, &flag) in DEFAULT_CHILD_JVM_FLAGS.iter().enumerate() {
-                assert_eq!(list[first + i], flag);
-            }
-            assert_eq!(first + DEFAULT_CHILD_JVM_FLAGS.len(), list.len() - 1);
+            let mut expected: Vec<&str> = DEFAULT_CHILD_JVM_FLAGS.to_vec();
+            expected.push(user);
+            let tail: Vec<&str> = list[first..].iter().map(String::as_str).collect();
+            assert_eq!(tail, expected);
         }
     }
 }
