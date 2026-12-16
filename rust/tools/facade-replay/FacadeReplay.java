@@ -1,3 +1,5 @@
+package com.tonic.seams;
+
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -21,7 +23,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * L2 facade replay and ADR-007 benchmark harness.
+ * L2 facade replay and ADR-007 benchmark harness, and the comparison behind the replay tests
+ * of the modules with a seam (ADR-019): {@link #replayNative} answers where {@code main} exits.
  * Run via JDK 11 single-file source launcher:
  *   java -Dvitalite.native.lib=<cdylib> -cp "<printAllDepCp>" \
  *        rust/tools/facade-replay/FacadeReplay.java rust/<unit-id>-rs <control|java|native|bench|shadow> [shadow.jsonl]
@@ -73,19 +76,11 @@ public final class FacadeReplay {
         Path crateDir = Paths.get(args[0]);
         String mode = args[1];
 
-        JsonObject meta = JsonParser.parseString(
-                Files.readString(crateDir.resolve("rust-anything.json"), StandardCharsets.UTF_8)
-        ).getAsJsonObject();
-
-        String crateName = meta.get("crate_name").getAsString();
-        String unitId = crateName.endsWith("-rs")
-                ? crateName.substring(0, crateName.length() - 3)
-                : crateName;
-        boolean checkMessages = meta.has("messages") && !meta.get("messages").isJsonNull()
-                && meta.get("messages").getAsBoolean();
-        double floatTol = meta.has("float_tolerance") && !meta.get("float_tolerance").isJsonNull()
-                ? meta.get("float_tolerance").getAsDouble()
-                : 0.0;
+        JsonObject meta = readManifest(crateDir);
+        Settings settings = Settings.of(meta);
+        String unitId = settings.unitId;
+        boolean checkMessages = settings.checkMessages;
+        double floatTol = settings.floatTol;
 
         Map<String, ExportSpec> exports = loadExports(meta);
 
@@ -135,6 +130,71 @@ public final class FacadeReplay {
                 System.err.println("Unknown mode: " + mode);
                 System.exit(2);
         }
+    }
+
+    private static JsonObject readManifest(Path crateDir) throws IOException {
+        return JsonParser.parseString(
+                Files.readString(crateDir.resolve("rust-anything.json"), StandardCharsets.UTF_8)
+        ).getAsJsonObject();
+    }
+
+    /** What a crate's manifest says of its unit and of how its recording is compared. */
+    private static final class Settings {
+        final String unitId;
+        final boolean checkMessages;
+        final double floatTol;
+
+        Settings(String unitId, boolean checkMessages, double floatTol) {
+            this.unitId = unitId;
+            this.checkMessages = checkMessages;
+            this.floatTol = floatTol;
+        }
+
+        static Settings of(JsonObject meta) {
+            String crateName = meta.get("crate_name").getAsString();
+            return new Settings(
+                    crateName.endsWith("-rs") ? crateName.substring(0, crateName.length() - 3) : crateName,
+                    meta.has("messages") && !meta.get("messages").isJsonNull()
+                            && meta.get("messages").getAsBoolean(),
+                    meta.has("float_tolerance") && !meta.get("float_tolerance").isJsonNull()
+                            ? meta.get("float_tolerance").getAsDouble()
+                            : 0.0);
+        }
+    }
+
+    /** What a replay found: how many cases matched, and the first mismatches as text. */
+    public static final class ReplayResult {
+        public final int matched;
+        public final int total;
+        public final List<String> failures;
+
+        ReplayResult(int matched, int total, List<String> failures) {
+            this.matched = matched;
+            this.total = total;
+            this.failures = failures;
+        }
+
+        public int mismatched() {
+            return total - matched;
+        }
+    }
+
+    /**
+     * The native mode for a test running in this JVM: every recorded case of the crate through
+     * its seam, answering where {@code main} exits. The natives must be bound first
+     * ({@code -Dvitalite.native.lib=<library>}).
+     */
+    public static ReplayResult replayNative(Path crateDir) throws Exception {
+        JsonObject meta = readManifest(crateDir);
+        Settings settings = Settings.of(meta);
+        System.clearProperty("vitalite.unit." + settings.unitId);
+        if (!NativeBridge.available() || !NativeBridge.use(settings.unitId)) {
+            throw new IllegalStateException(
+                    "NativeBridge.use(" + settings.unitId + ") is false: no natives are bound");
+        }
+        Map<String, ExportSpec> exports = loadExports(meta);
+        return replay(exports, loadCases(crateDir.resolve("cases.jsonl"), exports),
+                settings.checkMessages, settings.floatTol);
     }
 
     private static Map<String, ExportSpec> loadExports(JsonObject meta) throws Exception {
@@ -305,8 +365,20 @@ public final class FacadeReplay {
 
     private static void runReplay(String mode, String unitId, Map<String, ExportSpec> exports,
                                   List<CaseRecord> cases, boolean checkMessages, double floatTol) {
+        ReplayResult result = replay(exports, cases, checkMessages, floatTol);
+        System.out.println("REPLAY " + mode + " (" + unitId + "): " + result.matched + "/" + result.total + " matched");
+        if (result.mismatched() > 0) {
+            for (String failure : result.failures) {
+                System.err.println("  MISMATCH: " + failure);
+            }
+            System.exit(1);
+        }
+    }
+
+    /** Every case through its export; at most the first ten mismatches are kept, as text. */
+    private static ReplayResult replay(Map<String, ExportSpec> exports, List<CaseRecord> cases,
+                                       boolean checkMessages, double floatTol) {
         int matched = 0;
-        int failed = 0;
         List<String> failures = new ArrayList<>();
 
         for (CaseRecord c : cases) {
@@ -314,30 +386,21 @@ public final class FacadeReplay {
             try {
                 Object actual = spec.method.invoke(null, cloneArgs(c.args));
                 if (c.expectError) {
-                    failed++;
-                    if (failures.size() < 10) {
-                        failures.add("line " + c.line + " (" + c.fn + "): expected error "
-                                + c.expectedErrorType + ": " + c.expectedErrorMsg
-                                + ", got ok=" + formatVal(actual));
-                    }
+                    remember(failures, "line " + c.line + " (" + c.fn + "): expected error "
+                            + c.expectedErrorType + ": " + c.expectedErrorMsg
+                            + ", got ok=" + formatVal(actual));
                 } else if (valuesEqual(actual, c.expectedOk, floatTol)) {
                     matched++;
                 } else {
-                    failed++;
-                    if (failures.size() < 10) {
-                        failures.add("line " + c.line + " (" + c.fn + "): expected "
-                                + formatVal(c.expectedOk) + ", got " + formatVal(actual));
-                    }
+                    remember(failures, "line " + c.line + " (" + c.fn + "): expected "
+                            + formatVal(c.expectedOk) + ", got " + formatVal(actual));
                 }
             } catch (InvocationTargetException ite) {
                 Throwable cause = ite.getCause();
                 if (!c.expectError) {
-                    failed++;
-                    if (failures.size() < 10) {
-                        failures.add("line " + c.line + " (" + c.fn + "): expected ok="
-                                + formatVal(c.expectedOk) + ", threw "
-                                + cause.getClass().getSimpleName() + ": " + cause.getMessage());
-                    }
+                    remember(failures, "line " + c.line + " (" + c.fn + "): expected ok="
+                            + formatVal(c.expectedOk) + ", threw "
+                            + cause.getClass().getSimpleName() + ": " + cause.getMessage());
                 } else {
                     String actualType = cause.getClass().getSimpleName();
                     String actualMsg = cause.getMessage();
@@ -346,25 +409,21 @@ public final class FacadeReplay {
                     if (typeOk && msgOk) {
                         matched++;
                     } else {
-                        failed++;
-                        if (failures.size() < 10) {
-                            failures.add("line " + c.line + " (" + c.fn + "): expected error "
-                                    + c.expectedErrorType + ": " + c.expectedErrorMsg
-                                    + ", got " + actualType + ": " + actualMsg);
-                        }
+                        remember(failures, "line " + c.line + " (" + c.fn + "): expected error "
+                                + c.expectedErrorType + ": " + c.expectedErrorMsg
+                                + ", got " + actualType + ": " + actualMsg);
                     }
                 }
             } catch (IllegalAccessException e) {
                 throw new RuntimeException(e);
             }
         }
+        return new ReplayResult(matched, cases.size(), failures);
+    }
 
-        System.out.println("REPLAY " + mode + " (" + unitId + "): " + matched + "/" + cases.size() + " matched");
-        if (failed > 0) {
-            for (String f : failures) {
-                System.err.println("  MISMATCH: " + f);
-            }
-            System.exit(1);
+    private static void remember(List<String> failures, String failure) {
+        if (failures.size() < 10) {
+            failures.add(failure);
         }
     }
 

@@ -4,7 +4,7 @@
 
 - Branch: `rust-port` on `vitalite-rust` (`https://github.com/abilliontokens/vitalite-rust`, off `main` at `8776ddc`; `origin` `Tonic-Box/VitaLite` returned HTTP 403 for `abilliontokens`)
 - VitaLauncher branch: `rust-exe-entry` on `fork` (`https://github.com/abilliontokens/VitaLauncher`, commit `95d696e95b`); it already extracts the four executables and launches `vitalite[.exe]` with `-J<jvm arg> -safeLaunch <args> --launcherCom <port>`, so it needs no change for Phase 1 — it receives `Done` from the Rust host (process model step 12).
-- Current phase: **Phase 8 (cut-over), additive steps** — step 1 is done: each of the 36 unit crates replays its recording in `cargo test` (98,620 cases) with the verdict `rust-anything diff` gives ("Phase 8 step 1" below). The steps that delete (Java originals, the `vitalite.unit.<id>=java` fallbacks, `VITALITE_STARTUP=java`) wait for the user's live tests, the three lists at the end. Phases 1–7 unit work is complete: every unit gated, reviewed (port and, where JNI-wired, ADR-023 wiring), and wired or on the Java path per ADR-007 with idle-machine benches run; the checkpoint reports follow.
+- Current phase: **Phase 8 (cut-over), additive steps** — step 1 is done: each of the 36 unit crates replays its recording in `cargo test` (98,620 cases) with the verdict `rust-anything diff` gives ("Phase 8 step 1" below); step 2 is done: the 17 units with a live façade replay their recordings through the seam and the switch as JUnit tests, 56,871 cases with the natives bound and skipped without them ("Phase 8 step 2" below). The steps that delete (Java originals, the `vitalite.unit.<id>=java` fallbacks, `VITALITE_STARTUP=java`) wait for the user's live tests, the three lists at the end. Phases 1–7 unit work is complete: every unit gated, reviewed (port and, where JNI-wired, ADR-023 wiring), and wired or on the Java path per ADR-007 with idle-machine benches run; the checkpoint reports follow.
 
 ## Phase 1 Summary
 
@@ -69,6 +69,8 @@ No unit is on the Java path.
   - `PATH` must start with `C:\Users\james\.gradle\jdks\jdk-11.0.32.1+1\bin;` (Windows `;` separator, Lombok 1.18.24 requires JDK 11 `javac`).
   - `CLASSPATH` = output of `cmd.exe /c "gradlew.bat -q -I rust\tools\print-classpath.gradle printAllDepCp --no-daemon"`.
   - Since `5ac1b89d` that `CLASSPATH` must also end with `;D:\VitaLite\rust\bytecode\target\selective-classes`: `rust-anything` hands `rust/tools/bytecode-diff/BytecodeDiff.java` to `javac` with the tree, and without the emitted classes every `record`, `diff` and `gate` stops there (`package bytecode_spike does not exist`).
+  - A default build empties that folder (`packageRelease` runs `cargoJvmPackage`, which cleans it before skipping the emission), and the next `record`, `diff` or `gate` stops there again. Refill it with `gradlew.bat -Pvitalite.bytecode=true bytecodeSelectiveClasses --no-daemon` under this environment: `CARGO_JVM_EXE=C:\Users\james\AppData\Local\Temp\bytecode-spike\rustc_codegen_jvm\cargo-jvm\target\release\cargo-jvm.exe` (built after the canonicalize patch), `CARGO_JVM_BACKEND_PATH` = that checkout, and `RUSTUP_HOME=C:\Users\james\AppData\Local\Temp\bytecode-spike\rustup-home` (holds `nightly-2026-10-23`; `cargo-jvm doctor` installs it when missing). Keep `CARGO_HOME` at its default: with the spike's `cargo-home` the standard-library build fails (`failed to find cfg-if v1.0.4 in path source`). Without `CARGO_JVM_EXE` the build succeeds having emitted nothing.
+  - `rust-anything record rust/jagex-auth-rs --again` needs `RUST_ANYTHING_CASE_TIMEOUT=30`: two scripted routes delay 10.5 s, and at the default limit of 10 s the recording loses a case and still exits 0.
 - **Host build**: `cargo build --release --manifest-path rust/host/Cargo.toml` → `rust/host/target/release/vitalite.exe` and `vitalite_jni.dll`.
 - **Run from tree**: `cmd.exe /c "gradlew.bat runHosted --args=-help --no-daemon"`.
 - **Fetch CI binaries & package**: `python rust/tools/fetch-dist.py` (defaults to `abilliontokens/vitalite-rust`) then `cmd.exe /c "gradlew.bat packageRelease --no-daemon"`.
@@ -237,16 +239,38 @@ What the replay leaves to other checks:
 
 Running it: `cargo test --manifest-path rust/<unit-id>-rs/Cargo.toml`, no JDK needed. `sea-planner-rs` tests with `opt-level = 3` (`[profile.dev]` in its `Cargo.toml`): its 1,930 route plans over the real sea take 1,251 s unoptimized and 52 s so. `jagex-auth-rs` takes about 4 minutes either way, in recorded loopback waits. A crate whose `Cargo.toml` changes has to be gated again: `rust-anything` counts the manifest as the port, and `map` lists the unit as ungated until then.
 
+## Phase 8 step 2 — the recording through each live façade, as JUnit tests
+
+Each of the 17 units whose live code has a `NativeBridge.use` switch — in production code, or in the seam for `collision-map` and `profiler-json` — has one test in its module's test source set: `<module>/src/test/java/com/tonic/seams/<Unit>ReplayTest.java`. It replays the unit's `cases.jsonl` through the seam and the switch with the natives bound, so the façade, the typed JNI binding and the port have to agree — the bridge step 1's replay does not cross. The comparison is `FacadeReplay`'s: that harness now sits in `com.tonic.seams` and answers through `replayNative` where its `main` exits, so its hand-run `control`, `java`, `native`, `bench` and `shadow` modes run as before. `NativeReplayTest` skips with a message unless the test JVM was given `-Dvitalite.native.lib=<library>`; a library that is named but does not bind fails the test. Gradle's result files record the skip without the message.
+
+Running it: `gradlew.bat -Dvitalite.native.lib=rust\host\target\release\vitalite_jni.dll :base-api:test :api:test :plugins:test`. Without the property the 17 are skipped and the build stays green.
+
+| Check (2026-12-16) | Result |
+|---|---|
+| No `-Dvitalite.native.lib` | 17 tests, 17 skipped, 0 failed |
+| Release `vitalite_jni.dll`, all three test tasks forced to execute | 17/17 pass; 56,871 recorded cases matched. Slowest: `jagex-auth` 233 s, `sea-planner` 87 s |
+| Launcher modes, `rust/gc-pause-stats-rs` | `control`, `java` and `native` each 419/419 matched |
+| Planted port (debug `vitalite_jni.dll` from a checkout whose `gc-pause-stats` port returns one count too many) | `GcPauseStatsReplayTest` fails: 417 of 419 mismatch, first line `expected [3, 517, ...], got [4, 517, ...]` |
+| `rust-anything gate`, `jagex-auth-rs` after the changes below | `Gate passed.`, 1775/1775; `PORT_MAP.md` regenerated, 36 of 36 ports gated |
+
+**`jagex-auth` seam and sign-in fixes.** The first run with the natives failed 1 of 1,775 at line 1229: 13 requests served where 12 were recorded. That is the window open item 4 predicted, and step 2 needed it closed because the test replays the seam itself. Three changes, none of which changes the recording:
+
+- The scripted browser counts a request as the sign-in serves it — on the first byte of its reply, or for an `empty` request when the sign-in closes its connection, since a connection left in a listener's backlog is reset when the listener closes rather than closed — and bounds each connect at 50 ms.
+- The browser is stopped before it is joined, so it ends after at most one attempt and no attempt is still in flight when the scenario returns. A follow-up run then failed line 1554 with `STATE_MISMATCH` and nothing served: the previous scenario's browser had delivered its stale capture request to this scenario's sign-in. A probe of the mechanism (a thread retrying bounded connects, stopped as a listener binds the same port) saw the in-flight attempt land 6 times in 400 rounds.
+- In production `JagexLogin.await`'s Java route, `setSoTimeout` moved inside the `try` that maps `SocketException` to `CANCELLED` when cancelled. A re-record caught line 1583 — a cancel-first script — answering `SocketException: Socket is closed` instead of the recorded `CANCELLED` when the browser's cancel landed between the flag check and that call; the port already answers `CANCELLED` on every schedule. Measured on the Java route: 39 of 6,000 cancel-first runs gave `SocketException` before, 0 of 6,000 after.
+
+Measured with old and new seam side by side under a 12-way CPU load: the 13-request script mismatched 30 of 150 runs before and 0 of 150 after; a fixed back-to-back sequence of ten scripts mismatched 10 times in 140 scripts before and none in 1,300 after. Re-recorded at `RUST_ANYTHING_CASE_TIMEOUT=30`, `cases.jsonl` is byte-identical to the committed recording (1,775 cases) and the gate passes on it unchanged.
+
 ## Open items for the user
 
 1. **The destructive cut-over steps wait on the live tests** (the three lists at the end): until they pass, no Java original is deleted and no `java` fallback is removed. The two decisions that were open here are taken on the user's *you decide* (ADR-025): the ADR-008 known-diff is not written — the one difference in 10,000 can only surface through `findSimilar`, `dtwWarp` and `dtwBlend`, which ADR-007 keeps on the Java path, and it is proposed again only if one of them is switched back on — and the Phase 7 helpers stay latent.
 2. **Idle-bench noise**: several exports were near the 2% line (Phase 6 `hub.state` and `profiler-json` split across runs); the mixed ones got extra runs before their verdicts.
 3. **Checkpoint 5/6 CI**: run 49506972134 at `18ab3fc9` is green on all four platforms (see the verification sections above).
-4. **The Java `jagex-auth` seam keeps the two timing windows the port now closes** (by its code; it was not run under load). A re-recording of that unit on a loaded machine could therefore differ from the committed one on the six 13-request `loginScenario` cases; re-record on a quiet machine, or give its browser thread the same two changes first.
+4. **Resolved by step 2**: the Java `jagex-auth` seam no longer keeps the windows the port closes (see "Phase 8 step 2" below).
 
 ## Next Phase
 
-**Phase 8 — Cut-over**, continuing. Step 1 (the `cargo test` replays) is done. Next is step 2, JUnit tests over the recorded cases against each unit's façade; then, once the user's live tests below pass, steps 3–6: deleting the Java originals of the ported units (a unit on the Java path by ADR-007 keeps its original, its switch and its gate), the startup cleanup, Gradle tests with natives in CI, the release dry run, and the final counts in `rust/DECISIONS.md`.
+**Phase 8 — Cut-over**, continuing. Steps 1 (the `cargo test` replays) and 2 (the JUnit façade replays) are done. Next are steps 3–6, once the user's live tests below pass: deleting the Java originals of the ported units (a unit on the Java path by ADR-007 keeps its original, its switch and its gate), the startup cleanup, Gradle tests with natives in CI, the release dry run, and the final counts in `rust/DECISIONS.md`.
 
 ## What the user must test live (Checkpoint 1)
 

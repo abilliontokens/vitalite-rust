@@ -1,9 +1,9 @@
 {
   "unit": "plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java",
   "files": 1,
-  "fingerprint": "57245f379c7e5b00",
+  "fingerprint": "f012f4dd65830a84",
   "file_sha256": {
-    "plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java": "4bd1100fd2cdecb8a15bd7fb75e15bbf7a47ee717525a95d24d6158db04f4bc8"
+    "plugins/src/main/java/com/tonic/seams/JagexAuthSeam.java": "732c1616f62e2e1e32f2a59ac593b0b6ec2dd709b2ad4992fe6b9384929256ba"
   },
   "closure": 2,
   "loosened": {

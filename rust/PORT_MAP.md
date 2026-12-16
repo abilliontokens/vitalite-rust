@@ -58,63 +58,63 @@ In the order `analyze` suggests.
 
 | Unit | Status | Lines | Exports | Readiness |
 | --- | --- | ---: | ---: | ---: |
-| [`plugins/src/main/java/com/tonic/plugins/profiles/data/`](../plugins/src/main/java/com/tonic/plugins/profiles/data/) | ready | 122 | 3 | 84 |
-| [`rust/tools/corpus/device-id/`](../rust/tools/corpus/device-id/) | ready | 36 | 1 | 96 |
-| [`base-api/src/main/java/com/tonic/nativebridge/`](../base-api/src/main/java/com/tonic/nativebridge/) | ready | 309 | 121 | 68 |
-| [`base-api/src/main/java/com/tonic/logging/`](../base-api/src/main/java/com/tonic/logging/) | ready | 230 | 7 | 55 |
-| [`rust/tools/corpus/artifact-loader/`](../rust/tools/corpus/artifact-loader/) | caution | 86 | 1 | 87 |
-| [`src/main/java/com/tonic/bootstrap/beans/`](../src/main/java/com/tonic/bootstrap/beans/) | ready | 74 | 0 | 97 |
-| [`base-api/src/main/java/com/tonic/data/`](../base-api/src/main/java/com/tonic/data/) | ready | 120 | 0 | 86 |
-| [`src/main/java/com/tonic/util/dto/`](../src/main/java/com/tonic/util/dto/) | ready | 77 | 0 | 95 |
-| [`api/src/main/java/com/tonic/services/gpu/`](../api/src/main/java/com/tonic/services/gpu/) | caution | 68 | 3 | 83 |
-| [`src/main/java/com/tonic/runelite/jvm/`](../src/main/java/com/tonic/runelite/jvm/) | caution | 138 | 2 | 90 |
-| [`rust/tools/bytecode-diff/`](../rust/tools/bytecode-diff/) | caution | 438 | 1 | 52 |
-| [`rust/tools/corpus/patch-applier/`](../rust/tools/corpus/patch-applier/) | caution | 144 | 1 | 62 |
-| [`src/main/java/com/tonic/injector/annotations/`](../src/main/java/com/tonic/injector/annotations/) | ready | 225 | 0 | 90 |
-| [`api/src/main/java/com/tonic/services/breakhandler/settings/`](../api/src/main/java/com/tonic/services/breakhandler/settings/) | ready | 48 | 0 | 96 |
-| [`base-api/src/main/java/com/tonic/api/`](../base-api/src/main/java/com/tonic/api/) | ready | 176 | 0 | 88 |
-| [`rust/tools/corpus/trajectory/`](../rust/tools/corpus/trajectory/) | caution | 331 | 1 | 65 |
-| [`rust/tools/inputs/`](../rust/tools/inputs/) | caution | 78 | 1 | 73 |
-| [`api/src/main/java/com/tonic/api/loadouts/item/restock/`](../api/src/main/java/com/tonic/api/loadouts/item/restock/) | ready | 36 | 0 | 98 |
-| [`rust/tools/corpus/signer-mapper/`](../rust/tools/corpus/signer-mapper/) | caution | 206 | 1 | 57 |
-| [`base-api/src/main/java/com/tonic/services/hotswapper/`](../base-api/src/main/java/com/tonic/services/hotswapper/) | ready | 155 | 0 | 69 |
-| [`plugins/src/main/java/com/tonic/plugins/profiles/util/`](../plugins/src/main/java/com/tonic/plugins/profiles/util/) | caution | 50 | 1 | 90 |
-| [`base-api/src/main/java/com/tonic/util/optionsparser/annotations/`](../base-api/src/main/java/com/tonic/util/optionsparser/annotations/) | ready | 11 | 0 | 97 |
-| [`plugins/src/main/java/com/tonic/plugins/profiles/jagex/model/`](../plugins/src/main/java/com/tonic/plugins/profiles/jagex/model/) | ready | 13 | 0 | 97 |
-| [`base-api/src/main/java/com/tonic/services/ClickPacket/`](../base-api/src/main/java/com/tonic/services/ClickPacket/) | ready | 39 | 0 | 88 |
-| [`plugins/src/main/java/com/tonic/plugins/profiles/`](../plugins/src/main/java/com/tonic/plugins/profiles/) | ready | 44 | 0 | 87 |
-| [`base-api/src/main/java/com/tonic/util/optionsparser/`](../base-api/src/main/java/com/tonic/util/optionsparser/) | caution | 145 | 1 | 63 |
-| [`plugins/src/main/java/com/tonic/plugins/authgen/`](../plugins/src/main/java/com/tonic/plugins/authgen/) | caution | 120 | 2 | 74 |
-| [`base-api/src/main/java/com/tonic/services/profiler/gc/`](../base-api/src/main/java/com/tonic/services/profiler/gc/) | caution | 245 | 2 | 58 |
-| [`base-api/src/main/java/com/tonic/services/proxy/`](../base-api/src/main/java/com/tonic/services/proxy/) | caution | 158 | 8 | 68 |
-| [`rust/tools/`](../rust/tools/) | caution | 330 | 2 | 36 |
-| [`api/src/main/java/com/tonic/data/runecrafting/`](../api/src/main/java/com/tonic/data/runecrafting/) | caution | 371 | 10 | 58 |
-| [`api/src/main/java/com/tonic/services/breakhandler/`](../api/src/main/java/com/tonic/services/breakhandler/) | ready | 288 | 0 | 61 |
-| [`rust/tools/corpus/object-map/`](../rust/tools/corpus/object-map/) | caution | 288 | 1 | 45 |
-| [`api/src/main/java/com/tonic/services/mouse/`](../api/src/main/java/com/tonic/services/mouse/) | caution | 184 | 4 | 49 |
-| [`plugins/src/main/java/com/tonic/plugins/profiles/session/`](../plugins/src/main/java/com/tonic/plugins/profiles/session/) | caution | 599 | 1 | 44 |
-| [`rust/tools/corpus/collision-map/`](../rust/tools/corpus/collision-map/) | caution | 369 | 1 | 47 |
-| [`base-api/src/main/java/com/tonic/services/ipc/`](../base-api/src/main/java/com/tonic/services/ipc/) | ready | 432 | 0 | 51 |
-| [`api/src/main/java/com/tonic/api/game/reach/`](../api/src/main/java/com/tonic/api/game/reach/) | caution | 561 | 10 | 45 |
-| [`src/main/java/com/tonic/injector/util/expreditor/`](../src/main/java/com/tonic/injector/util/expreditor/) | ready | 653 | 0 | 54 |
-| [`plugins/src/main/java/com/tonic/plugins/profiles/jagex/`](../plugins/src/main/java/com/tonic/plugins/profiles/jagex/) | caution | 502 | 6 | 36 |
-| [`api/src/main/java/com/tonic/services/hotswapper/`](../api/src/main/java/com/tonic/services/hotswapper/) | caution | 364 | 9 | 27 |
-| [`base-api/src/main/java/com/tonic/services/profiler/visualization/`](../base-api/src/main/java/com/tonic/services/profiler/visualization/) | caution | 411 | 0 | 30 |
-| [`src/main/java/com/tonic/rlmixins/`](../src/main/java/com/tonic/rlmixins/) | caution | 1381 | 51 | 34 |
-| [`base-api/src/main/java/com/tonic/services/profiler/frames/`](../base-api/src/main/java/com/tonic/services/profiler/frames/) | caution | 586 | 14 | 0 |
-| [`rust/tools/facade-replay/`](../rust/tools/facade-replay/) | caution | 1147 | 4 | 0 |
-| [`api/src/main/java/com/tonic/util/handler/script/`](../api/src/main/java/com/tonic/util/handler/script/) | caution | 837 | 9 | 15 |
-| [`plugins/src/main/java/com/tonic/plugins/breakhandler/`](../plugins/src/main/java/com/tonic/plugins/breakhandler/) | caution | 1008 | 0 | 17 |
+| [`plugins/src/main/java/com/tonic/plugins/profiles/data/`](../plugins/src/main/java/com/tonic/plugins/profiles/data/) | ready | 122 | 3 | 88 |
+| [`rust/tools/corpus/device-id/`](../rust/tools/corpus/device-id/) | ready | 36 | 1 | 100 |
+| [`base-api/src/main/java/com/tonic/nativebridge/`](../base-api/src/main/java/com/tonic/nativebridge/) | ready | 309 | 121 | 72 |
+| [`base-api/src/main/java/com/tonic/logging/`](../base-api/src/main/java/com/tonic/logging/) | ready | 230 | 7 | 59 |
+| [`rust/tools/corpus/collision-map/`](../rust/tools/corpus/collision-map/) | ready | 369 | 1 | 51 |
+| [`rust/tools/corpus/artifact-loader/`](../rust/tools/corpus/artifact-loader/) | caution | 86 | 1 | 91 |
+| [`src/main/java/com/tonic/bootstrap/beans/`](../src/main/java/com/tonic/bootstrap/beans/) | ready | 74 | 0 | 100 |
+| [`src/main/java/com/tonic/util/dto/`](../src/main/java/com/tonic/util/dto/) | ready | 77 | 0 | 99 |
+| [`base-api/src/main/java/com/tonic/data/`](../base-api/src/main/java/com/tonic/data/) | ready | 120 | 0 | 90 |
+| [`src/main/java/com/tonic/runelite/jvm/`](../src/main/java/com/tonic/runelite/jvm/) | caution | 138 | 2 | 94 |
+| [`api/src/main/java/com/tonic/services/gpu/`](../api/src/main/java/com/tonic/services/gpu/) | caution | 68 | 3 | 87 |
+| [`rust/tools/bytecode-diff/`](../rust/tools/bytecode-diff/) | caution | 438 | 1 | 56 |
+| [`base-api/src/main/java/com/tonic/api/`](../base-api/src/main/java/com/tonic/api/) | ready | 176 | 0 | 92 |
+| [`rust/tools/corpus/patch-applier/`](../rust/tools/corpus/patch-applier/) | caution | 144 | 1 | 66 |
+| [`rust/tools/corpus/trajectory/`](../rust/tools/corpus/trajectory/) | caution | 331 | 1 | 69 |
+| [`src/main/java/com/tonic/injector/annotations/`](../src/main/java/com/tonic/injector/annotations/) | ready | 225 | 0 | 94 |
+| [`api/src/main/java/com/tonic/services/breakhandler/settings/`](../api/src/main/java/com/tonic/services/breakhandler/settings/) | ready | 48 | 0 | 100 |
+| [`rust/tools/corpus/signer-mapper/`](../rust/tools/corpus/signer-mapper/) | caution | 206 | 1 | 61 |
+| [`rust/tools/inputs/`](../rust/tools/inputs/) | caution | 78 | 1 | 77 |
+| [`api/src/main/java/com/tonic/api/loadouts/item/restock/`](../api/src/main/java/com/tonic/api/loadouts/item/restock/) | ready | 36 | 0 | 100 |
+| [`plugins/src/main/java/com/tonic/plugins/profiles/util/`](../plugins/src/main/java/com/tonic/plugins/profiles/util/) | caution | 50 | 1 | 94 |
+| [`base-api/src/main/java/com/tonic/services/hotswapper/`](../base-api/src/main/java/com/tonic/services/hotswapper/) | ready | 155 | 0 | 73 |
+| [`base-api/src/main/java/com/tonic/util/optionsparser/annotations/`](../base-api/src/main/java/com/tonic/util/optionsparser/annotations/) | ready | 11 | 0 | 100 |
+| [`plugins/src/main/java/com/tonic/plugins/profiles/jagex/model/`](../plugins/src/main/java/com/tonic/plugins/profiles/jagex/model/) | ready | 13 | 0 | 100 |
+| [`base-api/src/main/java/com/tonic/services/ClickPacket/`](../base-api/src/main/java/com/tonic/services/ClickPacket/) | ready | 39 | 0 | 92 |
+| [`plugins/src/main/java/com/tonic/plugins/profiles/`](../plugins/src/main/java/com/tonic/plugins/profiles/) | ready | 44 | 0 | 91 |
+| [`base-api/src/main/java/com/tonic/util/optionsparser/`](../base-api/src/main/java/com/tonic/util/optionsparser/) | caution | 145 | 1 | 67 |
+| [`base-api/src/main/java/com/tonic/services/profiler/gc/`](../base-api/src/main/java/com/tonic/services/profiler/gc/) | caution | 245 | 2 | 62 |
+| [`plugins/src/main/java/com/tonic/plugins/authgen/`](../plugins/src/main/java/com/tonic/plugins/authgen/) | caution | 120 | 2 | 78 |
+| [`base-api/src/main/java/com/tonic/services/proxy/`](../base-api/src/main/java/com/tonic/services/proxy/) | caution | 158 | 8 | 72 |
+| [`api/src/main/java/com/tonic/services/breakhandler/`](../api/src/main/java/com/tonic/services/breakhandler/) | ready | 288 | 0 | 65 |
+| [`rust/tools/`](../rust/tools/) | caution | 330 | 2 | 40 |
+| [`api/src/main/java/com/tonic/data/runecrafting/`](../api/src/main/java/com/tonic/data/runecrafting/) | caution | 371 | 10 | 62 |
+| [`rust/tools/corpus/object-map/`](../rust/tools/corpus/object-map/) | caution | 288 | 1 | 49 |
+| [`api/src/main/java/com/tonic/services/mouse/`](../api/src/main/java/com/tonic/services/mouse/) | caution | 184 | 4 | 53 |
+| [`base-api/src/main/java/com/tonic/services/ipc/`](../base-api/src/main/java/com/tonic/services/ipc/) | ready | 432 | 0 | 55 |
+| [`plugins/src/main/java/com/tonic/plugins/profiles/session/`](../plugins/src/main/java/com/tonic/plugins/profiles/session/) | caution | 599 | 1 | 48 |
+| [`api/src/main/java/com/tonic/api/game/reach/`](../api/src/main/java/com/tonic/api/game/reach/) | caution | 561 | 10 | 49 |
+| [`src/main/java/com/tonic/injector/util/expreditor/`](../src/main/java/com/tonic/injector/util/expreditor/) | ready | 653 | 0 | 58 |
+| [`plugins/src/main/java/com/tonic/plugins/profiles/jagex/`](../plugins/src/main/java/com/tonic/plugins/profiles/jagex/) | caution | 502 | 6 | 40 |
+| [`api/src/main/java/com/tonic/services/hotswapper/`](../api/src/main/java/com/tonic/services/hotswapper/) | caution | 364 | 9 | 31 |
+| [`base-api/src/main/java/com/tonic/services/profiler/visualization/`](../base-api/src/main/java/com/tonic/services/profiler/visualization/) | caution | 411 | 0 | 34 |
+| [`src/main/java/com/tonic/rlmixins/`](../src/main/java/com/tonic/rlmixins/) | caution | 1381 | 51 | 38 |
+| [`base-api/src/main/java/com/tonic/services/profiler/frames/`](../base-api/src/main/java/com/tonic/services/profiler/frames/) | caution | 586 | 14 | 4 |
+| [`api/src/main/java/com/tonic/util/handler/script/`](../api/src/main/java/com/tonic/util/handler/script/) | caution | 837 | 9 | 19 |
+| [`plugins/src/main/java/com/tonic/plugins/breakhandler/`](../plugins/src/main/java/com/tonic/plugins/breakhandler/) | caution | 1008 | 0 | 21 |
+| [`rust/tools/facade-replay/`](../rust/tools/facade-replay/) | caution | 1188 | 5 | 0 |
 | [`api/src/main/java/com/tonic/services/hub/`](../api/src/main/java/com/tonic/services/hub/) | caution | 1260 | 17 | 0 |
-| [`api/src/main/java/com/tonic/data/settings/`](../api/src/main/java/com/tonic/data/settings/) | caution | 1486 | 1 | 8 |
-| [`api/src/main/java/com/tonic/ui/`](../api/src/main/java/com/tonic/ui/) | caution | 669 | 16 | 5 |
+| [`api/src/main/java/com/tonic/ui/`](../api/src/main/java/com/tonic/ui/) | caution | 669 | 16 | 9 |
+| [`api/src/main/java/com/tonic/data/settings/`](../api/src/main/java/com/tonic/data/settings/) | caution | 1486 | 1 | 12 |
 | [`plugins/src/main/java/com/tonic/plugins/codeeval/`](../plugins/src/main/java/com/tonic/plugins/codeeval/) | caution | 1877 | 2 | 0 |
+| [`plugins/src/main/java/com/tonic/plugins/profiles/panel/`](../plugins/src/main/java/com/tonic/plugins/profiles/panel/) | caution | 1004 | 1 | 9 |
 | [`src/main/java/com/tonic/`](../src/main/java/com/tonic/) | caution | 8503 | 197 | 0 |
-| [`api/src/main/java/com/tonic/services/ground/`](../api/src/main/java/com/tonic/services/ground/) | caution | 10566 | 57 | 0 |
-| [`plugins/src/main/java/com/tonic/plugins/profiles/panel/`](../plugins/src/main/java/com/tonic/plugins/profiles/panel/) | caution | 1004 | 1 | 5 |
 | [`api/src/main/java/com/tonic/api/entities/`](../api/src/main/java/com/tonic/api/entities/) | caution | 49635 | 933 | 0 |
-| [`api/src/main/java/com/tonic/services/worldselect/`](../api/src/main/java/com/tonic/services/worldselect/) | caution | 2152 | 5 | 0 |
+| [`api/src/main/java/com/tonic/services/ground/`](../api/src/main/java/com/tonic/services/ground/) | caution | 10566 | 57 | 0 |
 | [`api/src/main/java/com/tonic/ui/sdn/`](../api/src/main/java/com/tonic/ui/sdn/) | caution | 1182 | 2 | 0 |
+| [`api/src/main/java/com/tonic/services/worldselect/`](../api/src/main/java/com/tonic/services/worldselect/) | caution | 2152 | 5 | 0 |
 | [`base-api/src/main/java/com/tonic/`](../base-api/src/main/java/com/tonic/) | caution | 18288 | 311 | 0 |
 | [`src/main/java/com/tonic/mixins/`](../src/main/java/com/tonic/mixins/) | caution | 2266 | 36 | 0 |
 
@@ -576,8 +576,8 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/jagex-auth-rs`](../rust/jagex-auth-rs), Java (`ffi`): [`src/port.rs`](../rust/jagex-auth-rs/src/port.rs), [`cases.jsonl`](../rust/jagex-auth-rs/cases.jsonl), [`rust-anything.json`](../rust/jagex-auth-rs/rust-anything.json)
 - **Recording:** 1775 cases, 1.2 MB
 - **Original:** unchanged
-- **Last diff:** 1775/1775 cases match, 2026-12-15
-- **Last gate:** passed, 1775/1775 cases match, 2026-12-15
+- **Last diff:** 1775/1775 cases match, 2026-12-16
+- **Last gate:** passed, 1775/1775 cases match, 2026-12-16
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `sessionScenario`, `charactersScenario`, `challengeScenario`, `loginScenario`
 - **Kept in the original:** -

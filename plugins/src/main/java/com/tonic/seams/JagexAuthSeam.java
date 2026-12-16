@@ -50,6 +50,7 @@ import java.util.concurrent.Executors;
  * on at that point ({@code cancel} ends the sign-in, {@code empty} connects and closes without a
  * request); {@code {state}} and {@code {nonce}} in a line are the sign-in's real values. A first
  * object may hold {@code {"occupyPort":true}} to hold the port before the sign-in binds it.
+ * {@code requestsServed} names the requests the sign-in served, in that order.
  */
 public final class JagexAuthSeam {
     private static final ConcurrentHashMap<HttpServer, List<String>> REQUESTS = new ConcurrentHashMap<>();
@@ -165,14 +166,16 @@ public final class JagexAuthSeam {
             other = t;
         }
         login.cancel();
+        // The scripted browser must never outlive its scenario: a late connect would land on the
+        // next scenario's loopback port and answer it with a stale sign-in attempt. So it is
+        // stopped before it is joined: it then ends after at most one connect attempt, and the
+        // join keeps the scenario from returning while one is still in flight.
+        running.set(false);
         try {
             browser.join(2000);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        // The scripted browser must never outlive its scenario: a late connect would land on the
-        // next scenario's loopback port and answer it with a stale sign-in attempt.
-        running.set(false);
         if (held != null) {
             try {
                 held.close();
@@ -241,16 +244,28 @@ public final class JagexAuthSeam {
             }
             String[] lines = request.trim().split(" ");
             String target = lines.length > 1 ? lines[1] : "/";
-            served.add(target.indexOf('?') < 0 ? target : target.substring(0, target.indexOf('?')));
+            String path = target.indexOf('?') < 0 ? target : target.substring(0, target.indexOf('?'));
+            // The sign-in served what it accepted, so a request counts as the sign-in serves it,
+            // not as it connects: one more connect can succeed in the instant between the
+            // sign-in's last connection and the closing of its listener, and that connection is
+            // reset unserved. A request with a line counts when its reply begins. An `empty`
+            // request, which gets none, counts when the sign-in closes its connection.
             try (Socket socket = connection) {
-                if (!empty) {
+                InputStream reply = socket.getInputStream();
+                if (empty) {
+                    readAll(reply);
+                    served.add(path);
+                } else {
                     socket.getOutputStream().write((request + "\r\n\r\n").getBytes(StandardCharsets.ISO_8859_1));
                     socket.getOutputStream().flush();
                     socket.shutdownOutput();
+                    if (reply.read() >= 0) {
+                        served.add(path);
+                    }
+                    readAll(reply);
                 }
-                readAll(socket.getInputStream());
             } catch (IOException ignored) {
-                // the sign-in closed the connection
+                // the sign-in closed the connection, or reset one it never accepted
             }
             if (cancel) {
                 login.cancel();
@@ -260,11 +275,25 @@ public final class JagexAuthSeam {
     }
 
     private static Socket connect(int port, java.util.concurrent.atomic.AtomicBoolean running) {
+        if (port < 0 || port > 0xFFFF) {
+            // as the JDK's `new Socket(host, port)` does: this ends the browser thread
+            throw new IllegalArgumentException("port out of range:" + port);
+        }
+        InetSocketAddress address = new InetSocketAddress("127.0.0.1", port);
         long deadline = System.nanoTime() + 5_000_000_000L;
         while (running.get() && System.nanoTime() < deadline) {
+            Socket socket = new Socket();
+            // Bounded: a refused connect takes this stack two seconds to report, which would keep
+            // the browser in a scenario that has ended until the next one on the same port.
             try {
-                return new Socket("127.0.0.1", port);
+                socket.connect(address, 50);
+                return socket;
             } catch (IOException e) {
+                try {
+                    socket.close();
+                } catch (IOException ignored) {
+                    // best effort
+                }
                 try {
                     Thread.sleep(10);
                 } catch (InterruptedException interrupted) {

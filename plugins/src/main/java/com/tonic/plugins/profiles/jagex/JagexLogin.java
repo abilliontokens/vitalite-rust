@@ -135,9 +135,11 @@ public class JagexLogin {
                 if (remaining <= 0) {
                     throw new JagexLoginException(JagexLoginException.Kind.LOOPBACK_TIMEOUT);
                 }
-                listening.setSoTimeout((int) Math.min(Integer.MAX_VALUE, remaining));
                 Socket connection;
                 try {
+                    // Inside the try: a cancel from another thread in the instant before this call
+                    // has closed the socket, and the outcome is that same cancellation.
+                    listening.setSoTimeout((int) Math.min(Integer.MAX_VALUE, remaining));
                     connection = listening.accept();
                 } catch (SocketTimeoutException e) {
                     throw new JagexLoginException(JagexLoginException.Kind.LOOPBACK_TIMEOUT);

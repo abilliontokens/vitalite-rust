@@ -1,6 +1,6 @@
 # VitaLite → Rust Port Map
 
-Tracks every unit across Phases 0–8, its status, files, size allowances (`ADR-017`), verification results (L1 gate, L2 façade replay, L3 corpus), `ADR-007` bench verdict and, from Phase 8, the `cargo test` replay.
+Tracks every unit across Phases 0–8, its status, files, size allowances (`ADR-017`), verification results (L1 gate, L2 façade replay, L3 corpus), `ADR-007` bench verdict and, from Phase 8, the `cargo test` replay and the JUnit façade replay for units with a live façade.
 
 | Phase | Unit ID | Crate | Status | Seam / Originals | Size Allowance (ADR-017) | L1 Gate | L2 Replay | L3 Corpus / Shadow | ADR-007 Bench |
 |---|---|---|---|---|---|---|---|---|---|
@@ -94,3 +94,25 @@ Step 1 (2026-12-15): every unit crate replays its recording in `cargo test` (`te
 | 7 | `world-point-util` | `4,263` | 4,263/4,263 | 4,263/4,263, exact |
 
 `jagex-auth` and `sea-planner` were gated again in this step, the first after its `loginScenario` determinism fix, the second after the `[profile.dev]` of its test build: `Gate passed.`, 1775/1775 and 3537/3537; 3785 Rust lines for 495 seam lines (7.6x of 7.7x) and 6242 for 759 (8.2x of 15.4x). Their rows in the table above hold the figures of their earlier gates.
+
+Step 2 (2026-12-16): the 17 units with a live façade (`NativeBridge.use` in production code, or in the seam for `collision-map` and `profiler-json`) also replay their recording through the seam and the switch as a JUnit test in their module's test source set, with the comparison of `FacadeReplay`. A test JVM without `-Dvitalite.native.lib=<library>` skips them; the other 19 units have no switch in live code, so there is no façade to replay through and their proof is the `cargo test` replay above. The planted port, the launcher modes and the `jagex-auth` seam and sign-in fixes are in `rust/HANDOFF.md`, "Phase 8 step 2".
+
+| Phase | Unit ID | Module | Recorded cases | JUnit façade replay |
+|---|---|---|---|---|
+| 0 | `totp` | `plugins` | `721` | 721/721 |
+| 1 | `cache-client` | `base-api` | `584` | 584/584 |
+| 2 | `collision-map` | `api` | `622` | 622/622 |
+| 2 | `object-map` | `api` | `1,142` | 1,142/1,142 |
+| 2 | `pathfinder` | `api` | `2,663` | 2,663/2,663 |
+| 2 | `scene-reach` | `api` | `9,389` | 9,389/9,389 |
+| 3 | `rapids` | `api` | `10,164` | 10,164/10,164 |
+| 3 | `sea-graph` | `api` | `17,367` | 17,367/17,367 |
+| 3 | `sea-map` | `api` | `2,488` | 2,488/2,488 |
+| 3 | `sea-planner` | `api` | `3,537` | 3,537/3,537 |
+| 4 | `trajectory` | `base-api` | `2,834` | 2,834/2,834 |
+| 5 | `hub` | `api` | `2,680` | 2,680/2,680 |
+| 5 | `jagex-auth` | `plugins` | `1,775` | 1,775/1,775 |
+| 6 | `dcmd-parsers` | `base-api` | `75` | 75/75 |
+| 6 | `frame-stats` | `base-api` | `365` | 365/365 |
+| 6 | `gc-pause-stats` | `base-api` | `419` | 419/419 |
+| 6 | `profiler-json` | `base-api` | `46` | 46/46 |
