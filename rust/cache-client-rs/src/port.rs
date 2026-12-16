@@ -11,7 +11,7 @@ use base64::{Engine as _, engine::general_purpose::STANDARD};
 use serde_json::{Map, Number, Value, json};
 use socket2::{Domain, Protocol, Socket, Type};
 use std::io::{ErrorKind, Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use std::{io, thread};
@@ -255,27 +255,34 @@ fn collect(log: Option<mpsc::Receiver<Vec<u8>>>) -> Vec<u8> {
     received
 }
 
-/// `CacheClientSeam.runScript`: accept one connection, play the steps, close.
+/// `CacheClientSeam.runScript`: accept one connection, play the steps, close; a script that read
+/// nothing ends as one whose close came before the request.
 fn play(listener: &TcpListener, steps: &[Map<String, Value>], tx: &mpsc::Sender<Vec<u8>>) {
     let Ok((mut sock, _)) = listener.accept() else {
         return;
     };
     if sock.set_read_timeout(Some(Duration::from_secs(3))).is_ok() && sock.set_nodelay(true).is_ok()
     {
-        let _ = run_steps(&mut sock, steps, tx);
+        let mut read = false;
+        let _ = run_steps(&mut sock, steps, tx, &mut read);
+        if !read {
+            end_without_reading(&mut sock);
+        }
     }
 }
 
 /// The steps: per step read, write, sleep, close. Anything the original would throw (caught and
-/// ignored) ends the script as `None`.
+/// ignored) ends the script as `None`. `read` tells whether a read step ran.
 fn run_steps(
     sock: &mut TcpStream,
     steps: &[Map<String, Value>],
     tx: &mpsc::Sender<Vec<u8>>,
+    read: &mut bool,
 ) -> Option<()> {
     for step in steps {
         if let Some(n) = step.get("read") {
             let want = u64::from(script_int(n)?.max(0).unsigned_abs());
+            *read = true;
             let mut buf = Vec::new();
             Read::by_ref(sock).take(want).read_to_end(&mut buf).ok()?;
             let _ = tx.send(buf);
@@ -297,6 +304,20 @@ fn run_steps(
         }
     }
     Some(())
+}
+
+/// `CacheClientSeam.endWithoutReading`: the FIN goes first and what the client sends is then
+/// read and dropped, so the client's connect and request always land on an open socket and it
+/// reads an end of stream. A close the moment the connection is accepted can reach the client as
+/// a failed connect instead.
+fn end_without_reading(sock: &mut TcpStream) {
+    let _ = sock.shutdown(Shutdown::Write);
+    let mut sink = [0u8; 4096];
+    while let Ok(n) = sock.read(&mut sink) {
+        if n == 0 {
+            break;
+        }
+    }
 }
 
 /// Gson's `getAsInt` on a `LazilyParsedNumber`: `Integer.parseInt`, else `(int) Long.parseLong`,

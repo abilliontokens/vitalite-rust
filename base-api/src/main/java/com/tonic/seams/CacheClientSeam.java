@@ -153,7 +153,10 @@ public final class CacheClientSeam {
     }
 
     private static void runScript(ServerSocket ss, JsonArray steps, ByteArrayOutputStream received) {
-        try (Socket sock = ss.accept()) {
+        Socket sock = null;
+        boolean read = false;
+        try {
+            sock = ss.accept();
             sock.setSoTimeout(3000);
             sock.setTcpNoDelay(true);
             InputStream in = sock.getInputStream();
@@ -162,6 +165,7 @@ public final class CacheClientSeam {
                 JsonObject st = el.getAsJsonObject();
                 if (st.has("read")) {
                     int n = st.get("read").getAsInt();
+                    read = true;
                     byte[] buf = new byte[Math.max(0, n)];
                     int off = 0;
                     while (off < buf.length) {
@@ -191,6 +195,36 @@ public final class CacheClientSeam {
                 }
             }
         } catch (Exception ignored) {
+        } finally {
+            if (sock != null) {
+                if (!read) {
+                    endWithoutReading(sock);
+                }
+                try {
+                    sock.close();
+                } catch (java.io.IOException ignored) {
+                }
+            }
+        }
+    }
+
+    /**
+     * Ends a script that read nothing as one whose close came before the request, whatever the
+     * timing: the FIN goes first and what the client sends is then read and dropped, so the
+     * client's connect and request always land on an open socket and it reads an end of stream,
+     * as the recording has it. A close the moment the connection is accepted can reach the client
+     * as a failed connect instead. The script reads nothing, so nothing is logged.
+     */
+    private static void endWithoutReading(Socket sock) {
+        try {
+            sock.shutdownOutput();
+            InputStream in = sock.getInputStream();
+            byte[] sink = new byte[4096];
+            while (in.read(sink) >= 0) {
+                // dropped
+            }
+        } catch (java.io.IOException ended) {
+            // the client went first, or the read ran out of its 3 s
         }
     }
 
