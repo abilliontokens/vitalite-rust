@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * L2 facade replay and ADR-007 benchmark harness, and the comparison behind the replay tests
@@ -162,20 +163,38 @@ public final class FacadeReplay {
         }
     }
 
-    /** What a replay found: how many cases matched, and the first mismatches as text. */
+    /**
+     * What a replay found: how many cases matched, how many it compared, how many it left out as
+     * answers this system cannot give, and the first mismatches as text.
+     */
     public static final class ReplayResult {
         public final int matched;
         public final int total;
+        public final int leftOut;
         public final List<String> failures;
 
-        ReplayResult(int matched, int total, List<String> failures) {
+        ReplayResult(int matched, int total, int leftOut, List<String> failures) {
             this.matched = matched;
             this.total = total;
+            this.leftOut = leftOut;
             this.failures = failures;
         }
 
         public int mismatched() {
             return total - matched;
+        }
+    }
+
+    /** A recorded case, for a test that leaves out answers that depend on the operating system. */
+    public static final class Case {
+        public final int line;
+        public final String fn;
+        public final Object[] args;
+
+        Case(int line, String fn, Object[] args) {
+            this.line = line;
+            this.fn = fn;
+            this.args = args;
         }
     }
 
@@ -185,6 +204,11 @@ public final class FacadeReplay {
      * ({@code -Dvitalite.native.lib=<library>}).
      */
     public static ReplayResult replayNative(Path crateDir) throws Exception {
+        return replayNative(crateDir, null);
+    }
+
+    /** The same, leaving out every recorded case {@code leftOut} names. */
+    public static ReplayResult replayNative(Path crateDir, Predicate<Case> leftOut) throws Exception {
         JsonObject meta = readManifest(crateDir);
         Settings settings = Settings.of(meta);
         System.clearProperty("vitalite.unit." + settings.unitId);
@@ -194,7 +218,7 @@ public final class FacadeReplay {
         }
         Map<String, ExportSpec> exports = loadExports(meta);
         return replay(exports, loadCases(crateDir.resolve("cases.jsonl"), exports),
-                settings.checkMessages, settings.floatTol);
+                leftOut, settings.checkMessages, settings.floatTol);
     }
 
     private static Map<String, ExportSpec> loadExports(JsonObject meta) throws Exception {
@@ -365,7 +389,7 @@ public final class FacadeReplay {
 
     private static void runReplay(String mode, String unitId, Map<String, ExportSpec> exports,
                                   List<CaseRecord> cases, boolean checkMessages, double floatTol) {
-        ReplayResult result = replay(exports, cases, checkMessages, floatTol);
+        ReplayResult result = replay(exports, cases, null, checkMessages, floatTol);
         System.out.println("REPLAY " + mode + " (" + unitId + "): " + result.matched + "/" + result.total + " matched");
         if (result.mismatched() > 0) {
             for (String failure : result.failures) {
@@ -375,13 +399,21 @@ public final class FacadeReplay {
         }
     }
 
-    /** Every case through its export; at most the first ten mismatches are kept, as text. */
+    /**
+     * Every case through its export but those {@code leftOut} names; at most the first ten
+     * mismatches are kept, as text. A case left out is in neither count.
+     */
     private static ReplayResult replay(Map<String, ExportSpec> exports, List<CaseRecord> cases,
-                                       boolean checkMessages, double floatTol) {
+                                       Predicate<Case> leftOut, boolean checkMessages, double floatTol) {
         int matched = 0;
+        int leftOutCount = 0;
         List<String> failures = new ArrayList<>();
 
         for (CaseRecord c : cases) {
+            if (leftOut != null && leftOut.test(new Case(c.line, c.fn, c.args))) {
+                leftOutCount++;
+                continue;
+            }
             ExportSpec spec = exports.get(c.fn);
             try {
                 Object actual = spec.method.invoke(null, cloneArgs(c.args));
@@ -418,7 +450,7 @@ public final class FacadeReplay {
                 throw new RuntimeException(e);
             }
         }
-        return new ReplayResult(matched, cases.size(), failures);
+        return new ReplayResult(matched, cases.size() - leftOutCount, leftOutCount, failures);
     }
 
     private static void remember(List<String> failures, String failure) {
