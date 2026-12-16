@@ -1,0 +1,86 @@
+name: Gradle replay tests
+description: >-
+  Runs the JUnit replay tests with the natives bound to the JNI library the build job made, on
+  Temurin 11.0.32.1+1: the JDK the recordings were made on (the JDK's HttpClient and socket error
+  texts change between JDK 11 updates, and the recordings hold this one's).
+inputs:
+  platform:
+    description: Platform id of the vitalite-jni artifact to download (windows-x64, linux-x64, macos-x64, macos-arm64)
+    required: true
+  jni_lib:
+    description: File name of the library inside the artifact
+    required: true
+  adopt:
+    description: Adoptium os/arch of the JDK archive (windows/x64, linux/x64, mac/x64, mac/aarch64)
+    required: true
+  use_xvfb:
+    description: '"true" to run Gradle under xvfb-run (Linux)'
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: List what listens on the ports the recordings expect closed
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = "Windows" ]; then
+          powershell -NoProfile -Command "Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { \$_.LocalPort -in 1, 80 } | ForEach-Object { '{0}:{1} pid {2} {3}' -f \$_.LocalAddress, \$_.LocalPort, \$_.OwningProcess, (Get-Process -Id \$_.OwningProcess -ErrorAction SilentlyContinue).ProcessName }"
+        elif [ "$RUNNER_OS" = "macOS" ]; then
+          lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | grep -E ':(1|80) ' || echo "nothing listens on ports 1 and 80"
+        else
+          (ss -ltnp 2>/dev/null || netstat -ltnp 2>/dev/null) | grep -E ':(1|80) ' || echo "nothing listens on ports 1 and 80"
+        fi
+    - name: Cache the recording JDK
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/recording-jdk
+        key: temurin-11.0.32.1+1-${{ inputs.adopt }}
+    - name: Install the recording JDK (Temurin 11.0.32.1+1)
+      shell: bash
+      run: |
+        set -euo pipefail
+        jdk="$RUNNER_TEMP/recording-jdk"
+        if [ ! -d "$jdk/jdk-11.0.32.1+1" ]; then
+          mkdir -p "$jdk"
+          curl -sSL -A "vitalite-java-tests" -o "$RUNNER_TEMP/jdk.pkg" \
+            "https://api.adoptium.net/v3/binary/version/jdk-11.0.32.1%2B1/${{ inputs.adopt }}/jdk/hotspot/normal/eclipse"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            /c/Windows/System32/tar.exe -xf "$RUNNER_TEMP/jdk.pkg" -C "$jdk"
+          else
+            tar -xzf "$RUNNER_TEMP/jdk.pkg" -C "$jdk"
+          fi
+        fi
+        home="$jdk/jdk-11.0.32.1+1"
+        if [ "$RUNNER_OS" = "macOS" ]; then home="$home/Contents/Home"; fi
+        echo "JAVA_HOME=$home" >> "$GITHUB_ENV"
+        "$home/bin/java" -version
+    - name: Install xvfb and X11 runtime libraries (Linux)
+      if: inputs.use_xvfb == 'true'
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y xvfb libxrender1 libxtst6 libxi6 libfreetype6 fontconfig libasound2
+    - uses: actions/download-artifact@v8
+      with:
+        name: vitalite-jni-${{ inputs.platform }}
+        path: native
+    - name: Gradle tests with the natives bound
+      shell: bash
+      run: |
+        set -euo pipefail
+        sed -i.bak 's/\r$//' gradlew && rm -f gradlew.bak
+        chmod +x gradlew
+        runner=""
+        if [ "${{ inputs.use_xvfb }}" = "true" ]; then runner="xvfb-run -a"; fi
+        $runner ./gradlew :base-api:syncRuneliteApi :base-api:test :api:test :plugins:test \
+          "-Dvitalite.native.lib=$GITHUB_WORKSPACE/native/${{ inputs.jni_lib }}" --no-daemon --continue
+    - name: Upload test results
+      if: always()
+      uses: actions/upload-artifact@v7
+      with:
+        name: java-test-results-${{ inputs.platform }}
+        path: |
+          base-api/build/test-results/test/
+          api/build/test-results/test/
+          plugins/build/test-results/test/
+        if-no-files-found: ignore

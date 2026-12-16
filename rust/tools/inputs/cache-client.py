@@ -136,9 +136,12 @@ add(dialogue(W(header(0, 0))))
 add(dialogue(W(header(0, 1) + b"z")))
 
 # ---------------------------------------------------------------- server slower than the deadline
-add(dialogue(Z(1500), W(frame(0, 10))), timeout=1)
-add(dialogue(Z(2500), W(frame(0, 10))), timeout=2)
-add(script(R(hs(KEYS4)), Z(600), W(b"\x00"), R(4), Z(600), W(frame(0, 10)), drain=True), timeout=1)
+# Nothing is written after a sleep that outlasts the client's deadline: a write to a closed client
+# only draws a reset, which on Windows takes the bytes not yet read with it and on Linux does not,
+# so `received` would depend on the operating system. The drain read sees them instead.
+add(dialogue(Z(1500)), timeout=1)
+add(dialogue(Z(2500)), timeout=2)
+add(script(R(hs(KEYS4)), Z(600), W(b"\x00"), R(4), Z(600), drain=True), timeout=1)
 add(script(Z(300), W(b"\x00"), W(frame(0, 10))), timeout=0)
 add(script(Z(300), W(b"\x00"), W(frame(0, 10))), timeout=0, keys=())
 add(script(R(100), W(b"\x00")), timeout=1)

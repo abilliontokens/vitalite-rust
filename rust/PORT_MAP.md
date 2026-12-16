@@ -352,8 +352,8 @@ In the order `analyze` suggests.
 - **Crate:** [`rust/cache-client-rs`](../rust/cache-client-rs), Java (`ffi`): [`src/port.rs`](../rust/cache-client-rs/src/port.rs), [`cases.jsonl`](../rust/cache-client-rs/cases.jsonl), [`rust-anything.json`](../rust/cache-client-rs/rust-anything.json)
 - **Recording:** 584 cases, 3.7 MB
 - **Original:** unchanged
-- **Last diff:** 584/584 cases match, 2026-12-15
-- **Last gate:** passed, 584/584 cases match, 2026-12-13
+- **Last diff:** 584/584 cases match, 2026-12-16
+- **Last gate:** passed, 584/584 cases match, 2026-12-16
 - **Speed:** not measured (`rust-anything report` measures it)
 - **In Rust:** `fetch`
 - **Kept in the original:** -

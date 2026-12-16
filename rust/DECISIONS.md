@@ -112,7 +112,7 @@ Step 2 (2026-12-15): the JUnit form of L2 exists for the 17 units with a live fa
 ## ADR-020 — CI posture
 
 Linux `client` launch smoke under `xvfb` runs on every push to `rust-port`. All four platforms (`windows-x64`, `linux-x64`, `macos-x64`, `macos-arm64`) run `client` smoke on `workflow_dispatch` and at each phase checkpoint. Local Windows client smoke runs at checkpoints only and is announced beforehand.
-The same posture covers the Gradle replay tests (from Phase 8 step 2): the `java-tests` job runs `:base-api:test :api:test :plugins:test` with the JNI library the `build` job made, as `linux-x64` on every push and on all four platforms on `workflow_dispatch`.
+The same posture covers the Gradle replay tests (from Phase 8 step 2): the `java-tests` job runs `:base-api:test :api:test :plugins:test` with the JNI library the `build` job made, as `linux-x64` on every push and on all four platforms on `workflow_dispatch`, always on Temurin `11.0.32.1+1`: the JDK the recordings were made on. The JDK's own HttpClient changes between 11 updates (11.0.33 accepts chunk extensions that 11.0.32.1 rejects; 11.0.19+7, the embedded runtime, answers `HTTP 100` and `103` and words an EOF differently), and every replay that still runs Java on the HTTP path holds that JDK's answers.
 
 ## ADR-021 — Map resource lookup stays Java
 
