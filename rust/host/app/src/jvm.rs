@@ -18,14 +18,13 @@ const DEFAULT_CHILD_JVM_FLAGS: &[&str] = &[
     "-Drunelite.launcher.blacklistedDlls=RTSSHooks.dll,RTSSHooks64.dll,NahimicOSD.dll,NahimicMSIOSD.dll,Nahimic2OSD.dll,Nahimic2DevProps.dll,k_fps32.dll,k_fps64.dll,SS2DevProps.dll,SS2OSD.dll,GTIII-OSD64-GL.dll,GTIII-OSD64-VK.dll,GTIII-OSD64.dll",
     "-XX:CompileThreshold=1500",
     "-XX:+UseStringDeduplication",
-    // G1 hands heap back to the OS on a full collection down to these free ratios (ADR-026); the
-    // one `HeapTrim` collection after startup relies on it. No heap size is set here. Three GC
-    // threads instead of the default hold less GC structure at the login screen (ADR-027).
-    "-XX:MinHeapFreeRatio=20",
-    "-XX:MaxHeapFreeRatio=40",
-    "-XX:ParallelGCThreads=3",
-    "-XX:ConcGCThreads=1",
-    "-XX:G1ConcRefinementThreads=1",
+    // Shenandoah in compact mode gives the heap back a second after startup's garbage is gone
+    // (ADR-027): the one `HeapTrim` collection after startup starts a concurrent cycle. No heap
+    // size is set here.
+    "-XX:+UnlockExperimentalVMOptions",
+    "-XX:+UseShenandoahGC",
+    "-XX:ShenandoahGCHeuristics=compact",
+    "-XX:ShenandoahUncommitDelay=1000",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
