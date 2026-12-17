@@ -19,12 +19,15 @@ const DEFAULT_CHILD_JVM_FLAGS: &[&str] = &[
     "-XX:CompileThreshold=1500",
     "-XX:+UseStringDeduplication",
     // Shenandoah in compact mode gives the heap back a second after startup's garbage is gone
-    // (ADR-027): the one `HeapTrim` collection after startup starts a concurrent cycle. No heap
+    // (ADR-027): the one `HeapTrim` collection after startup starts a concurrent cycle. A cycle
+    // at 5% allocated instead of compact's 10% starts on a smaller heap and returns more: 48 MB
+    // less commit in a logged-in client for one more cycle in four minutes (ADR-028). No heap
     // size is set here.
     "-XX:+UnlockExperimentalVMOptions",
     "-XX:+UseShenandoahGC",
     "-XX:ShenandoahGCHeuristics=compact",
     "-XX:ShenandoahUncommitDelay=1000",
+    "-XX:ShenandoahAllocationThreshold=5",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]

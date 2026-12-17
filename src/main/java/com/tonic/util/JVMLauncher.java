@@ -22,6 +22,7 @@ public class JVMLauncher {
         command.add("-XX:+UseShenandoahGC");
         command.add("-XX:ShenandoahGCHeuristics=compact");
         command.add("-XX:ShenandoahUncommitDelay=1000");
+        command.add("-XX:ShenandoahAllocationThreshold=5");
 
         if (classpath != null && !classpath.isEmpty()) {
             command.add("-cp");
