@@ -20,6 +20,9 @@ public class JVMLauncher {
         command.add("-XX:+UseStringDeduplication");
         command.add("-XX:MinHeapFreeRatio=20");
         command.add("-XX:MaxHeapFreeRatio=40");
+        command.add("-XX:ParallelGCThreads=3");
+        command.add("-XX:ConcGCThreads=1");
+        command.add("-XX:G1ConcRefinementThreads=1");
 
         if (classpath != null && !classpath.isEmpty()) {
             command.add("-cp");

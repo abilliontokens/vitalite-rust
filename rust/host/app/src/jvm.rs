@@ -19,9 +19,13 @@ const DEFAULT_CHILD_JVM_FLAGS: &[&str] = &[
     "-XX:CompileThreshold=1500",
     "-XX:+UseStringDeduplication",
     // G1 hands heap back to the OS on a full collection down to these free ratios (ADR-026); the
-    // one `HeapTrim` collection after startup relies on it. No heap size is set here.
+    // one `HeapTrim` collection after startup relies on it. No heap size is set here. Three GC
+    // threads instead of the default hold less GC structure at the login screen (ADR-027).
     "-XX:MinHeapFreeRatio=20",
     "-XX:MaxHeapFreeRatio=40",
+    "-XX:ParallelGCThreads=3",
+    "-XX:ConcGCThreads=1",
+    "-XX:G1ConcRefinementThreads=1",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
