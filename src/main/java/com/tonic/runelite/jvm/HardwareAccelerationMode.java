@@ -7,7 +7,6 @@ public enum HardwareAccelerationMode
 {
     AUTO,
     OFF,
-    DIRECTDRAW,
     OPENGL,
     METAL;
 
@@ -17,16 +16,6 @@ public enum HardwareAccelerationMode
 
         switch (this)
         {
-            case DIRECTDRAW:
-                if (os != OS.OSType.Windows)
-                {
-                    throw new IllegalArgumentException("Directdraw is only available on Windows");
-                }
-
-                params.put("sun.java2d.d3d", "true");
-                // The opengl prop overrides the d3d prop, so explicitly disable it
-                params.put("sun.java2d.opengl", "false");
-                break;
             case OPENGL:
                 if (os == OS.OSType.Windows)
                 {
@@ -73,10 +62,11 @@ public enum HardwareAccelerationMode
     {
         switch (osType)
         {
-            case Windows:
-                return HardwareAccelerationMode.DIRECTDRAW;
             case MacOS:
                 return HardwareAccelerationMode.OPENGL;
+            // Windows too: Java2D without its D3D pipeline holds about 60 MB less at the login
+            // screen (ADR-027)
+            case Windows:
             case Linux:
             default:
                 return HardwareAccelerationMode.OFF;
