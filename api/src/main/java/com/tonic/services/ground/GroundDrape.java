@@ -14,7 +14,9 @@ final class GroundDrape
 
     private final GroundSurface surface;
     private final double lift;
-    private final GroundTriangles into;
+    private final GroundLayer intoLayer;
+    private final int worldViewId;
+    private GroundTriangles into;
 
     private double[] clippedX = new double[16];
     private double[] clippedY = new double[16];
@@ -22,11 +24,17 @@ final class GroundDrape
     private double[] swapY = new double[16];
     private double[] points = new double[16 * AXES];
 
-    GroundDrape(GroundSurface surface, double lift, GroundTriangles into)
+    GroundDrape(GroundSurface surface, double lift, GroundLayer intoLayer, int worldViewId)
     {
         this.surface = surface;
         this.lift = lift;
-        this.into = into;
+        this.intoLayer = intoLayer;
+        this.worldViewId = worldViewId;
+    }
+
+    void resolveTriangles()
+    {
+        into = intoLayer == null ? null : intoLayer.view(worldViewId);
     }
 
     GroundSurface surface()
@@ -123,9 +131,10 @@ final class GroundDrape
         {
             place(at, clippedX[at] * TILE, ground - lift, clippedY[at] * TILE);
         }
+        GroundTriangles target = into;
         for (int at = 1; at + 1 < kept; at++)
         {
-            into.add(points, 0, at, at + 1, argb);
+            target.add(points, 0, at, at + 1, argb);
         }
     }
 
@@ -208,9 +217,10 @@ final class GroundDrape
             double ground = height(plane, tileX, tileY, low, x - tileX, y - tileY);
             place(at, x * TILE, ground - lift, y * TILE);
         }
+        GroundTriangles target = into;
         for (int at = 1; at + 1 < count; at++)
         {
-            into.add(points, 0, at, at + 1, argb);
+            target.add(points, 0, at, at + 1, argb);
         }
     }
 
@@ -238,7 +248,7 @@ final class GroundDrape
     {
         if (points.length < count * AXES)
         {
-            points = new double[count * 2 * AXES];
+            points = new double[Math.max(count * 2 * AXES, points.length * 2)];
         }
     }
 
@@ -262,8 +272,9 @@ final class GroundDrape
     {
         if (clippedX.length < count)
         {
-            clippedX = new double[count * 2];
-            clippedY = new double[count * 2];
+            int size = Math.max(count * 2, clippedX.length * 2);
+            clippedX = new double[size];
+            clippedY = new double[size];
         }
     }
 
@@ -271,13 +282,15 @@ final class GroundDrape
     {
         if (swapX.length < count)
         {
-            swapX = new double[count * 2];
-            swapY = new double[count * 2];
+            int size = Math.max(count * 2, swapX.length * 2);
+            swapX = new double[size];
+            swapY = new double[size];
         }
         if (clippedX.length < count)
         {
-            clippedX = Arrays.copyOf(clippedX, count * 2);
-            clippedY = Arrays.copyOf(clippedY, count * 2);
+            int size = Math.max(count * 2, clippedX.length * 2);
+            clippedX = Arrays.copyOf(clippedX, size);
+            clippedY = Arrays.copyOf(clippedY, size);
         }
     }
 }

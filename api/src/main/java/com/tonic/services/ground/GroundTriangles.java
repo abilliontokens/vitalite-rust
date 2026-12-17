@@ -15,7 +15,7 @@ final class GroundTriangles
     static final int MIN_Y = 4;
     static final int MAX_Y = 5;
 
-    private static final int INITIAL_TRIANGLES = 256;
+    private static final int INITIAL_TRIANGLES = 64;
     private static final int CORNERS = 3;
     private static final int AXES = 3;
     private static final int BOUNDS = 6;

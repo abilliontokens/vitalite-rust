@@ -6,8 +6,7 @@ import net.runelite.api.WorldView;
 import net.runelite.api.coords.WorldPoint;
 
 import java.awt.Color;
-import java.util.ArrayList;
-import java.util.Arrays;
+import java.lang.ref.WeakReference;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +32,11 @@ public final class GroundCanvas
     private final IntFunction<GroundCanvas> views;
     private final double[] cornersX = new double[4];
     private final double[] cornersY = new double[4];
+    private double[] shiftedX;
+    private double[] shiftedY;
+    private int[] triLeft;
+    private int[] triIndices;
+    private long viewGeneration;
 
     private GroundCanvas(GroundDrape drape, IntFunction<GroundCanvas> views)
     {
@@ -42,7 +46,9 @@ public final class GroundCanvas
 
     static GroundCanvas over(GroundLayer into)
     {
-        return new Views(into).apply(WorldView.TOPLEVEL);
+        Views views = Views.forLayer(into);
+        views.generation++;
+        return views.apply(WorldView.TOPLEVEL);
     }
 
     /**
@@ -289,7 +295,7 @@ public final class GroundCanvas
         {
             return;
         }
-        fillLocal(shifted(xs, baseX()), shifted(ys, baseY()), xs.length, plane, colour.getRGB());
+        fillLocal(shiftedXs(xs, baseX()), shiftedYs(ys, baseY()), xs.length, plane, colour.getRGB());
     }
 
     /**
@@ -311,7 +317,7 @@ public final class GroundCanvas
         {
             return;
         }
-        polylineLocal(shifted(xs, baseX()), shifted(ys, baseY()), xs.length, true, plane, colour.getRGB(), half, null, 0);
+        polylineLocal(shiftedXs(xs, baseX()), shiftedYs(ys, baseY()), xs.length, true, plane, colour.getRGB(), half, null, 0);
     }
 
     boolean draws()
@@ -329,15 +335,13 @@ public final class GroundCanvas
             return;
         }
 
-        double[] cutX = Arrays.copyOf(xs, count);
-        double[] cutY = Arrays.copyOf(ys, count);
-        int[] triangles = triangulate(cutX, cutY);
-        for (int at = 0; at + 2 < triangles.length; at += 3)
+        int made = triangulateInto(xs, ys, count);
+        for (int at = 0; at + 2 < made; at += 3)
         {
             for (int corner = 0; corner < 3; corner++)
             {
-                cornersX[corner] = cutX[triangles[at + corner]];
-                cornersY[corner] = cutY[triangles[at + corner]];
+                cornersX[corner] = xs[triIndices[at + corner]];
+                cornersY[corner] = ys[triIndices[at + corner]];
             }
             drape.fillConvex(cornersX, cornersY, 3, plane, argb);
         }
@@ -469,33 +473,49 @@ public final class GroundCanvas
         drape.fillConvex(cornersX, cornersY, 4, plane, argb);
     }
 
-    static int[] triangulate(double[] xs, double[] ys)
+    private int triangulateInto(double[] xs, double[] ys, int count)
     {
-        int count = xs.length;
-        List<Integer> left = new ArrayList<>(count);
+        if (triLeft == null)
+        {
+            triLeft = new int[count];
+        }
+        else if (triLeft.length < count)
+        {
+            triLeft = new int[Math.max(count, triLeft.length * 2)];
+        }
+        int capacity = Math.max(0, (count - 2) * 3);
+        if (triIndices == null)
+        {
+            triIndices = new int[capacity];
+        }
+        else if (triIndices.length < capacity)
+        {
+            triIndices = new int[Math.max(capacity, triIndices.length * 2)];
+        }
+        int leftSize = count;
         for (int at = 0; at < count; at++)
         {
-            left.add(at);
+            triLeft[at] = at;
         }
 
-        double turn = Math.signum(signedArea(xs, ys));
-        int[] triangles = new int[Math.max(0, (count - 2) * 3)];
+        double turn = Math.signum(signedArea(xs, ys, count));
         int made = 0;
         int guard = count * count;
-        while (left.size() > 3 && guard-- > 0)
+        while (leftSize > 3 && guard-- > 0)
         {
             boolean clipped = false;
-            for (int at = 0; at < left.size(); at++)
+            for (int at = 0; at < leftSize; at++)
             {
-                int previous = left.get((at + left.size() - 1) % left.size());
-                int corner = left.get(at);
-                int next = left.get((at + 1) % left.size());
-                if (isEar(xs, ys, left, previous, corner, next, turn))
+                int previous = triLeft[(at + leftSize - 1) % leftSize];
+                int corner = triLeft[at];
+                int next = triLeft[(at + 1) % leftSize];
+                if (isEar(xs, ys, triLeft, leftSize, previous, corner, next, turn))
                 {
-                    triangles[made++] = previous;
-                    triangles[made++] = corner;
-                    triangles[made++] = next;
-                    left.remove(at);
+                    triIndices[made++] = previous;
+                    triIndices[made++] = corner;
+                    triIndices[made++] = next;
+                    System.arraycopy(triLeft, at + 1, triLeft, at, leftSize - at - 1);
+                    leftSize--;
                     clipped = true;
                     break;
                 }
@@ -506,24 +526,25 @@ public final class GroundCanvas
             }
         }
 
-        if (left.size() == 3)
+        if (leftSize == 3)
         {
-            triangles[made++] = left.get(0);
-            triangles[made++] = left.get(1);
-            triangles[made++] = left.get(2);
+            triIndices[made++] = triLeft[0];
+            triIndices[made++] = triLeft[1];
+            triIndices[made++] = triLeft[2];
         }
-        return Arrays.copyOf(triangles, made);
+        return made;
     }
 
-    private static boolean isEar(double[] xs, double[] ys, List<Integer> left, int previous, int corner, int next, double turn)
+    private static boolean isEar(double[] xs, double[] ys, int[] left, int leftSize, int previous, int corner, int next, double turn)
     {
         double cross = cross(xs[previous], ys[previous], xs[corner], ys[corner], xs[next], ys[next]);
         if (cross * turn <= 0)
         {
             return false;
         }
-        for (int other : left)
+        for (int at = 0; at < leftSize; at++)
         {
+            int other = left[at];
             if (other != previous && other != corner && other != next && inside(xs[other], ys[other], xs[previous], ys[previous], xs[corner], ys[corner], xs[next], ys[next]))
             {
                 return false;
@@ -565,12 +586,12 @@ public final class GroundCanvas
         return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     }
 
-    private static double signedArea(double[] xs, double[] ys)
+    private static double signedArea(double[] xs, double[] ys, int count)
     {
         double twice = 0;
-        for (int at = 0; at < xs.length; at++)
+        for (int at = 0; at < count; at++)
         {
-            int next = (at + 1) % xs.length;
+            int next = (at + 1) % count;
             twice += xs[at] * ys[next] - xs[next] * ys[at];
         }
         return twice / 2;
@@ -601,14 +622,29 @@ public final class GroundCanvas
         return drape == null ? 0 : drape.surface().baseY();
     }
 
-    private static double[] shifted(double[] values, int by)
+    private double[] shiftedXs(double[] values, int by)
     {
-        double[] shifted = new double[values.length];
+        shiftedX = shiftedInto(shiftedX, values, by);
+        return shiftedX;
+    }
+
+    private double[] shiftedYs(double[] values, int by)
+    {
+        shiftedY = shiftedInto(shiftedY, values, by);
+        return shiftedY;
+    }
+
+    private static double[] shiftedInto(double[] scratch, double[] values, int by)
+    {
+        if (scratch == null || scratch.length < values.length)
+        {
+            scratch = new double[scratch == null ? values.length : Math.max(values.length, scratch.length * 2)];
+        }
         for (int at = 0; at < values.length; at++)
         {
-            shifted[at] = values[at] - by;
+            scratch[at] = values[at] - by;
         }
-        return shifted;
+        return scratch;
     }
 
     static double tiles(double units)
@@ -669,29 +705,118 @@ public final class GroundCanvas
 
     private static final class Views implements IntFunction<GroundCanvas>
     {
+        private static final int CACHE_SLOTS = 32;
+        private static final int MAX_VIEWS = 16;
+        @SuppressWarnings("unchecked")
+        private static final WeakReference<GroundLayer>[] CACHE_LAYERS = new WeakReference[CACHE_SLOTS];
+        private static final Views[] CACHE_VIEWS = new Views[CACHE_SLOTS];
+
         private final GroundLayer into;
         private final Map<Integer, GroundCanvas> made = new HashMap<>();
+        private long generation;
 
         Views(GroundLayer into)
         {
             this.into = into;
         }
 
+        static Views forLayer(GroundLayer into)
+        {
+            if (into == null)
+            {
+                return new Views(null);
+            }
+            int hash = System.identityHashCode(into);
+            int start = (hash ^ (hash >>> 16)) & (CACHE_SLOTS - 1);
+            int empty = -1;
+            for (int probe = 0; probe < CACHE_SLOTS; probe++)
+            {
+                int slot = (start + probe) & (CACHE_SLOTS - 1);
+                WeakReference<GroundLayer> cached = CACHE_LAYERS[slot];
+                GroundLayer layer = cached == null ? null : cached.get();
+                if (layer == into)
+                {
+                    return CACHE_VIEWS[slot];
+                }
+                if (layer == null && empty < 0)
+                {
+                    empty = slot;
+                }
+            }
+            Views views = new Views(into);
+            int slot = empty >= 0 ? empty : start;
+            CACHE_LAYERS[slot] = new WeakReference<>(into);
+            CACHE_VIEWS[slot] = views;
+            return views;
+        }
+
         @Override
         public GroundCanvas apply(int worldViewId)
         {
-            return made.computeIfAbsent(worldViewId, this::make);
+            GroundCanvas canvas = made.get(worldViewId);
+            if (canvas == null)
+            {
+                canvas = make(worldViewId);
+                if (made.size() >= MAX_VIEWS)
+                {
+                    made.clear();
+                }
+                made.put(worldViewId, canvas);
+                canvas.viewGeneration = generation;
+                if (canvas.drape != null)
+                {
+                    canvas.drape.resolveTriangles();
+                }
+                return canvas;
+            }
+            if (canvas.viewGeneration != generation)
+            {
+                canvas = validate(worldViewId, canvas);
+            }
+            return canvas;
+        }
+
+        private GroundCanvas validate(int worldViewId, GroundCanvas canvas)
+        {
+            GroundSurface surface = surfaceOf(worldViewId);
+            GroundDrape drape = canvas.drape;
+            if (surface == null ? drape != null : drape == null || drape.surface() != surface)
+            {
+                GroundCanvas fresh = make(worldViewId, surface);
+                made.put(worldViewId, fresh);
+                fresh.viewGeneration = generation;
+                if (fresh.drape != null)
+                {
+                    fresh.drape.resolveTriangles();
+                }
+                return fresh;
+            }
+            canvas.viewGeneration = generation;
+            if (drape != null)
+            {
+                drape.resolveTriangles();
+            }
+            return canvas;
         }
 
         private GroundCanvas make(int worldViewId)
         {
-            Client client = Static.getClient();
-            GroundSurface surface = client == null ? null : GroundSurface.of(client.getWorldView(worldViewId));
+            return make(worldViewId, surfaceOf(worldViewId));
+        }
+
+        private GroundCanvas make(int worldViewId, GroundSurface surface)
+        {
             if (surface == null)
             {
                 return new GroundCanvas(null, this);
             }
-            return new GroundCanvas(new GroundDrape(surface, LIFT, into.view(worldViewId)), this);
+            return new GroundCanvas(new GroundDrape(surface, LIFT, into, worldViewId), this);
+        }
+
+        private static GroundSurface surfaceOf(int worldViewId)
+        {
+            Client client = Static.getClient();
+            return client == null ? null : GroundSurface.of(client.getWorldView(worldViewId));
         }
     }
 }
