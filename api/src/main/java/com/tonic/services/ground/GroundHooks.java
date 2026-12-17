@@ -121,8 +121,18 @@ public final class GroundHooks
     public static void finish(Graphics2D graphics, OverlayLayer layer)
     {
         long began = FrameProfiler.begin();
-        finishLayer(graphics, layer);
-        FrameProfiler.end(FINISH, began);
+        try
+        {
+            finishLayer(graphics, layer);
+        }
+        finally
+        {
+            if (graphics instanceof GroundCapture)
+            {
+                graphics.dispose();
+            }
+            FrameProfiler.end(FINISH, began);
+        }
     }
 
     private static void finishLayer(Graphics2D graphics, OverlayLayer layer)
@@ -145,6 +155,7 @@ public final class GroundHooks
             {
                 drawFlat(target);
             }
+            takeDeferredGraphics();
             return;
         }
 
@@ -437,6 +448,7 @@ public final class GroundHooks
         target.setStroke(graphics.getStroke());
         target.setPaint(graphics.getPaint());
         target.setComposite(graphics.getComposite());
+        takeDeferredGraphics();
         deferredGraphics = target;
         return target;
     }

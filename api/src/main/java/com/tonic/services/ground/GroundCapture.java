@@ -13,7 +13,6 @@ import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
-import java.awt.geom.NoninvertibleTransformException;
 import java.awt.geom.PathIterator;
 import java.util.Arrays;
 
@@ -25,23 +24,62 @@ final class GroundCapture extends DelegatingGraphics
     private static final double EPSILON = 1e-3;
     private static final int MAX_VERTICES = 4096;
 
-    private final AffineTransform canvas;
+    private final double canvasM00;
+    private final double canvasM01;
+    private final double canvasM02;
+    private final double canvasM10;
+    private final double canvasM11;
+    private final double canvasM12;
+    private final boolean canvasValid;
 
     GroundCapture(Graphics2D graphics)
     {
-        this(graphics, inverse(graphics.getTransform()), false);
+        super(graphics, false);
+        AffineTransform transform = graphics.getTransform();
+        double det = transform.getScaleX() * transform.getScaleY() - transform.getShearX() * transform.getShearY();
+        if (det == 0 || !Double.isFinite(det))
+        {
+            canvasValid = false;
+            canvasM00 = canvasM01 = canvasM02 = canvasM10 = canvasM11 = canvasM12 = 0;
+        }
+        else
+        {
+            canvasValid = true;
+            canvasM00 = transform.getScaleY() / det;
+            canvasM01 = -transform.getShearX() / det;
+            canvasM02 = (transform.getShearX() * transform.getTranslateY() - transform.getScaleY() * transform.getTranslateX()) / det;
+            canvasM10 = -transform.getShearY() / det;
+            canvasM11 = transform.getScaleX() / det;
+            canvasM12 = (transform.getShearY() * transform.getTranslateX() - transform.getScaleX() * transform.getTranslateY()) / det;
+        }
     }
 
-    private GroundCapture(Graphics2D graphics, AffineTransform canvas, boolean owned)
+    private GroundCapture(Graphics2D graphics, boolean owned, boolean canvasValid,
+                          double canvasM00, double canvasM01, double canvasM02,
+                          double canvasM10, double canvasM11, double canvasM12)
     {
         super(graphics, owned);
-        this.canvas = canvas;
+        this.canvasValid = canvasValid;
+        this.canvasM00 = canvasM00;
+        this.canvasM01 = canvasM01;
+        this.canvasM02 = canvasM02;
+        this.canvasM10 = canvasM10;
+        this.canvasM11 = canvasM11;
+        this.canvasM12 = canvasM12;
     }
 
     @Override
     protected Graphics2D wrap(Graphics2D child)
     {
-        return new GroundCapture(child, canvas, true);
+        return new GroundCapture(child, true, canvasValid, canvasM00, canvasM01, canvasM02, canvasM10, canvasM11, canvasM12);
+    }
+
+    /**
+     * Does nothing: java.awt.Graphics finalizes by calling dispose(), which would run the owned-child disposal on the single finalizer thread for every wrapper its caller did not dispose. Disposal is explicit instead, by GroundHooks when the frame ends and by whoever called create(); an undisposed wrapper's child is a create() copy holding no resource of its own, so reclaiming the wrapper is enough.
+     */
+    @Override
+    public void finalize()
+    {
     }
 
     @Override
@@ -192,15 +230,25 @@ final class GroundCapture extends DelegatingGraphics
             return false;
         }
 
-        double[] offset = canvasOffset();
-        if (offset == null)
+        if (!canvasValid)
         {
             return false;
         }
+        AffineTransform transform = graphics.getTransform();
+        double p00 = canvasM00 * transform.getScaleX() + canvasM01 * transform.getShearY();
+        double p01 = canvasM00 * transform.getShearX() + canvasM01 * transform.getScaleY();
+        double p10 = canvasM10 * transform.getScaleX() + canvasM11 * transform.getShearY();
+        double p11 = canvasM10 * transform.getShearX() + canvasM11 * transform.getScaleY();
+        if (Math.abs(p00 - 1) > EPSILON || Math.abs(p11 - 1) > EPSILON || Math.abs(p01) > EPSILON || Math.abs(p10) > EPSILON)
+        {
+            return false;
+        }
+        double offsetX = canvasM00 * transform.getTranslateX() + canvasM01 * transform.getTranslateY() + canvasM02;
+        double offsetY = canvasM10 * transform.getTranslateX() + canvasM11 * transform.getTranslateY() + canvasM12;
         for (int i = 0; i < count; i++)
         {
-            double x = xs[i] + offset[0];
-            double y = ys[i] + offset[1];
+            double x = xs[i] + offsetX;
+            double y = ys[i] + offsetY;
             long rx = Math.round(x);
             long ry = Math.round(y);
             if (Math.abs(x - rx) > EPSILON || Math.abs(y - ry) > EPSILON)
@@ -252,33 +300,6 @@ final class GroundCapture extends DelegatingGraphics
         float extra = ((AlphaComposite) graphics.getComposite()).getAlpha();
         int alpha = Math.round(color.getAlpha() * extra);
         return (alpha << 24) | (color.getRGB() & 0xFFFFFF);
-    }
-
-    private double[] canvasOffset()
-    {
-        if (canvas == null)
-        {
-            return null;
-        }
-        AffineTransform toCanvas = new AffineTransform(canvas);
-        toCanvas.concatenate(graphics.getTransform());
-        if (Math.abs(toCanvas.getScaleX() - 1) > EPSILON || Math.abs(toCanvas.getScaleY() - 1) > EPSILON || Math.abs(toCanvas.getShearX()) > EPSILON || Math.abs(toCanvas.getShearY()) > EPSILON)
-        {
-            return null;
-        }
-        return new double[]{toCanvas.getTranslateX(), toCanvas.getTranslateY()};
-    }
-
-    private static AffineTransform inverse(AffineTransform transform)
-    {
-        try
-        {
-            return transform.createInverse();
-        }
-        catch (NoninvertibleTransformException e)
-        {
-            return null;
-        }
     }
 
     /**
