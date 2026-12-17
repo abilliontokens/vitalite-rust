@@ -14,6 +14,11 @@ saw, or of the samples> init_ms=<n> [gc_heap_used_mb=<n> gc_heap_committed_mb=<n
 bytes are the commit charge (`PagefileUsage`) on Windows and `Private_Dirty + Private_Clean` of
 `smaps_rollup` on Linux; the private working set is `PrivateWorkingSetSize` there and the same
 as the private bytes on Linux.
+With `--after-login` the window instead starts `MEM_IDLE_SECONDS` after `--settle` seconds following a new
+`Loaded (\\d+) packet definitions` line after the init line (bounded by `--login-timeout`); samples in the
+settle wait are labelled `login`, in the window `world`, and the summary gains `login_ms=<n>` after `init_ms`.
+`--jcmd CMD` (repeatable) runs the JDK `jcmd` for each `CMD` after the window, before the client is stopped,
+writing `<jcmd-dir>/<slug>.txt` and printing `JCMD <slug> -> <path> (rc=<n>)`.
 """
 
 from __future__ import annotations
@@ -398,6 +403,7 @@ MEM_ALERTS = (
     "StackOverflowError",
 )
 _INIT_MS_LINE = re.compile(r"Client initialization took (\d+)ms")
+_LOGIN_MARKER_LINE = re.compile(r"Loaded (\d+) packet definitions")
 _GC_HEAP_LINE = re.compile(r"(\d+)M->(\d+)M\((\d+)M\)")
 
 if sys.platform == "win32":
@@ -571,10 +577,65 @@ def _print_sample(sample: dict[str, object]) -> None:
     print("MEM " + json.dumps(sample, separators=(",", ":")), flush=True)
 
 
-def _mem_measure(launch: ClientLaunch, gc_file: Path | None) -> int:
+def _run_jcmd_captures(
+    pid: int,
+    commands: list[str] | tuple[str, ...],
+    jcmd_dir: Path | None,
+    jcmd_exe: Path | str | None,
+) -> None:
+    """Runs each `jcmd <pid> <CMD>` into `<dir>/<slug>.txt`, printing one `JCMD ...` line per
+    command; a missing jcmd executable skips its capture instead of failing."""
+    if not commands:
+        return
+    exe = (
+        Path(jcmd_exe).expanduser()
+        if jcmd_exe is not None
+        else Path.home() / ".runelite" / "vitalite" / "jdk" / "bin" / "jcmd.exe"
+    )
+    out_dir = (
+        jcmd_dir
+        if jcmd_dir is not None
+        else Path(tempfile.gettempdir())
+        / f"vitalite-jcmd-{datetime.datetime.now():%Y%m%d-%H%M%S}"
+    )
+    out_dir.mkdir(parents=True, exist_ok=True)
+    for cmd in commands:
+        slug = re.sub(r"[^0-9A-Za-z]", "_", cmd)
+        if not exe.exists():
+            print(f"JCMD {slug} skipped: {exe} not found", flush=True)
+            continue
+        out_path = out_dir / f"{slug}.txt"
+        try:
+            with out_path.open("wb") as fh:
+                result = subprocess.run(
+                    [str(exe), str(pid), cmd],
+                    stdout=fh,
+                    stderr=subprocess.STDOUT,
+                    timeout=120,
+                )
+        except subprocess.TimeoutExpired:
+            print(f"JCMD {slug} -> {out_path} (rc=timeout)", flush=True)
+            continue
+        except OSError as exc:
+            print(f"JCMD {slug} skipped: {exc}", flush=True)
+            continue
+        print(f"JCMD {slug} -> {out_path} (rc={result.returncode})", flush=True)
+
+
+def _mem_measure(
+    launch: ClientLaunch,
+    gc_file: Path | None,
+    *,
+    after_login: bool = False,
+    settle: float = 25.0,
+    login_timeout: float = 90.0,
+    jcmd_commands: list[str] | tuple[str, ...] = (),
+    jcmd_dir: Path | None = None,
+    jcmd_exe: Path | str | None = None,
+) -> int:
     """Samples the launched client every `MEM_INTERVAL` until `MEM_IDLE_SECONDS` after the
-    init line, stops it and prints the summary. The caller stops the launch and deletes a
-    GC log it owns."""
+    init line (or, with `after_login`, after `settle` seconds past the login marker), runs any
+    `jcmd_commands` captures, stops it and prints the summary. The caller deletes a GC log it owns."""
     try:
         sampler = MemorySampler(launch.proc.pid)
     except OSError as exc:
@@ -583,6 +644,7 @@ def _mem_measure(launch: ClientLaunch, gc_file: Path | None) -> int:
     samples: list[dict[str, object]] = []
     init_log: Path | None = None
     init_seen_at = 0.0
+    login_seen_at: float | None = None
     try:
         next_sample_at = 0.0
         init_marked = False
@@ -593,23 +655,51 @@ def _mem_measure(launch: ClientLaunch, gc_file: Path | None) -> int:
                     f"process exited before the idle window ended (exit code {launch.proc.returncode})"
                 )
             seen = launch.check_init()
-            if seen is not None and launch.done_event.is_set():
-                if now >= launch.init_seen_at + MEM_IDLE_SECONDS:
-                    init_log, init_seen_at = seen, launch.init_seen_at
-                    break
-            elif now >= launch.start_time + MEM_TIMEOUT_SECONDS:
+            if after_login and seen is not None and login_seen_at is None:
+                if check_log_for_regex(
+                    launch.vitalite_log, launch.initial_offsets, _LOGIN_MARKER_LINE
+                ):
+                    login_seen_at = now
+                elif (
+                    launch.init_seen_at is not None
+                    and now >= launch.init_seen_at + login_timeout
+                ):
+                    return fail(
+                        f"no login marker ({_LOGIN_MARKER_LINE.pattern}) "
+                        f"within {login_timeout:g}s after init"
+                    )
+            if now >= launch.start_time + MEM_TIMEOUT_SECONDS:
                 missing = []
                 if not launch.done_event.is_set():
                     missing.append("Done on --launcherCom listener")
                 if seen is None:
                     missing.append("'Client initialization took' in client/vitalite log")
+                elif after_login and login_seen_at is None:
+                    missing.append(f"login marker '{_LOGIN_MARKER_LINE.pattern}' in vitalite log")
+                if not missing:
+                    missing.append("end of sampling window")
                 return fail(f"timed out after 300s waiting for: {', '.join(missing)}")
+            if seen is not None and launch.done_event.is_set():
+                origin = launch.init_seen_at
+                if after_login:
+                    origin = login_seen_at + settle if login_seen_at is not None else None
+                if origin is not None and now >= origin + MEM_IDLE_SECONDS:
+                    init_log, init_seen_at = seen, launch.init_seen_at
+                    break
             if now >= next_sample_at:
                 figures = sampler.sample()
                 if figures is not None:
                     if seen is not None:
-                        point = "idle" if init_marked else "init"
-                        init_marked = True
+                        if after_login:
+                            if login_seen_at is None:
+                                point = "init"
+                            elif now >= login_seen_at + settle:
+                                point = "world"
+                            else:
+                                point = "login"
+                        else:
+                            point = "idle" if init_marked else "init"
+                            init_marked = True
                     else:
                         point = "done" if launch.done_event.is_set() else "launch"
                     sample = {
@@ -625,16 +715,18 @@ def _mem_measure(launch: ClientLaunch, gc_file: Path | None) -> int:
         if figures is not None:
             sample = {
                 "t": round(time.monotonic() - launch.start_time, 1),
-                "point": "idle",
+                "point": "world" if after_login else "idle",
                 **figures,
             }
             samples.append(sample)
             _print_sample(sample)
+        _run_jcmd_captures(launch.proc.pid, jcmd_commands, jcmd_dir, jcmd_exe)
     finally:
         launch.stop()
         sampler.close()
 
-    init_t = init_seen_at - launch.start_time
+    window_origin = login_seen_at + settle if after_login and login_seen_at is not None else init_seen_at
+    init_t = window_origin - launch.start_time
     steady = [
         s
         for s in samples
@@ -649,6 +741,8 @@ def _mem_measure(launch: ClientLaunch, gc_file: Path | None) -> int:
         f"peak_private={max(s.get('peak_private', s['private']) for s in samples)}",
         f"init_ms={parse_init_ms(init_log, launch.initial_offsets)}",
     ]
+    if after_login and login_seen_at is not None:
+        parts.append(f"login_ms={int(round((login_seen_at - launch.start_time) * 1000))}")
     if gc is not None:
         parts.extend((f"gc_heap_used_mb={gc[0]}", f"gc_heap_committed_mb={gc[1]}"))
     result = ok("mem")
@@ -664,7 +758,19 @@ def _mem_measure(launch: ClientLaunch, gc_file: Path | None) -> int:
     return result
 
 
-def run_mem(exe: str, jar: str | None, app_args: list[str], jvm_opts: list[str]) -> int:
+def run_mem(
+    exe: str,
+    jar: str | None,
+    app_args: list[str],
+    jvm_opts: list[str],
+    *,
+    after_login: bool = False,
+    settle: float = 25.0,
+    login_timeout: float = 90.0,
+    jcmd_commands: list[str] | tuple[str, ...] = (),
+    jcmd_dir: Path | None = None,
+    jcmd_exe: Path | str | None = None,
+) -> int:
     if sys.platform == "darwin":
         print("MEM UNSUPPORTED (darwin)", flush=True)
         return 1
@@ -688,7 +794,16 @@ def run_mem(exe: str, jar: str | None, app_args: list[str], jvm_opts: list[str])
             launch = ClientLaunch(exe, jar, app_args, jvm_opts)
         except OSError as exc:
             return fail(f"failed to start executable: {exc}")
-        return _mem_measure(launch, gc_file)
+        return _mem_measure(
+            launch,
+            gc_file,
+            after_login=after_login,
+            settle=settle,
+            login_timeout=login_timeout,
+            jcmd_commands=jcmd_commands,
+            jcmd_dir=jcmd_dir,
+            jcmd_exe=jcmd_exe,
+        )
     finally:
         if own_gc_log and gc_file is not None:
             gc_file.unlink(missing_ok=True)
@@ -735,6 +850,48 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         metavar="OPT",
         help="JVM option passed as -J<opt> right after the executable (client and mem modes; repeatable)",
     )
+    parser.add_argument(
+        "--after-login",
+        action="store_true",
+        help="mem: start the sampling window after the `Loaded <n> packet definitions` login "
+        "marker and --settle seconds, instead of after the init line (adds login_ms to MEMSUMMARY)",
+    )
+    parser.add_argument(
+        "--settle",
+        type=float,
+        default=25.0,
+        metavar="SECONDS",
+        help="Seconds to wait after the login marker before the mem sampling window "
+        "(--after-login; default 25)",
+    )
+    parser.add_argument(
+        "--login-timeout",
+        type=float,
+        default=90.0,
+        metavar="SECONDS",
+        help="Seconds after the init line to wait for the login marker before failing "
+        "(--after-login; default 90)",
+    )
+    parser.add_argument(
+        "--jcmd",
+        action="append",
+        default=[],
+        metavar="CMD",
+        help="mem: run `jcmd <pid> <CMD>` after the sampling window, before stopping the "
+        "client, writing <jcmd-dir>/<slug>.txt (repeatable)",
+    )
+    parser.add_argument(
+        "--jcmd-dir",
+        default=None,
+        metavar="DIR",
+        help="Directory for --jcmd captures (default: <system temp>/vitalite-jcmd-<YYYYmmdd-HHMMSS>)",
+    )
+    parser.add_argument(
+        "--jcmd-exe",
+        default=None,
+        metavar="PATH",
+        help="Path to the jcmd executable (default: ~/.runelite/vitalite/jdk/bin/jcmd.exe)",
+    )
     return parser.parse_args(_join_jvm_values(argv))
 
 
@@ -749,6 +906,17 @@ def main(argv: list[str]) -> int:
         return run_badport(args.exe, args.jar, extra_args)
     if args.mode == "client":
         return run_client(args.exe, args.jar, extra_args, args.expect_log, args.jvm)
-    return run_mem(args.exe, args.jar, extra_args, args.jvm)
+    return run_mem(
+        args.exe,
+        args.jar,
+        extra_args,
+        args.jvm,
+        after_login=args.after_login,
+        settle=args.settle,
+        login_timeout=args.login_timeout,
+        jcmd_commands=args.jcmd,
+        jcmd_dir=Path(args.jcmd_dir) if args.jcmd_dir else None,
+        jcmd_exe=args.jcmd_exe,
+    )
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
