@@ -18,6 +18,7 @@ import com.tonic.patch.PatchApplier;
 import com.tonic.model.Libs;
 import com.tonic.services.AutoLogin;
 import com.tonic.services.CatFacts;
+import com.tonic.services.HeapTrim;
 import com.tonic.services.WorldSetter;
 import com.tonic.services.proxy.ProxyManager;
 import com.tonic.util.LauncherCom;

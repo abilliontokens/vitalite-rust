@@ -625,6 +625,12 @@ public class GameManager extends Overlay {
         GameState state = event.getGameState();
         if(state == GameState.LOGIN_SCREEN || state == GameState.HOPPING)
             tickCount = 0;
+        if (state == GameState.LOGGED_IN) {
+            HeapTrim.worldEntered(() -> {
+                Client client = Static.getClient();
+                return client != null && client.getGameState() == GameState.LOGGED_IN;
+            });
+        }
     }
 
     @Subscribe

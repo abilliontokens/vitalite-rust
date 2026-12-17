@@ -15,6 +15,7 @@ import com.tonic.runelite.Install;
 import com.tonic.runelite.jvm.JvmParams;
 import com.tonic.services.AutoLogin;
 import com.tonic.services.CatFacts;
+import com.tonic.services.HeapTrim;
 import com.tonic.services.WorldSetter;
 import com.tonic.services.proxy.ProxyManager;
 import com.tonic.util.MappingProvider;
