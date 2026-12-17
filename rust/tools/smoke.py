@@ -9,9 +9,11 @@ Usage:
 `-J<opt>` token right after the executable. `mem` samples the process every 2 s until 60 s after
 `Client initialization took`, prints one `MEM {...}` JSON line per sample and ends with
 `MEMSUMMARY steady_private=<median private bytes of the last 20 s> steady_ws=<median working set>
-peak_private=<highest private bytes the kernel saw, or of the samples> init_ms=<n>
-[gc_heap_used_mb=<n> gc_heap_committed_mb=<n>]`. Private bytes are the commit charge
-(`PagefileUsage`) on Windows and `Private_Dirty + Private_Clean` of `smaps_rollup` on Linux.
+steady_private_ws=<median private working set> peak_private=<highest private bytes the kernel
+saw, or of the samples> init_ms=<n> [gc_heap_used_mb=<n> gc_heap_committed_mb=<n>]`. Private
+bytes are the commit charge (`PagefileUsage`) on Windows and `Private_Dirty + Private_Clean` of
+`smaps_rollup` on Linux; the private working set is `PrivateWorkingSetSize` there and the same
+as the private bytes on Linux.
 """
 
 from __future__ import annotations
@@ -403,6 +405,10 @@ if sys.platform == "win32":
     from ctypes import wintypes
 
     class _ProcessMemoryCounters(ctypes.Structure):
+        """`PROCESS_MEMORY_COUNTERS_EX2`: the 10 fields of `PROCESS_MEMORY_COUNTERS`,
+        then `PrivateUsage` (the `_EX` layout, 80 bytes on x64), `PrivateWorkingSetSize`
+        and `SharedCommitUsage` (96 bytes on x64)."""
+
         _fields_ = [
             ("cb", wintypes.DWORD),
             ("PageFaultCount", wintypes.DWORD),
@@ -414,7 +420,18 @@ if sys.platform == "win32":
             ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
             ("PagefileUsage", ctypes.c_size_t),
             ("PeakPagefileUsage", ctypes.c_size_t),
+            ("PrivateUsage", ctypes.c_size_t),
+            ("PrivateWorkingSetSize", ctypes.c_size_t),
+            ("SharedCommitUsage", ctypes.c_ulonglong),
         ]
+
+    # `cb` of the `_EX` layout: the struct without `PrivateWorkingSetSize` (SIZE_T) and
+    # `SharedCommitUsage` (ULONGLONG)
+    _EX_CB = (
+        ctypes.sizeof(_ProcessMemoryCounters)
+        - ctypes.sizeof(ctypes.c_size_t)
+        - ctypes.sizeof(ctypes.c_ulonglong)
+    )
 
     _PROCESS_QUERY_INFORMATION = 0x0400
     _PROCESS_VM_READ = 0x0010
@@ -432,11 +449,14 @@ if sys.platform == "win32":
 
 
 class MemorySampler:
-    """Memory figures of one process: working set (`ws`), private bytes (`private`) and the
-    peaks the kernel tracked (`peak_ws`, on Windows also `peak_private`). Windows reads
-    `GetProcessMemoryInfo`, where `PagefileUsage` is the private commit charge; Linux reads
-    `/proc/<pid>/status` and, when readable, the private lines of `smaps_rollup` (else
-    `private` is `VmRSS`; `private_source` names which)."""
+    """Memory figures of one process: working set (`ws`), private bytes (`private`), the
+    resident private part of the working set (`private_ws`) and the peaks the kernel
+    tracked (`peak_ws`, on Windows also `peak_private`). Windows reads
+    `GetProcessMemoryInfo` (`PROCESS_MEMORY_COUNTERS_EX2`; `_EX` when that is rejected),
+    where `PagefileUsage` is the private commit charge and `PrivateWorkingSetSize` the
+    private working set (Task Manager's "Memory" column); Linux reads `/proc/<pid>/status`
+    and, when readable, the private lines of `smaps_rollup` (else `private` is `VmRSS`;
+    `private_source` names which, and `private_ws` equals `private`)."""
 
     def __init__(self, pid: int) -> None:
         self.pid = pid
@@ -451,16 +471,28 @@ class MemorySampler:
     def sample(self) -> dict[str, object] | None:
         if sys.platform == "win32":
             counters = _ProcessMemoryCounters(cb=ctypes.sizeof(_ProcessMemoryCounters))
-            if not _psapi.GetProcessMemoryInfo(
+            if _psapi.GetProcessMemoryInfo(
                 self._handle, ctypes.byref(counters), counters.cb
             ):
-                return None
+                private_ws, ws_source = (
+                    counters.PrivateWorkingSetSize,
+                    "PrivateWorkingSetSize",
+                )
+            else:
+                counters.cb = _EX_CB
+                if not _psapi.GetProcessMemoryInfo(
+                    self._handle, ctypes.byref(counters), counters.cb
+                ):
+                    return None
+                private_ws, ws_source = counters.WorkingSetSize, "ws"
             return {
                 "ws": counters.WorkingSetSize,
                 "peak_ws": counters.PeakWorkingSetSize,
                 "private": counters.PagefileUsage,
                 "peak_private": counters.PeakPagefileUsage,
                 "private_source": "PagefileUsage",
+                "private_ws": private_ws,
+                "private_ws_source": ws_source,
             }
         return _linux_memory(self.pid)
 
@@ -499,6 +531,8 @@ def _linux_memory(pid: int) -> dict[str, object] | None:
         "peak_ws": _proc_kb(status, "VmHWM") or 0,
         "private": private,
         "private_source": source,
+        "private_ws": private,
+        "private_ws_source": source,
     }
 
 
@@ -611,6 +645,7 @@ def _mem_measure(launch: ClientLaunch, gc_file: Path | None) -> int:
     parts = [
         f"steady_private={int(statistics.median(s['private'] for s in steady))}",
         f"steady_ws={int(statistics.median(s['ws'] for s in steady))}",
+        f"steady_private_ws={int(statistics.median(s['private_ws'] for s in steady))}",
         f"peak_private={max(s.get('peak_private', s['private']) for s in samples)}",
         f"init_ms={parse_init_ms(init_log, launch.initial_offsets)}",
     ]
